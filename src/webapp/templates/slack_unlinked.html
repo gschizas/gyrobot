@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Unlinked Slack members - GyroBot Onboarding{% endblock %}
+{% block content %}
+<h1>Slack members without an account</h1>
+<p>These Slack members are not linked to any gyrobot account, and their email is not an account's email. Tick the ones
+to add and choose the account for each. Leave the account empty to create a new account with the member's company
+email{% if domains %} ({{ domains|join(', ') }}){% endif %}. Members with no email, or an email outside the company
+domain, must be given an account; their email is then recorded as a secondary email of it. Each is queued for approval
+like <code>onboard slack add</code> in chat.</p>
+{% if error %}
+<div class="error">{{ error }}</div>
+{% elif members %}
+<p>
+    <input type="search" id="filter" placeholder="Filter by name, email or id" size="40">
+    <label><input type="checkbox" id="deleted"> Show deactivated</label>
+    <a href="{{ request.url_for('slack_unlinked_form') }}?refresh=true">Refresh from Slack</a>
+    <span id="count"></span>
+</p>
+<datalist id="accounts"></datalist>
+<form method="post" action="{{ request.url_for('slack_unlinked_submit') }}">
+<table id="members">
+    <thead>
+        <tr><th></th><th>Name</th><th>Slack id</th><th>Email</th><th>Add to account (email, or search by name)</th></tr>
+    </thead>
+    <tbody>
+        {% for m in members %}
+        <tr data-deleted="{{ 1 if m.deleted else 0 }}">
+            <td><input type="checkbox" name="member" value="{{ m.id }}"></td>
+            <td>{{ m.name }}{% if m.deleted %} <small>(deactivated)</small>{% endif %}</td>
+            <td>{{ m.id }}</td>
+            <td>{{ m.email or '' }}{% if m.email and not m.own_domain %} <small>(outside the company)</small>{% endif %}</td>
+            <td><input type="text" name="account_{{ m.id }}" list="accounts" size="40" autocomplete="off"
+                       placeholder="{{ 'new account from the email' if m.own_domain else 'required' }}"></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<p><button type="submit">Add the selected members</button></p>
+</form>
+<script>
+(function () {
+    const rows = Array.from(document.querySelectorAll('#members tbody tr'));
+    const filter = document.getElementById('filter');
+    const deleted = document.getElementById('deleted');
+    const list = document.getElementById('accounts');
+    const accountsUrl = {{ request.url_for('slack_find_accounts')|string|tojson }};
+    let timer = null;
+
+    function render() {
+        const q = filter.value.trim().toLowerCase();
+        let shown = 0;
+        rows.forEach(r => {
+            const ok = (deleted.checked || r.dataset.deleted === '0') && (!q || r.textContent.toLowerCase().includes(q));
+            r.style.display = ok ? '' : 'none';
+            if (ok) shown++;
+        });
+        document.getElementById('count').textContent = shown + ' of ' + rows.length + ' shown';
+    }
+    filter.addEventListener('input', render);
+    deleted.addEventListener('change', render);
+
+    document.querySelector('#members tbody').addEventListener('input', e => {
+        if (!e.target.name || !e.target.name.startsWith('account_')) return;
+        const row = e.target.closest('tr');
+        row.querySelector('input[name=member]').checked = e.target.value.trim() !== '' || row.querySelector('input[name=member]').checked;
+        const q = e.target.value.trim();
+        clearTimeout(timer);
+        if (q.length < 2) return;
+        timer = setTimeout(async () => {
+            const response = await fetch(accountsUrl + '?q=' + encodeURIComponent(q));
+            if (!response.ok) return;
+            const data = await response.json();
+            list.replaceChildren(...data.accounts.map(a => {
+                const o = document.createElement('option');
+                o.value = a.email;
+                o.label = a.name + (a.team ? ' (' + a.team + ')' : '');
+                return o;
+            }));
+        }, 250);
+    });
+    render();
+})();
+</script>
+{% else %}
+<p>Every Slack member is already linked to an account.</p>
+{% endif %}
+<p><a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a></p>
+{% endblock %}

@@ -23,13 +23,15 @@ from backend.account_storage import LIVE_STATUSES, find_account_by_any_email, fi
     get_account_by_email, get_provision, list_accounts_with_provisions, list_reinvitable_github, list_roles, \
     search_accounts
 from backend.crowd_api import CrowdApi
+from backend.email_domains import allowed_email_domains, is_allowed_email
 from backend.github_api import GitHubApi
 from backend.ldap_directory import LdapDirectory, verify_person
+from backend.slack_accounts import unlinked_members
 from backend.slack_directory import SlackDirectory
 from webapp import config
 from webapp.auth import current_user, current_user_json, session_user
 from webapp.auth_ldap import ldap_authenticate
-from webapp.command_runner import run_bot_command
+from webapp.command_runner import CommandRunResult, run_bot_command
 from webapp.templating import templates
 
 logger = logging.getLogger('webapp.routers.web')
@@ -380,6 +382,44 @@ async def slack_members(refresh: bool = False):
         logger.warning(f"Failed to list the Slack members: {ex!r}")
         return JSONResponse({'error': f'Could not load the Slack members ({ex}); enter the ids manually.'},
                             status_code=status.HTTP_502_BAD_GATEWAY)
+
+
+@router.get('/onboarding/slack/unlinked', include_in_schema=False)
+def slack_unlinked_form(request: Request, refresh: bool = False):
+    members, error = [], None
+    try:
+        members = [dict(m) for m in unlinked_members(_load_slack_members(refresh))]
+    except Exception as ex:
+        logger.warning(f"Failed to list the Slack members: {ex!r}")
+        error = f'Could not load the Slack members ({ex}).'
+    domains = allowed_email_domains()
+    for m in members:
+        m['own_domain'] = bool(m['email']) and is_allowed_email(m['email'], domains)
+    return templates.TemplateResponse(request, 'slack_unlinked.html', {
+        'user': _current_user(request), 'members': members, 'error': error, 'domains': domains})
+
+
+@router.post('/onboarding/slack/unlinked', include_in_schema=False)
+async def slack_unlinked_submit(request: Request):
+    form_data = await request.form()
+    user = _current_user(request)
+    by_id = {m['id']: m for m in await run_in_threadpool(_load_slack_members, False)}
+    domains = allowed_email_domains()
+    rows = []
+    for member_id in dict.fromkeys(form_data.getlist('member')):
+        member = by_id.get(member_id)
+        target = (form_data.get(f'account_{member_id}') or '').strip()
+        if not target and member and member['email'] and is_allowed_email(member['email'], domains):
+            target = member['email']  # no account chosen: a new account with the company email
+        label = f"{member['name']} ({member_id})" if member else member_id
+        if member is None or not target:
+            result = CommandRunResult(False, 1, '', [], 'Pick the account to add this Slack member to.')
+        else:
+            result = run_bot_command(
+                ['onboard', 'slack', 'add', target, member_id], user_id=user,
+                channel_name=config.web_channel_name(), team_name=config.web_team_name())
+        rows.append({'label': label, 'target': target, 'result': result})
+    return templates.TemplateResponse(request, 'slack_unlinked_result.html', {'user': user, 'rows': rows})
 
 
 @router.get('/onboarding/crowd/bulk', include_in_schema=False)

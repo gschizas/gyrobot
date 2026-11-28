@@ -8,7 +8,8 @@ import logging
 import re
 
 from backend.account_storage import (
-    add_additional_email, find_account_by_any_email, get_or_create_account, get_provision, set_provision_status
+    add_additional_email, find_account_by_any_email, get_all_accounts, get_or_create_account, get_provision,
+    get_provisions, set_provision_status
 )
 from backend.slack_directory import MEMBER_ID, SlackDirectory
 
@@ -64,6 +65,19 @@ def link(email: str, member_ids: list[str], directory: SlackDirectory | None = N
     data['email'] = account.primary_email
     set_provision_status(account.id, 'slack', 'active', data)
     return {'added': added, 'emails': found, 'unresolved': unresolved}
+
+
+def unlinked_members(members: list[dict]) -> list[dict]:
+    """Slack members (dicts with ``id`` and ``email``) that no account knows: in no ``slack`` provision and not
+    using an account's email."""
+    linked: set[str] = set()
+    for provision in get_provisions('slack'):
+        linked.update(provision.data.get('member_ids', []))
+    known_emails: set[str] = set()
+    for account in get_all_accounts():
+        known_emails.add(account.primary_email.lower())
+        known_emails.update(account.metadata.get('additional_emails', []))
+    return [m for m in members if m['id'] not in linked and not (m['email'] and m['email'].lower() in known_emails)]
 
 
 def unlink(email: str, member_ids: list[str]) -> list[str] | None:
