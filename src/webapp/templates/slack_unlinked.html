@@ -13,57 +13,95 @@ like <code>onboard slack add</code> in chat.</p>
 {% elif members %}
 <p>
     <input type="search" id="filter" placeholder="Filter by name, email or id" size="40">
+    <label>Email domain
+        <select id="domain">
+            <option value="*">all ({{ members|length }})</option>
+            {% for domain, count in domain_counts %}
+            <option value="{{ domain }}">{{ domain or '(no email)' }} ({{ count }})</option>
+            {% endfor %}
+        </select>
+    </label>
     <label><input type="checkbox" id="deleted"> Show deactivated</label>
     <a href="{{ request.url_for('slack_unlinked_form') }}?refresh=true">Refresh from Slack</a>
     <span id="count"></span>
+    <span id="selected"></span>
 </p>
 <datalist id="accounts"></datalist>
-<form method="post" action="{{ request.url_for('slack_unlinked_submit') }}">
+<form method="post" id="unlinked-form" action="{{ request.url_for('slack_unlinked_submit') }}">
 <table id="members" data-accounts-url="{{ request.url_for('slack_find_accounts') }}">
     <thead>
         <tr><th></th><th>Name</th><th>Slack id</th><th>Email</th><th>Add to account (email, or search by name)</th></tr>
     </thead>
     <tbody>
         {% for m in members %}
-        <tr data-deleted="{{ 1 if m.deleted else 0 }}">
+        <tr data-deleted="{{ 1 if m.deleted else 0 }}" data-domain="{{ m.domain }}">
             <td><input type="checkbox" name="member" value="{{ m.id }}"></td>
             <td>{{ m.name }}{% if m.deleted %} <small>(deactivated)</small>{% endif %}</td>
             <td>{{ m.id }}</td>
-            <td>{{ m.email or '' }}{% if m.email and not m.own_domain %} <small>(outside the company)</small>{% endif %}</td>
+            <td>{% if m.domain %}<img class="favicon" loading="lazy" width="16" height="16" alt=""
+                     src="{{ request.url_for('favicon', domain=m.domain) }}" onerror="this.style.visibility='hidden'"> {% endif %}{{ m.email or '' }}{% if m.email and not m.own_domain %} <small>(outside the company)</small>{% endif %}</td>
             <td><input type="text" name="account_{{ m.id }}" list="accounts" size="40" autocomplete="off"
                        placeholder="{{ 'new account from the email' if m.own_domain else 'required' }}"></td>
         </tr>
         {% endfor %}
     </tbody>
 </table>
+<p>
+    <button type="button" id="prev">&larr; Previous</button>
+    <span id="pageinfo"></span>
+    <button type="button" id="next">Next &rarr;</button>
+</p>
 <p><button type="submit">Add the selected members</button></p>
 </form>
 <script>
 (function () {
-    const rows = Array.from(document.querySelectorAll('#members tbody tr'));
+    const PAGE = 50;
+    const body = document.querySelector('#members tbody');
+    const rows = Array.from(body.rows);
+    const form = document.getElementById('unlinked-form');
     const filter = document.getElementById('filter');
+    const domain = document.getElementById('domain');
     const deleted = document.getElementById('deleted');
     const list = document.getElementById('accounts');
     const accountsUrl = document.getElementById('members').dataset.accountsUrl;
-    let timer = null;
+    let timer = null, page = 1;
+
+    const tick = r => r.querySelector('input[name=member]');
+    const ticked = () => rows.filter(r => tick(r).checked).length;
 
     function render() {
         const q = filter.value.trim().toLowerCase();
-        let shown = 0;
-        rows.forEach(r => {
-            const ok = (deleted.checked || r.dataset.deleted === '0') && (!q || r.textContent.toLowerCase().includes(q));
-            r.style.display = ok ? '' : 'none';
-            if (ok) shown++;
-        });
-        document.getElementById('count').textContent = shown + ' of ' + rows.length + ' shown';
+        const shown = rows.filter(r => (deleted.checked || r.dataset.deleted === '0') &&
+            (domain.value === '*' || r.dataset.domain === domain.value) &&
+            (!q || r.textContent.toLowerCase().includes(q)));
+        const pages = Math.max(1, Math.ceil(shown.length / PAGE));
+        page = Math.min(page, pages);
+        rows.forEach(r => r.style.display = 'none');
+        shown.slice((page - 1) * PAGE, page * PAGE).forEach(r => r.style.display = '');
+        document.getElementById('count').textContent = shown.length + ' of ' + rows.length + ' shown';
+        document.getElementById('selected').textContent = ticked() + ' selected';
+        document.getElementById('pageinfo').textContent = 'Page ' + page + ' of ' + pages;
+        document.getElementById('prev').disabled = page <= 1;
+        document.getElementById('next').disabled = page >= pages;
     }
-    filter.addEventListener('input', render);
-    deleted.addEventListener('change', render);
+    [filter, domain, deleted].forEach(e => e.addEventListener('input', () => { page = 1; render(); }));
+    document.getElementById('prev').addEventListener('click', () => { page--; render(); });
+    document.getElementById('next').addEventListener('click', () => { page++; render(); });
 
-    document.querySelector('#members tbody').addEventListener('input', e => {
+    // Only the ticked rows are sent: the server limits a form to 1000 fields and the list has far more rows
+    form.addEventListener('submit', () => rows.forEach(r => {
+        if (!tick(r).checked) r.querySelector('input[type=text]').disabled = true;
+    }));
+    window.addEventListener('pageshow', () => rows.forEach(r => r.querySelector('input[type=text]').disabled = false));
+    body.addEventListener('change', () => {
+        document.getElementById('selected').textContent = ticked() + ' selected';
+    });
+
+    body.addEventListener('input', e => {
         if (!e.target.name || !e.target.name.startsWith('account_')) return;
         const row = e.target.closest('tr');
-        row.querySelector('input[name=member]').checked = e.target.value.trim() !== '' || row.querySelector('input[name=member]').checked;
+        if (e.target.value.trim() !== '') tick(row).checked = true;
+        document.getElementById('selected').textContent = ticked() + ' selected';
         const q = e.target.value.trim();
         clearTimeout(timer);
         if (q.length < 2) return;

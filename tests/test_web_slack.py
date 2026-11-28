@@ -1,5 +1,7 @@
 """Slack onboarding web page: account details, member list and the form arguments."""
 import os
+import pathlib
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from unittest import mock
@@ -13,7 +15,7 @@ from starlette.datastructures import FormData
 
 from backend.accounts import Account, Provision
 from backend.slack_directory import SlackUser
-from webapp import main
+from webapp import favicons, main
 from webapp.routers import web
 
 ACCOUNT = Account(name='Alice Smith', primary_email='alice@x.test', team='team-a',
@@ -78,6 +80,8 @@ class SlackFormTest(unittest.TestCase):
         self.assertIn('U2BBBBB', text)
         self.assertNotIn('U1AAAAA', text)
         self.assertIn('outside the company', text)
+        self.assertIn('/onboarding/favicon/out.test', text)
+        self.assertIn('value="out.test"', text)
         self.assertNotIn('&#34;', text)
 
     def test_unlinked_submit_targets(self):
@@ -93,6 +97,30 @@ class SlackFormTest(unittest.TestCase):
         commands = [c.args[0] for c in run.call_args_list]
         self.assertEqual(commands, [['onboard', 'slack', 'add', 'alice@x.test', 'U1AAAAA'],
                                     ['onboard', 'slack', 'add', 'bob@x.test', 'U2BBBBB']])
+
+    def test_favicon_comes_from_the_local_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pathlib.Path(folder, 'accenture.com.png').write_bytes(b'PNG')
+            with mock.patch.object(favicons, 'FAVICON_DIR', pathlib.Path(folder)), \
+                    mock.patch.dict(os.environ, {'FAVICON_SERVICE': ''}):
+                found = self.client.get('/onboarding/favicon/accenture.com')
+                self.assertEqual((found.status_code, found.headers['content-type'], found.content),
+                                 (200, 'image/png', b'PNG'))
+                self.assertEqual(self.client.get('/onboarding/favicon/other.example').status_code, 404)
+
+    def test_favicon_rejects_odd_domains(self):
+        for domain in ('..%2Fsecret', 'a_b.com', 'localhost', 'x.com%2F..'):
+            self.assertEqual(self.client.get(f'/onboarding/favicon/{domain}').status_code, 404, domain)
+
+    def test_fetched_favicon_is_saved(self):
+        service = mock.Mock(status_code=200, content=b'ICO', headers={'content-type': 'image/x-icon'})
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(favicons, 'FAVICON_DIR', pathlib.Path(folder)), \
+                mock.patch.object(favicons.requests, 'get', return_value=service) as get:
+            self.assertEqual(favicons.get_favicon('Example.com'), (b'ICO', 'image/x-icon'))
+            self.assertEqual(pathlib.Path(folder, 'example.com.ico').read_bytes(), b'ICO')
+            self.assertEqual(favicons.get_favicon('example.com'), (b'ICO', 'image/x-icon'))
+        get.assert_called_once()
 
     def test_short_search_returns_nothing(self):
         with mock.patch.object(web, 'search_accounts') as search:

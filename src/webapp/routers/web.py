@@ -17,13 +17,13 @@ from typing import Optional
 import requests
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from backend.account_storage import LIVE_STATUSES, find_account_by_any_email, find_provisions_by_username, \
     get_account_by_email, get_provision, list_accounts_with_provisions, list_reinvitable_github, list_roles, \
     search_accounts
 from backend.crowd_api import CrowdApi
-from backend.email_domains import allowed_email_domains, is_allowed_email
+from backend.email_domains import allowed_email_domains, email_domain, is_allowed_email
 from backend.github_api import GitHubApi
 from backend.ldap_directory import LdapDirectory, verify_person
 from backend.slack_accounts import unlinked_members
@@ -32,6 +32,7 @@ from webapp import config
 from webapp.auth import current_user, current_user_json, session_user
 from webapp.auth_ldap import ldap_authenticate
 from webapp.command_runner import CommandRunResult, run_bot_command
+from webapp.favicons import get_favicon
 from webapp.templating import templates
 
 logger = logging.getLogger('webapp.routers.web')
@@ -384,6 +385,15 @@ async def slack_members(refresh: bool = False):
                             status_code=status.HTTP_502_BAD_GATEWAY)
 
 
+@router.get('/onboarding/favicon/{domain}', include_in_schema=False)
+def favicon(domain: str):
+    """The icon of an email domain (see ``webapp.favicons``), cached by the browser for a day."""
+    icon = get_favicon(domain)
+    if icon is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return Response(icon[0], media_type=icon[1], headers={'Cache-Control': 'private, max-age=86400'})
+
+
 @router.get('/onboarding/slack/unlinked', include_in_schema=False)
 def slack_unlinked_form(request: Request, refresh: bool = False):
     members, error = [], None
@@ -393,10 +403,14 @@ def slack_unlinked_form(request: Request, refresh: bool = False):
         logger.warning(f"Failed to list the Slack members: {ex!r}")
         error = f'Could not load the Slack members ({ex}).'
     domains = allowed_email_domains()
+    domain_counts: dict[str, int] = {}
     for m in members:
         m['own_domain'] = bool(m['email']) and is_allowed_email(m['email'], domains)
+        m['domain'] = email_domain(m['email']) if '@' in m['email'] else ''
+        domain_counts[m['domain']] = domain_counts.get(m['domain'], 0) + 1
     return templates.TemplateResponse(request, 'slack_unlinked.html', {
-        'user': _current_user(request), 'members': members, 'error': error, 'domains': domains})
+        'user': _current_user(request), 'members': members, 'error': error, 'domains': domains,
+        'domain_counts': sorted(domain_counts.items(), key=lambda item: (-item[1], item[0]))})
 
 
 @router.post('/onboarding/slack/unlinked', include_in_schema=False)
