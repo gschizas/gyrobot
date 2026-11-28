@@ -82,6 +82,19 @@ def get_all_accounts() -> List[Account]:
         return [_to_account(row) for row in session.scalars(select(AccountRow).order_by(AccountRow.created_at))]
 
 
+def find_accounts_by_login(login: str) -> List[Account]:
+    """Accounts with an email (primary or additional) whose part before the ``@`` equals ``login``, ignoring case."""
+    login = login.strip().lower()
+    if not login:
+        return []
+
+    def has_login(email: str) -> bool:
+        return email.rsplit('@', 1)[0].lower() == login
+
+    return [a for a in get_all_accounts()
+            if has_login(a.primary_email or '') or any(has_login(e) for e in a.metadata.get('additional_emails', []))]
+
+
 def search_accounts(text: str, limit: int = 20) -> List[Account]:
     """Accounts whose name or primary email contains ``text`` (case-insensitive), ordered by name."""
     pattern = '%' + text.strip().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'

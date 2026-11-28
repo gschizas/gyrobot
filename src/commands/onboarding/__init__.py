@@ -18,7 +18,8 @@ import pathlib
 import click
 
 from backend.account_storage import (
-    find_account_by_any_email, get_account_provisions, get_provision_history,
+    find_account_by_any_email, find_accounts_by_login, find_provisions_by_username, get_account,
+    get_account_provisions, get_provision_history,
     get_or_create_account, get_account_by_email, set_provision_status, get_active_provisions
 )
 from backend.accounts import Provision
@@ -198,23 +199,56 @@ def _notify_offboarding(ctx: ExtendedContext, account, email: str, results: list
         ctx.logger.warning(f"Could not send the offboarding notice for {email}: {e!r}")
 
 
+def _find_by_login(ctx: ExtendedContext, login: str):
+    """The account for a bare login: the part before the ``@`` of one of its emails, else a GitHub username.
+
+    Returns the account, or None after telling the user why (nothing found, or several candidates).
+    """
+    login = login.strip().lstrip('@')
+    accounts = find_accounts_by_login(login)
+    source = 'email'
+    if not accounts:
+        by_id = {}
+        for provision in find_provisions_by_username('github', [login], statuses=None):
+            if account := get_account(provision.account_id):
+                by_id[account.id] = account
+        accounts, source = list(by_id.values()), 'GitHub username'
+    if not accounts:
+        ctx.chat.send_text(f"No account found for {login}", is_error=True)
+        return None
+    if len(accounts) > 1:
+        ctx.chat.send_text(f"{login} matches several accounts by {source}; use the full email", is_error=True)
+        ctx.chat.send_table(title=f'Accounts matching {login}', table=[
+            {'Name': a.name or '', 'Primary email': a.primary_email, 'Canonical team': a.team or ''}
+            for a in accounts])
+        return None
+    return accounts[0]
+
+
 @onboard.command('whois')
 @click.argument('email')
 @click.pass_context
 def onboard_whois(ctx: ExtendedContext, email: str):
     """Show everything stored about a person: account, every provision and the status history.
 
-    EMAIL is the primary or an additional email address. Read-only, not gated by approval.
+    EMAIL is the primary or an additional email address. Without an "@" it is taken as the part before the "@"
+    of one of the emails, or else as a GitHub username. Read-only, not gated by approval.
     Aliases: info, show, lookup.
 
-    USAGE: bot onboard whois <email>
+    USAGE: bot onboard whois <email|login>
     """
-    email = extract_email(ctx, email) or email.strip()
-    account = find_account_by_any_email(email)
-    if not account:
-        ctx.chat.send_text(f"No account found for {email}", is_error=True)
-        return
-
+    full_email = extract_email(ctx, email)
+    if full_email:
+        email = full_email
+        account = find_account_by_any_email(email)
+        if not account:
+            ctx.chat.send_text(f"No account found for {email}", is_error=True)
+            return
+    else:
+        account = _find_by_login(ctx, email)
+        if not account:
+            return
+        email = account.primary_email
     account = refresh_manager(account)
     metadata = dict(account.metadata)
     additional = metadata.pop('additional_emails', [])
