@@ -511,7 +511,7 @@ def _run_missing_job(job: dict):
         job['members'] = GitHubApi().get_members_without_email(progress)
         job['status'] = 'done'
     except Exception as ex:
-        logger.warning(f"Failed to list GitHub members without an email: {ex!r}")
+        logger.warning(f"Failed to list GitHub members without an email: {ex!r}", exc_info=True)
         job.update(status='error', error=f"Could not load the GitHub members ({ex}).")
     job['finished'] = time.time()
 
