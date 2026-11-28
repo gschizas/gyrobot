@@ -78,6 +78,7 @@ class SlackFormTest(unittest.TestCase):
         self.assertIn('U2BBBBB', text)
         self.assertNotIn('U1AAAAA', text)
         self.assertIn('outside the company', text)
+        self.assertNotIn('&#34;', text)
 
     def test_unlinked_submit_targets(self):
         members = [{'id': 'U1AAAAA', 'name': 'Alice', 'email': 'alice@x.test', 'deleted': False},

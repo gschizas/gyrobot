@@ -18,7 +18,7 @@ like <code>onboard slack add</code> in chat.</p>
 </p>
 <datalist id="accounts"></datalist>
 <form method="post" action="{{ request.url_for('slack_unlinked_submit') }}">
-<table id="members">
+<table id="members" data-accounts-url="{{ request.url_for('slack_find_accounts') }}">
     <thead>
         <tr><th></th><th>Name</th><th>Slack id</th><th>Email</th><th>Add to account (email, or search by name)</th></tr>
     </thead>
@@ -43,7 +43,7 @@ like <code>onboard slack add</code> in chat.</p>
     const filter = document.getElementById('filter');
     const deleted = document.getElementById('deleted');
     const list = document.getElementById('accounts');
-    const accountsUrl = {{ request.url_for('slack_find_accounts')|string|tojson }};
+    const accountsUrl = document.getElementById('members').dataset.accountsUrl;
     let timer = null;
 
     function render() {
