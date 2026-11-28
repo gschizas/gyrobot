@@ -32,7 +32,10 @@ Log in with your LDAP credentials at `/login`. End users: see the [user manual](
 | `/onboarding/github` | GitHub Copilot onboarding. The team is chosen from a tree of the enterprise teams (a plain text field if GitHub cannot be reached). |
 | `/onboarding/github/bulk` | Onboard several people at once. Usernames can be validated first. |
 | `/onboarding/move/bulk` | Move several people to another team at once (one `onboard move` per row, each queued for approval). Rows are email + team; supports the team tree and pasting from Excel. Needs a permission rule for `commands.onboarding.team:onboard_move` that covers the `$webui` channel. |
-| `/onboarding/jetbrains`, `/crowd`, `/slack`, `/offboard` | Forms for the matching commands. |
+| `/onboarding/jetbrains`, `/crowd`, `/slack`, `/offboard` | Forms for the matching commands. The Slack form picks the account (looked up by email, with its data filled in) and its Slack members from searchable controls. |
+| `/onboarding/users` | Every gyrobot account with all its provisions (any status); filter box plus resource and status dropdowns. |
+| `/onboarding/slack/unlinked` | Slack members with no account, to link to an account (`onboard slack add`). Paged (50 per page), filterable by email domain, with a "Show deactivated" toggle. Only ticked rows are submitted (Starlette rejects forms with more than 1000 fields). Slack emails outside the allowed domains become secondary emails. The bot token needs the `users:read` and `users:read.email` scopes. |
+| `/onboarding/favicon/{domain}` | Icon of an email domain, shown on the unlinked page. Looked up in `data/favicons/<domain>.{png,ico,svg,gif,jpg}` first (drop icons there manually when the service fails); otherwise fetched once, server side, from `FAVICON_SERVICE` (URL template with `{domain}`, default DuckDuckGo's icon service; empty = local files only) and saved there. The browser never contacts the domains. |
 | `/admin/permissions` | Permission rule management: list and filter, create, edit, delete, and a change history. Gated by the rule `webapp.routers.permissions:manage`. A save that would remove your own access is refused, and the page's own rule cannot be deleted or renamed. |
 | Reload permissions | Dashboard action that invalidates the web process's cache. Run `permissions reload` in chat for the bot. |
 
