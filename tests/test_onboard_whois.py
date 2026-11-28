@@ -15,6 +15,12 @@ def account(email, **metadata):
     return Account(id=uuid4(), name=email.split('@')[0], primary_email=email, team='t', metadata=metadata)
 
 
+class SlackValidateTest(unittest.TestCase):
+    def test_approval_calls_validate_with_the_context(self):
+        self.assertIsNone(onboarding._slack_validate({'member_ids': ['U1AAAAA']}, object()))
+        self.assertIn('Not a Slack member ID', onboarding._slack_validate({'member_ids': ['nope']}, object()))
+
+
 class FindByLoginTest(unittest.TestCase):
     def setUp(self):
         self.ctx = mock.Mock()

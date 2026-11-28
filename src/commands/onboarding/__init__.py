@@ -43,7 +43,7 @@ def _slack_summary(params: dict) -> str:
     return f"link Slack member IDs {member_ids} to {params['email']}"
 
 
-def _slack_validate(params: dict) -> str | None:
+def _slack_validate(params: dict, ctx: ExtendedContext | None = None) -> str | None:
     bad = [m for m in params.get('member_ids', []) if not parse_member_id(m)]
     return f"Not a Slack member ID: {', '.join(bad)}" if bad else None
 
