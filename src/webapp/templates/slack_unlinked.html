@@ -14,12 +14,12 @@ like <code>onboard slack add</code> in chat.</p>
 <p>
     <input type="search" id="filter" placeholder="Filter by name, email or id" size="40">
     <label>Email domain
-        <select id="domain">
-            <option value="*">all ({{ members|length }})</option>
+        <input type="search" id="domain" list="domains" size="24" autocomplete="off" placeholder="all (type to filter)">
+        <datalist id="domains">
             {% for domain, count in domain_counts %}
-            <option value="{{ domain }}">{{ domain or '(no email)' }} ({{ count }})</option>
+            <option value="{{ domain or '(no email)' }}" label="{{ count }}"></option>
             {% endfor %}
-        </select>
+        </datalist>
     </label>
     <label><input type="checkbox" id="deleted"> Show deactivated</label>
     <a href="{{ request.url_for('slack_unlinked_form') }}?refresh=true">Refresh from Slack</a>
@@ -66,16 +66,37 @@ like <code>onboard slack add</code> in chat.</p>
     const accountsUrl = document.getElementById('members').dataset.accountsUrl;
     let timer = null, page = 1;
 
+    // The filters live in the URL, so a refresh keeps them
+    const params = new URLSearchParams(location.search);
+    filter.value = params.get('q') || '';
+    domain.value = params.get('domain') || '';
+    deleted.checked = params.get('deleted') === '1';
+    page = parseInt(params.get('page'), 10) || 1;
+
+    function saveState() {
+        const p = new URLSearchParams(location.search);
+        const set = (key, value) => value ? p.set(key, value) : p.delete(key);
+        set('q', filter.value.trim());
+        set('domain', domain.value.trim());
+        set('deleted', deleted.checked ? '1' : '');
+        set('page', page > 1 ? String(page) : '');
+        p.delete('refresh');
+        const query = p.toString();
+        history.replaceState(null, '', location.pathname + (query ? '?' + query : ''));
+    }
+
     const tick = r => r.querySelector('input[name=member]');
     const ticked = () => rows.filter(r => tick(r).checked).length;
 
     function render() {
         const q = filter.value.trim().toLowerCase();
-        const shown = rows.filter(r => (deleted.checked || r.dataset.deleted === '0') &&
-            (domain.value === '*' || r.dataset.domain === domain.value) &&
+        const d = domain.value.trim().toLowerCase();
+        const matchesDomain = r => !d || (d === '(no email)' ? r.dataset.domain === '' : r.dataset.domain.includes(d));
+        const shown = rows.filter(r => (deleted.checked || r.dataset.deleted === '0') && matchesDomain(r) &&
             (!q || r.textContent.toLowerCase().includes(q)));
         const pages = Math.max(1, Math.ceil(shown.length / PAGE));
-        page = Math.min(page, pages);
+        page = Math.max(1, Math.min(page, pages));
+        saveState();
         rows.forEach(r => r.style.display = 'none');
         shown.slice((page - 1) * PAGE, page * PAGE).forEach(r => r.style.display = '');
         document.getElementById('count').textContent = shown.length + ' of ' + rows.length + ' shown';
