@@ -13,8 +13,9 @@ root (reads the database from .env.d/<env-name>.env):
     uv run python scripts/fetch_favicons.py <env-name> --ca-bundle corp-ca.pem
 
 Domains come from the primary and additional emails of every account. Each icon is requested from the
-FAVICON_SERVICE URL template (``{domain}`` is replaced; default DuckDuckGo's icon service) and, when that fails,
-from ``https://<domain>/favicon.ico``. Domains that already have a file in data/favicons are skipped unless --force
+from the FAVICON_SERVICE URL template (``{domain}`` is replaced; default DuckDuckGo's icon service) and, when that fails,
+from ``https://<domain>/favicon.ico``; each is also tried with a ``www.`` prefix, as some domains only receive
+email. Domains that already have a file in data/favicons are skipped unless --force
 is given. Domains that cannot be fetched are listed at the end: save an image for them by hand as
 ``data/favicons/<domain>.png`` (or .ico, .svg, .gif, .jpg).
 
@@ -79,7 +80,8 @@ def main(include_slack: bool, extra: tuple[str, ...], force: bool, insecure: boo
         if not force and any((FAVICON_DIR / f'{domain}{ext}').is_file() for ext in EXTENSIONS):
             skipped += 1
             continue
-        urls = ([service.format(domain=domain)] if service else []) + [f'https://{domain}/favicon.ico']
+        hosts = [domain, f'www.{domain}']  # some domains only receive email, their website is at www.
+        urls = [service.format(domain=host) for host in hosts if service] + [f'https://{host}/favicon.ico' for host in hosts]
         reasons = []
         for url in urls:
             try:
