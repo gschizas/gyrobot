@@ -11,6 +11,11 @@ channels accept <code>*</code> or a display name (the web UI is <code>$webui</co
     <a href="{{ request.url_for('new_form') }}">+ New rule</a> &middot;
     <a href="{{ request.url_for('history') }}">Change history</a>
 </p>
+{% if can(request, 'reload_permissions') %}
+<form method="post" action="{{ request.url_for('reload_permissions') }}">
+    <button type="submit">Reload permissions</button>
+</form>
+{% endif %}
 <input type="text" id="rule-filter" class="tree-search" placeholder="Filter by function, environment or role...">
 <table id="rules-table">
     <thead><tr><th>Function</th><th>Environment</th><th>Role</th><th>Users</th><th>Channels</th><th></th></tr></thead>
