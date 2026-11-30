@@ -113,6 +113,8 @@ def user_in_groups(user_id: str, group_names) -> bool:
 def invalidate_cache() -> None:
     """Force the next :func:`get_rule` call to reload every row from the database."""
     global _cache, _groups_cache
+    from backend import identities  # imported here: identities pulls in the account storage
+    identities.invalidate_cache()
     with _lock:
         _cache = None
         _groups_cache = None

@@ -68,3 +68,28 @@ class ImpliedChannelTests(unittest.TestCase):
         self.assertFalse(permissions.channel_allowed([], '#ops'))
         self.assertTrue(permissions.channel_allowed(['#ops'], '#ops'))
         self.assertTrue(permissions.channel_allowed(['*'], '#random'))
+
+
+class SlackAccountAliasTests(unittest.TestCase):
+    def setUp(self):
+        from backend import identities
+        patcher = mock.patch.object(identities, '_cache', {'U75GJ52G1': frozenset({'jdoe@example.test', 'jdoe'})})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(identities, '_loaded_at', __import__('time').monotonic() + 1000)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(permissions, '_groups_cache', {'devs': {'jdoe'}})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_slack_member_matches_the_account_login_or_email(self):
+        self.assertTrue(user_allowed('t', 'U75GJ52G1', ['jdoe']))
+        self.assertTrue(user_allowed('t', 'U75GJ52G1', ['jdoe@example.test']))
+
+    def test_slack_member_matches_a_group_of_the_account(self):
+        self.assertTrue(user_allowed('t', 'U75GJ52G1', ['@devs']))
+
+    def test_unlinked_members_and_plain_logins_are_not_translated(self):
+        self.assertFalse(user_allowed('t', 'U00000000', ['jdoe']))
+        self.assertFalse(user_allowed('t', 'other', ['jdoe']))

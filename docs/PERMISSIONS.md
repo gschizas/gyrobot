@@ -11,7 +11,10 @@ run the command, directly or by requesting it for approval) or `approve` (who ma
 ending in `*` is a wildcard covering every function with that prefix; an exact name overrides it. A rule holds:
 
 - `users`: who may run it. `*` for everyone, a chat user id, an LDAP username, an API client id, or `@group` (a group
-  edited on `/admin/permissions/groups`, or one in `data/crowd_users.yml`);
+  edited on `/admin/permissions/groups`, or one in `data/crowd_users.yml`). A Slack member id that is linked to an
+  account (active `slack` provision) also matches the account's email or login (the part before the `@`), so a rule
+  naming `jdoe` lets `jdoe@example.com` in from Slack too (looked up at most once a minute; `permissions reload`
+  refreshes it). The reverse (web UI login to Slack id) is not translated;
 - `channels`: where it may be run. `*`, or the display name with its prefix (`#` public, lock icon private);
 - `extra`: free-form JSON for rule-specific settings (for example the approval rule's notify channel).
 
