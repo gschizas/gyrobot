@@ -69,8 +69,14 @@ def user_allowed(chat_team_name, chat_user_id, allowed_users):
     if chat_user_id in allowed_users:
         return True
     allowed_groups = [g[1:] for g in allowed_users if g.startswith('@')]
+    if not allowed_groups:
+        return False
+    if permissions.user_in_groups(chat_user_id, allowed_groups):
+        return True
 
     all_users_file = pathlib.Path('data/crowd_users.yml')
+    if not all_users_file.exists():
+        return False
     if not all_users or all_users_file.stat().st_mtime != all_users_last_update:
         with all_users_file.open(encoding='utf8') as f:
             all_users = yaml.load(f)

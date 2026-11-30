@@ -23,8 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.database import get_engine
-from backend.models.permissions import PermissionRule
-
+from backend.models.permissions import PermissionGroup, PermissionRule
 # Sentinel used for the `environment` column/key when a function has no
 # per-environment/namespace axis (e.g. approval-queue commands). Deliberately
 # NOT NULL: Postgres treats NULL <> NULL, so a NULL environment would break
@@ -43,6 +42,8 @@ def register_known(function_name: str, role: str = DEFAULT_ROLE) -> None:
 _lock = threading.Lock()
 # (function_name, environment, role) -> {'users': [...], 'channels': [...], 'extra': {...}}
 _cache: Optional[dict] = None
+# group name -> set of member identifiers (Slack id, LDAP username, API client id)
+_groups_cache: Optional[dict] = None
 
 
 def function_full_name(func) -> str:
@@ -78,11 +79,29 @@ def _ensure_cache() -> dict:
     return _cache
 
 
+def _ensure_groups() -> dict:
+    global _groups_cache
+    if _groups_cache is None:
+        with _lock:
+            if _groups_cache is None:
+                with Session(_engine()) as session:
+                    _groups_cache = {g.name: {str(m).lower() for m in g.members or []}
+                                     for g in session.scalars(select(PermissionGroup))}
+    return _groups_cache
+
+
+def user_in_groups(user_id: str, group_names) -> bool:
+    """True if ``user_id`` (compared case-insensitively) is a member of any of the named groups."""
+    groups = _ensure_groups()
+    return any(user_id.lower() in groups.get(name, ()) for name in group_names)
+
+
 def invalidate_cache() -> None:
     """Force the next :func:`get_rule` call to reload every row from the database."""
-    global _cache
+    global _cache, _groups_cache
     with _lock:
         _cache = None
+        _groups_cache = None
 
 
 def get_rule(function_name: str, environment: str = GLOBAL_ENVIRONMENT,

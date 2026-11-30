@@ -25,6 +25,20 @@ class PermissionRule(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class PermissionGroup(Base):
+    """A named group of people; rules list it as ``@name`` in their users."""
+    __tablename__ = 'permission_groups'
+    __table_args__ = (
+        PrimaryKeyConstraint('id', name='permission_groups_pkey'),
+        UniqueConstraint('name', name='permission_groups_name_key'),
+    )
+
+    id: Mapped[int] = mapped_column(Integer)
+    name: Mapped[str] = mapped_column(Text)
+    members: Mapped[Any] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class PermissionRuleHistory(Base):
     """Audit trail of edits made through the web UI (``before``/``after`` are NULL for create/delete respectively)."""
     __tablename__ = 'permission_rules_history'
