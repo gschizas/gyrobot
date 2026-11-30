@@ -5,14 +5,14 @@
 <h1>Permission rule history</h1>
 {% if function_name %}<p>Showing only <code>{{ function_name }}</code>. <a href="{{ request.url_for('history') }}">Show all</a></p>{% endif %}
 <table>
-    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Function / environment / role</th><th>Before</th><th>After</th></tr></thead>
+    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Function / environment / access</th><th>Before</th><th>After</th></tr></thead>
     <tbody>
     {% for e in entries %}
     <tr>
         <td class="nowrap">{{ e.changed_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
         <td>{{ e.changed_by }}</td>
         <td>{{ e.action }}</td>
-        <td><code>{{ e.function_name }}</code> / {{ e.environment or '(global)' }} / {{ e.role }}</td>
+        <td><code>{{ e.function_name }}</code> / {{ e.environment or '(global)' }} / {{ e.access }}</td>
         <td><pre>{{ e.before | tojson if e.before is not none else '' }}</pre></td>
         <td><pre>{{ e.after | tojson if e.after is not none else '' }}</pre></td>
     </tr>

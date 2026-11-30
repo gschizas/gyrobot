@@ -42,8 +42,8 @@ class WildcardRuleTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def users(self, name, role='default'):
-        rule = permissions.get_rule(name, '', role)
+    def users(self, name, access='default'):
+        rule = permissions.get_rule(name, '', access)
         return rule and rule['users']
 
     def test_exact_name_beats_a_wildcard(self):
@@ -53,7 +53,7 @@ class WildcardRuleTests(unittest.TestCase):
         self.assertEqual(self.users('commands.onboarding.github:onboard_github'), ['github'])
         self.assertEqual(self.users('commands.onboarding.crowd:onboard_crowd'), ['wild'])
 
-    def test_role_must_match_and_unrelated_names_are_denied(self):
+    def test_access_must_match_and_unrelated_names_are_denied(self):
         self.assertEqual(self.users('commands.onboarding.crowd:x', 'requester'), ['req'])
         self.assertIsNone(self.users('commands.onboarding.crowd:x', 'approver'))
         self.assertIsNone(self.users('commands.reddit.nuke:nuke'))

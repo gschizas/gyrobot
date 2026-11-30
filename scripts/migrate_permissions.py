@@ -412,7 +412,7 @@ def flatten_to_rows(ordered: dict) -> list[dict]:
                     rows.append({
                         'function_name': func_name,
                         'environment': env_name,
-                        'role': LEGACY_ROLES.get(role_name, role_name),
+                        'access': LEGACY_ROLES.get(role_name, role_name),
                         'users': role_perms.get('users', []),
                         'channels': role_perms.get('channels', []),
                         'extra': {},
@@ -427,7 +427,7 @@ def flatten_to_rows(ordered: dict) -> list[dict]:
                 rows.append({
                     'function_name': func_name,
                     'environment': GLOBAL_ENVIRONMENT,
-                    'role': LEGACY_ROLES.get(role_name, role_name),
+                    'access': LEGACY_ROLES.get(role_name, role_name),
                     'users': role_perms.get('users', []),
                     'channels': role_perms.get('channels', []),
                     'extra': extra,
@@ -451,28 +451,28 @@ def write_to_db(rows: list[dict], warnings: list, prune: bool = False) -> int:
     with Session(get_engine()) as session, session.begin():
         for row in rows:
             stmt = insert(PermissionRule).values(
-                function_name=row['function_name'], environment=row['environment'], role=row['role'],
+                function_name=row['function_name'], environment=row['environment'], access=row['access'],
                 users=row['users'], channels=row['channels'], extra=row['extra'])
             session.execute(stmt.on_conflict_do_update(
-                constraint='permission_rules_function_name_environment_role_key',
+                constraint='permission_rules_function_name_environment_access_key',
                 set_={'users': stmt.excluded.users, 'channels': stmt.excluded.channels,
                       'extra': stmt.excluded.extra, 'updated_at': func.now()}))
 
         if prune:
             by_function: dict[str, set] = {}
             for row in rows:
-                by_function.setdefault(row['function_name'], set()).add((row['environment'], row['role']))
+                by_function.setdefault(row['function_name'], set()).add((row['environment'], row['access']))
             for function_name, keep in by_function.items():
-                existing = session.execute(select(PermissionRule.environment, PermissionRule.role)
+                existing = session.execute(select(PermissionRule.environment, PermissionRule.access)
                                            .where(PermissionRule.function_name == function_name)).all()
-                for env, role in existing:
-                    if (env, role) in keep:
+                for env, access in existing:
+                    if (env, access) in keep:
                         continue
                     session.execute(delete(PermissionRule).where(
                         PermissionRule.function_name == function_name,
-                        PermissionRule.environment == env, PermissionRule.role == role))
+                        PermissionRule.environment == env, PermissionRule.access == access))
                     warnings.append(
-                        f"[pruned] {function_name} environment={env!r} role={role!r} "
+                        f"[pruned] {function_name} environment={env!r} access={access!r} "
                         f"- no longer present in source YAML")
     return len(rows)
 

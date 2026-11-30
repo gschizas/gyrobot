@@ -6,7 +6,7 @@ and cached by each process. The schema is managed by Alembic (`uv run alembic -x
 ## Rules
 
 A rule is identified by a **function** (`module:function`, for example `commands.onboarding.github:onboard_github`),
-an **environment** (`global` or a named environment such as an OpenShift namespace) and a **role**: `run` (who may
+an **environment** (`global` or a named environment such as an OpenShift namespace) and an **access level**: `run` (who may
 run the command, directly or by requesting it for approval) or `approve` (who may approve requests). A function name
 ending in `*` is a wildcard covering every function with that prefix; an exact name overrides it. A rule holds:
 
@@ -28,7 +28,7 @@ them, so `channels` only matters for chat; who may act from the web UI or API is
 | Command | Description |
 |---|---|
 | `permissions reload` (aliases `perms refresh`) | Invalidates this bot process's cache so rules are re-read from the database on next use. Use after changing rules in the database or in the web UI (the web UI only refreshes its own process). |
-| `permissions show <function> [environment] [role]` | Shows the users, channels and extra settings of one rule. |
+| `permissions show <function> [environment] [access]` | Shows the users, channels and extra settings of one rule. |
 
 Both are themselves permission-checked.
 

@@ -16,11 +16,11 @@ from webapp.routers import permissions as page
 
 class MissingRulesTest(unittest.TestCase):
     def test_only_pairs_without_any_rule_are_missing(self):
-        rules = [{'function_name': 'a:one', 'role': 'default'}, {'function_name': 'a:two', 'role': 'default'}]
-        known = {('a:one', 'default'), ('a:two', 'approve'), ('b:three', 'default')}
+        rules = [{'function_name': 'a:one', 'access': 'run'}, {'function_name': 'a:two', 'access': 'run'}]
+        known = {('a:one', 'run'), ('a:two', 'approve'), ('b:three', 'run')}
         self.assertEqual(permission_admin.missing_rules(rules, known),
-                         [{'function_name': 'a:two', 'role': 'approve'},
-                          {'function_name': 'b:three', 'role': 'default'}])
+                         [{'function_name': 'a:two', 'access': 'approve'},
+                          {'function_name': 'b:three', 'access': 'run'}])
 
     def test_decorators_register_their_functions(self):
         import commands.onboarding.roles  # noqa: F401  (importing registers the gated commands)
@@ -107,7 +107,7 @@ class RequiredPermissionTest(unittest.TestCase):
         import commands.onboarding.roles  # noqa: F401
         from webapp.capabilities import required_permission
         self.assertEqual(required_permission('onboard_role'),
-                         "Requires the permission rule commands.onboarding.roles:onboard_role (role run)")
+                         "Requires the permission rule commands.onboarding.roles:onboard_role (access run)")
 
     def test_unknown_keys_get_a_generic_text(self):
         from webapp.capabilities import required_permission

@@ -26,9 +26,9 @@ FORM_CAPABILITIES = {'github': 'onboard_github', 'crowd': 'onboard_crowd', 'jetb
 
 
 def resolve(key: str) -> tuple[str, str]:
-    """The ``(function name, role)`` registered in ``permissions.KNOWN_RULES`` for ``key``: a full function name
+    """The ``(function name, access)`` registered in ``permissions.KNOWN_RULES`` for ``key``: a full function name
     (``module:function``) or just the function name when that is unique. Raises ``LookupError`` otherwise."""
-    matches = [(name, role) for name, role in permissions.KNOWN_RULES
+    matches = [(name, access) for name, access in permissions.KNOWN_RULES
                if name == key or (':' not in key and name.endswith(':' + key))]
     if len(matches) != 1:
         raise LookupError(f"{key!r} matches {len(matches)} functions that look up permission rules")
@@ -47,8 +47,8 @@ def rule_allows(rule: Optional[dict], user: str) -> bool:
 def can_user(user: Optional[str], key: str, strict: bool = False) -> bool:
     """Whether ``user`` may use ``key`` (see :func:`resolve`). A failure to evaluate means no, unless ``strict`` (then it raises)."""
     try:
-        function_name, role = resolve(key)
-        return bool(user) and rule_allows(permissions.get_rule(function_name, permissions.GLOBAL_ENVIRONMENT, role), user)
+        function_name, access = resolve(key)
+        return bool(user) and rule_allows(permissions.get_rule(function_name, permissions.GLOBAL_ENVIRONMENT, access), user)
     except Exception as ex:
         if strict:
             raise
@@ -59,10 +59,10 @@ def can_user(user: Optional[str], key: str, strict: bool = False) -> bool:
 def required_permission(key: str) -> str:
     """Template helper: the rule a user needs for ``key``, for the hover text of a disabled link."""
     try:
-        function_name, role = resolve(FORM_CAPABILITIES.get(key, key))
+        function_name, access = resolve(FORM_CAPABILITIES.get(key, key))
     except LookupError:
         return "You don't have permission for this"
-    return f"Requires the permission rule {function_name} (role {role})"
+    return f"Requires the permission rule {function_name} (access {access})"
 
 
 def can(request: Request, key: str) -> bool:

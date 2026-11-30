@@ -17,7 +17,7 @@ from typing import List, Optional
 
 import click
 
-from backend.approval import (ROLE_APPROVE, check_approval_security, execute_approved,
+from backend.approval import (ACCESS_APPROVE, check_approval_security, execute_approved,
                               get, list_pending, set_decision, set_result,
                               _allow_self_approval, _notify_channel)
 from backend.email_logging import send_email_log
@@ -89,7 +89,7 @@ def approvals(ctx: ExtendedContext):
 
 @approvals.command('list')
 @click.pass_context
-@check_approval_security(role=ROLE_APPROVE)
+@check_approval_security(access=ACCESS_APPROVE)
 def list_approvals(ctx: ExtendedContext):
     """List pending approval requests"""
     pending = list_pending()
@@ -109,7 +109,7 @@ def list_approvals(ctx: ExtendedContext):
 @approvals.command('show')
 @click.argument('request_id', type=int)
 @click.pass_context
-@check_approval_security(role=ROLE_APPROVE)
+@check_approval_security(access=ACCESS_APPROVE)
 def show_approval(ctx: ExtendedContext, request_id: int):
     """Show full detail of a single approval request"""
     row = get(request_id)
@@ -134,7 +134,7 @@ def show_approval(ctx: ExtendedContext, request_id: int):
 @approvals.command('approve')
 @click.argument('ids', nargs=-1, required=True)
 @click.pass_context
-@check_approval_security(role=ROLE_APPROVE)
+@check_approval_security(access=ACCESS_APPROVE)
 def approve(ctx: ExtendedContext, ids: tuple):
     """Approve and execute one or more requests.
 
@@ -190,7 +190,7 @@ def _approve_one(ctx: ExtendedContext, request_id: int) -> None:
 @click.argument('ids', nargs=-1, required=True)
 @click.option('-r', '--reason', default='', help='Reason for rejection')
 @click.pass_context
-@check_approval_security(role=ROLE_APPROVE)
+@check_approval_security(access=ACCESS_APPROVE)
 def reject(ctx: ExtendedContext, ids: tuple, reason: str):
     """Reject one or more pending requests.
 

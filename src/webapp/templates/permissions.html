@@ -25,12 +25,12 @@ channels accept <code>*</code> or a display name (the web UI is <code>$webui</co
     <tr>
         <td><code>{{ r.function_name }}</code></td>
         <td>{{ r.environment or '(global)' }}</td>
-        <td>{{ r.role }}</td>
+        <td>{{ r.access }}</td>
         <td>{{ r.users | join(', ') or '(nobody)' }}</td>
         <td>{{ r.channels | join(', ') or '(nowhere)' }}</td>
         <td class="nowrap">
             <a href="{{ request.url_for('edit_form', rule_id=r.id) }}">Edit</a>
-            {% if r.function_name != manage_function or r.environment or r.role != 'run' %}
+            {% if r.function_name != manage_function or r.environment or r.access != 'run' %}
             <form method="post" action="{{ request.url_for('delete', rule_id=r.id) }}" class="inline"
                   onsubmit="return confirm('Delete this rule? Commands that depend on it will be denied.');">
                 <button type="submit" class="remove-row">Delete</button>
@@ -45,9 +45,9 @@ channels accept <code>*</code> or a display name (the web UI is <code>$webui</co
     <tr class="missing-rule">
         <td><code>{{ m.function_name }}</code></td>
         <td>(global)</td>
-        <td>{{ m.role }}</td>
+        <td>{{ m.access }}</td>
         <td colspan="2"><em>not in the database &mdash; denied until a rule is added</em></td>
-        <td class="nowrap"><a href="{{ request.url_for('new_form') }}?function_name={{ m.function_name|urlencode }}&amp;role={{ m.role|urlencode }}">Add</a></td>
+        <td class="nowrap"><a href="{{ request.url_for('new_form') }}?function_name={{ m.function_name|urlencode }}&amp;access={{ m.access|urlencode }}">Add</a></td>
     </tr>
     {% endfor %}
     </tbody>

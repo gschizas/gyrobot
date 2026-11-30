@@ -6,7 +6,7 @@ Consolidates the per-command permission data migrated from the legacy
 into a single Postgres-backed source of truth, keyed by fully-qualified
 function name (``func.__module__ + ':' + func.__name__``), environment (or
 ``GLOBAL_ENVIRONMENT`` for commands with no per-namespace axis, e.g. the
-approval queue) and role (``'run'`` for who may run a command, directly or by requesting it;
+approval queue) and access (``'run'`` for who may run a command, directly or by requesting it;
 ``'approve'`` for who may approve requests).
 
 All rows are loaded into an in-process cache on first use and kept until
@@ -27,20 +27,22 @@ from backend.models.permissions import PermissionGroup, PermissionRule
 # Sentinel used for the `environment` column/key when a function has no
 # per-environment/namespace axis (e.g. approval-queue commands). Deliberately
 # NOT NULL: Postgres treats NULL <> NULL, so a NULL environment would break
-# the UNIQUE(function_name, environment, role) upsert used by the migration
+# the UNIQUE(function_name, environment, access) upsert used by the migration
 # script (every re-run would insert new rows instead of updating).
 GLOBAL_ENVIRONMENT = ''
-DEFAULT_ROLE = 'run'
+ACCESS_RUN = 'run'
+ACCESS_APPROVE = 'approve'
+DEFAULT_ACCESS = ACCESS_RUN
 
-# (function_name, role) of every function that looks up a permission rule, filled in by the decorators when the
+# (function_name, access) of every function that looks up a permission rule, filled in by the decorators when the
 # command modules are imported; the web UI lists the ones that have no rule yet
 KNOWN_RULES: set[tuple[str, str]] = set()
 
 
-def register_known(function_name: str, role: str = DEFAULT_ROLE) -> None:
-    KNOWN_RULES.add((function_name, role))
+def register_known(function_name: str, access: str = DEFAULT_ACCESS) -> None:
+    KNOWN_RULES.add((function_name, access))
 _lock = threading.Lock()
-# (function_name, environment, role) -> {'users': [...], 'channels': [...], 'extra': {...}}
+# (function_name, environment, access) -> {'users': [...], 'channels': [...], 'extra': {...}}
 _cache: Optional[dict] = None
 # group name -> set of member identifiers (Slack id, LDAP username, API client id)
 _groups_cache: Optional[dict] = None
@@ -77,7 +79,7 @@ def _engine():
 
 def _load_all() -> dict:
     with Session(_engine()) as session:
-        return {(r.function_name, r.environment, r.role): {
+        return {(r.function_name, r.environment, r.access): {
             'users': r.users or [],
             'channels': r.channels or [],
             'extra': r.extra or {},
@@ -121,15 +123,15 @@ def invalidate_cache() -> None:
 
 
 def get_rule(function_name: str, environment: str = GLOBAL_ENVIRONMENT,
-            role: str = DEFAULT_ROLE) -> Optional[dict]:
+            access: str = DEFAULT_ACCESS) -> Optional[dict]:
     """Return ``{'users': [...], 'channels': [...], 'extra': {...}}`` for the
-    given ``(function_name, environment, role)``, or ``None`` if no such rule
+    given ``(function_name, environment, access)``, or ``None`` if no such rule
     is configured (callers should fail closed - deny by default - in that case)."""
     cache = _ensure_cache()
-    rule = cache.get((function_name, environment, role))
+    rule = cache.get((function_name, environment, access))
     if rule is not None:
         return rule
-    return _wildcard_rule(cache, function_name, environment, role)
+    return _wildcard_rule(cache, function_name, environment, access)
 
 
 def wildcard_covers(pattern: str, function_name: str) -> bool:
@@ -137,11 +139,11 @@ def wildcard_covers(pattern: str, function_name: str) -> bool:
     return pattern.endswith('*') and function_name.startswith(pattern[:-1])
 
 
-def _wildcard_rule(cache: dict, function_name: str, environment: str, role: str) -> Optional[dict]:
+def _wildcard_rule(cache: dict, function_name: str, environment: str, access: str) -> Optional[dict]:
     """The rule of the longest wildcard name (``commands.onboarding.*``) covering ``function_name``."""
     best = None
-    for (name, env, rule_role), rule in cache.items():
-        if (env, rule_role) == (environment, role) and wildcard_covers(name, function_name) \
+    for (name, env, rule_access), rule in cache.items():
+        if (env, rule_access) == (environment, access) and wildcard_covers(name, function_name) \
                 and (best is None or len(name) > len(best[0])):
             best = (name, rule)
     return best[1] if best else None

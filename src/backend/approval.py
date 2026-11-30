@@ -30,11 +30,11 @@ from commands.extended_context import ExtendedContext
 if 'DATABASE_URL' not in os.environ:
     raise ImportError('DATABASE_URL not found in environment')
 
-# Roles distinguished within the approval queue: who may request approval-gated
-# commands vs. who may approve them. These match the `role` column values
+# Access levels distinguished within the approval queue: who may request approval-gated
+# commands vs. who may approve them. These match the `access` column values
 # written by scripts/migrate_permissions.py.
-ROLE_REQUEST = permissions.DEFAULT_ROLE
-ROLE_APPROVE = 'approve'
+ACCESS_REQUEST = permissions.ACCESS_RUN
+ACCESS_APPROVE = permissions.ACCESS_APPROVE
 
 # Sentinel function name for the approval queue's *own* commands
 # (commands/approvals.py: list/show/approve/reject) - these gate access to the
@@ -96,32 +96,32 @@ def set_result(request_id: int, status: str, result: str) -> None:
 
 
 def _allow_self_approval() -> bool:
-    rule = permissions.get_rule(GLOBAL_APPROVAL_FUNCTION, permissions.GLOBAL_ENVIRONMENT, ROLE_APPROVE)
+    rule = permissions.get_rule(GLOBAL_APPROVAL_FUNCTION, permissions.GLOBAL_ENVIRONMENT, ACCESS_APPROVE)
     return bool(((rule or {}).get('extra') or {}).get('meta', {}).get('allow_self', False))
 
 
 def _notify_channel() -> Optional[str]:
-    rule = permissions.get_rule(GLOBAL_APPROVAL_FUNCTION, permissions.GLOBAL_ENVIRONMENT, ROLE_APPROVE)
+    rule = permissions.get_rule(GLOBAL_APPROVAL_FUNCTION, permissions.GLOBAL_ENVIRONMENT, ACCESS_APPROVE)
     return ((rule or {}).get('extra') or {}).get('notify_channel') or None
 
 
-def security_check(ctx: ExtendedContext, role: str, function_name: str, action_name: str) -> bool:
-    """Validate the calling user and channel for ``role`` against the
+def security_check(ctx: ExtendedContext, access: str, function_name: str, action_name: str) -> bool:
+    """Validate the calling user and channel for ``access`` against the
     ``permission_rules`` table (see ``backend.permissions``).
 
     Resembles :func:`backend.configuration.check_security`: checks the user with
     :func:`user_allowed` and verifies the channel is permitted (``*`` allows any).
-    ``role`` selects requester vs. approver rules for ``function_name``. Denies by
+    ``access`` selects requester vs. approver rules for ``function_name``. Denies by
     default (fails closed) when no rule is configured. On success, records the
-    matched role on ``ctx.obj['security_role']`` (see ``ExtendedContext.security_role``).
+    matched access on ``ctx.obj['security_access']`` (see ``ExtendedContext.security_access``).
     """
-    rule = permissions.get_rule(function_name, permissions.GLOBAL_ENVIRONMENT, role)
+    rule = permissions.get_rule(function_name, permissions.GLOBAL_ENVIRONMENT, access)
     if rule is None:
         ctx.logger.warning(
             f"No permission_rules row for {function_name!r} "
-            f"environment={permissions.GLOBAL_ENVIRONMENT!r} role={role!r} - denying by default.")
+            f"environment={permissions.GLOBAL_ENVIRONMENT!r} access={access!r} - denying by default.")
         ctx.chat.send_text(
-            f"No permission rule configured for `{function_name}` (role `{role}`); "
+            f"No permission rule configured for `{function_name}` (access `{access}`); "
             f"denying by default. Ask an administrator to add one.", is_error=True)
         return False
     action_proper = action_name.capitalize()
@@ -133,28 +133,28 @@ def security_check(ctx: ExtendedContext, role: str, function_name: str, action_n
     if not permissions.channel_allowed(allowed_channels, channel_name):
         ctx.chat.send_text(f"{action_proper} commands are not allowed in {channel_name}", is_error=True)
         return False
-    ctx.obj['security_role'] = role
+    ctx.obj['security_access'] = access
     return True
 
 
-def check_approval_security(func: Callable = None, *, role: str = None):
+def check_approval_security(func: Callable = None, *, access: str = None):
     """``check_security``-style decorator for approval-queue-management commands
     (``commands/approvals.py``: list/show/approve/reject).
 
     Reads the human-readable action label from ``ctx.obj['security_text'][command]``
     and gates execution on :func:`security_check` against ``GLOBAL_APPROVAL_FUNCTION``
-    for the given ``role`` (these commands operate the shared queue as a whole, not
+    for the given ``access`` (these commands operate the shared queue as a whole, not
     any single approval-gated command). Place it *below* ``@click.pass_context``.
     """
     if func is None:
-        return functools.partial(check_approval_security, role=role)
+        return functools.partial(check_approval_security, access=access)
 
-    permissions.register_known(GLOBAL_APPROVAL_FUNCTION, role)
+    permissions.register_known(GLOBAL_APPROVAL_FUNCTION, access)
 
     @functools.wraps(func)
     def wrapper(ctx: ExtendedContext, *args, **kwargs):
         action_name = ctx.obj['security_text'][ctx.command.name]
-        if not security_check(ctx, role, GLOBAL_APPROVAL_FUNCTION, action_name):
+        if not security_check(ctx, access, GLOBAL_APPROVAL_FUNCTION, action_name):
             return
         return ctx.invoke(func, ctx, *args, **kwargs)
 
@@ -185,7 +185,7 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
     if func is None:
         return functools.partial(requires_approval, summarize=summarize, validate=validate)
 
-    permissions.register_known(permissions.function_full_name(func), ROLE_REQUEST)
+    permissions.register_known(permissions.function_full_name(func), ACCESS_REQUEST)
 
     @functools.wraps(func)
     def wrapper(ctx: ExtendedContext, *args, **kwargs):
@@ -193,7 +193,7 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
             return ctx.invoke(func, ctx, *args, **kwargs)
 
         command_name = permissions.function_full_name(func)
-        if not security_check(ctx, ROLE_REQUEST, command_name, f"request {command_name}"):
+        if not security_check(ctx, ACCESS_REQUEST, command_name, f"request {command_name}"):
             return
 
         params = dict(ctx.params)

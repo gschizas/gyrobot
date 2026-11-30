@@ -42,19 +42,19 @@ def reload_permissions(ctx: ExtendedContext):
 @permissions_group.command('show')
 @click.argument('function_name')
 @click.argument('environment', default=permissions.GLOBAL_ENVIRONMENT)
-@click.argument('role', default=permissions.DEFAULT_ROLE)
+@click.argument('access', default=permissions.DEFAULT_ACCESS)
 @click.pass_context
 @check_security
-def show_permission(ctx: ExtendedContext, function_name: str, environment: str, role: str):
-    """Show the resolved permission rule for FUNCTION_NAME (module:func) [ENVIRONMENT] [ROLE]"""
-    rule = permissions.get_rule(function_name, environment, role)
+def show_permission(ctx: ExtendedContext, function_name: str, environment: str, access: str):
+    """Show the resolved permission rule for FUNCTION_NAME (module:func) [ENVIRONMENT] [ACCESS]"""
+    rule = permissions.get_rule(function_name, environment, access)
     if rule is None:
         ctx.chat.send_text(
-            f"No rule for `{function_name}` environment=`{environment}` role=`{role}`.",
+            f"No rule for `{function_name}` environment=`{environment}` access=`{access}`.",
             is_error=True)
         return
     lines = [
-        f"*{function_name}* environment=`{environment}` role=`{role}`",
+        f"*{function_name}* environment=`{environment}` access=`{access}`",
         f"Users: {', '.join(rule['users']) or '(none)'}",
         f"Channels: {', '.join(rule['channels']) or '(none)'}",
     ]

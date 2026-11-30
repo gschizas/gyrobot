@@ -1,7 +1,7 @@
 """Web UI page for managing the ``permission_rules`` table.
 
 Access is itself governed by a permission rule (function name :data:`MANAGE_FUNCTION`, global
-environment, role ``default``), matched against the web UI pseudo-channel like every other
+environment, access ``run``), matched against the web UI pseudo-channel like every other
 web action. Denies by default when the rule is missing. Every change is audited in
 ``permission_rules_history`` and invalidates this process's permission cache.
 """
@@ -26,7 +26,7 @@ from webapp.templating import templates
 logger = logging.getLogger('webapp.routers.permissions')
 
 FUNCTION_NAME_RE = re.compile(r'[\w.]+:\w+|[\w.]*\*')
-ROLE_RE = re.compile(r'\w+')
+ACCESS_RE = re.compile(r'run|approve')
 GROUP_NAME_RE = re.compile(r'[\w.-]+')
 
 
@@ -53,15 +53,15 @@ def _lines(value: str) -> list[str]:
     return list(dict.fromkeys(line.strip() for line in value.splitlines() if line.strip()))
 
 
-def _parse_form(function_name: str, environment: str, role: str, users: str, channels: str,
+def _parse_form(function_name: str, environment: str, access: str, users: str, channels: str,
                 extra: str) -> tuple[dict, list[str]]:
     errors = []
-    function_name, environment, role = function_name.strip(), environment.strip(), role.strip()
+    function_name, environment, access = function_name.strip(), environment.strip(), access.strip()
     if not FUNCTION_NAME_RE.fullmatch(function_name):
         errors.append("Function name must look like 'package.module:function', or end in * for a wildcard "
                       "(e.g. 'commands.onboarding.*').")
-    if not ROLE_RE.fullmatch(role):
-        errors.append("Role is required (letters, digits, underscore).")
+    if not ACCESS_RE.fullmatch(access):
+        errors.append("Access must be run or approve.")
     extra_value = {}
     if extra.strip():
         try:
@@ -70,13 +70,13 @@ def _parse_form(function_name: str, environment: str, role: str, users: str, cha
                 raise ValueError
         except ValueError:
             errors.append("Extra must be a JSON object, e.g. {} .")
-    return {'function_name': function_name, 'environment': environment, 'role': role,
+    return {'function_name': function_name,     'environment': environment, 'access': access,
             'users': _lines(users), 'channels': _lines(channels), 'extra': extra_value}, errors
 
 
 def _is_manage_rule(rule: dict) -> bool:
-    return (rule['function_name'], rule['environment'], rule['role']) == (
-        MANAGE_FUNCTION, permissions.GLOBAL_ENVIRONMENT, permissions.DEFAULT_ROLE)
+    return (rule['function_name'],     rule['environment'], rule['access']) == (
+            MANAGE_FUNCTION, permissions.GLOBAL_ENVIRONMENT, permissions.DEFAULT_ACCESS)
 
 
 def _lockout(rule: dict, user: str) -> bool:
@@ -85,7 +85,7 @@ def _lockout(rule: dict, user: str) -> bool:
 
 
 def _known_rules() -> set[tuple[str, str]]:
-    """Every (function, role) that looks up a rule, as registered by the decorators."""
+    """Every (function, access) that looks up a rule, as registered by the decorators."""
     return set(permissions.KNOWN_RULES)
 
 
@@ -184,18 +184,18 @@ def history(request: Request, function_name: Optional[str] = None, user: str = D
 
 
 @router.get('/new', include_in_schema=False)
-def new_form(request: Request, function_name: str = '', role: str = permissions.DEFAULT_ROLE,
+def new_form(request: Request, function_name: str = '', access: str = permissions.DEFAULT_ACCESS,
              user: str = Depends(manager)):
     return templates.TemplateResponse(request, 'permission_form.html', {
-        'user': user, 'rule': {'function_name': function_name, 'environment': '', 'role': role,
+        'user': user, 'rule': {'function_name': function_name, 'environment': '', 'access': access,
                                'users': [], 'channels': [], 'extra': {}},
         'rule_id': None, 'errors': [], 'known_functions': sorted({name for name, _ in _known_rules()})})
 
 
 @router.post('/new', include_in_schema=False)
-def create(request: Request, function_name: str = Form(''), environment: str = Form(''), role: str = Form(''),
+def create(request: Request, function_name: str = Form(''), environment: str = Form(''), access: str = Form(''),
            users: str = Form(''), channels: str = Form(''), extra: str = Form(''), user: str = Depends(manager)):
-    rule, errors = _parse_form(function_name, environment, role, users, channels, extra)
+    rule, errors = _parse_form(function_name, environment, access, users, channels, extra)
     if not errors and _lockout(rule, user):
         errors.append("This would remove your own access to this page.")
     if not errors:
@@ -222,12 +222,12 @@ def edit_form(request: Request, rule_id: int, user: str = Depends(manager)):
 
 @router.post('/{rule_id}/edit', include_in_schema=False)
 def update(request: Request, rule_id: int, function_name: str = Form(''), environment: str = Form(''),
-           role: str = Form(''), users: str = Form(''), channels: str = Form(''), extra: str = Form(''),
+           access: str = Form(''), users: str = Form(''), channels: str = Form(''), extra: str = Form(''),
            user: str = Depends(manager)):
     current = permission_admin.get_rule_by_id(rule_id)
     if current is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND)
-    rule, errors = _parse_form(function_name, environment, role, users, channels, extra)
+    rule, errors = _parse_form(function_name, environment, access, users, channels, extra)
     if not errors:
         # Renaming the page's own rule away would also lock everybody out
         if _is_manage_rule(current) and not _is_manage_rule(rule):

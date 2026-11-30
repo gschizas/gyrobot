@@ -106,7 +106,7 @@ def check_security(func=None):
     Looks up the rule for ``func`` (keyed by ``func.__module__:func.__name__``)
     and the command's ``namespace`` argument if it has one (falls back to
     ``permissions.GLOBAL_ENVIRONMENT`` for commands with no per-namespace
-    axis), role ``'default'``. Denies by default (fails closed) when no rule
+    axis), access ``'run'``. Denies by default (fails closed) when no rule
     is configured, rather than silently allowing everyone.
     """
     if func is None:
@@ -126,7 +126,7 @@ def check_security(func=None):
         if rule is None:
             ctx.logger.warning(
                 f"No permission_rules row for {function_name!r} environment={environment!r} "
-                f"role={permissions.DEFAULT_ROLE!r} - denying by default.")
+                f"access={permissions.DEFAULT_ACCESS!r} - denying by default.")
             ctx.chat.send_text(
                 f"No permission rule configured for this command in environment "
                 f"`{environment}`; denying by default. Ask an administrator to add one.",
@@ -140,7 +140,7 @@ def check_security(func=None):
         if not permissions.channel_allowed(allowed_channels, channel_name):
             ctx.chat.send_text(f"{action_name_proper} commands are not allowed in {channel_name}", is_error=True)
             return
-        ctx.obj['security_role'] = permissions.DEFAULT_ROLE
+        ctx.obj['security_access'] = permissions.DEFAULT_ACCESS
         return ctx.invoke(func, *args, **kwargs)
 
     return wrapper
