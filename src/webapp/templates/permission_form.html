@@ -10,8 +10,11 @@
     {% if known_functions %}<datalist id="known-functions">{% for f in known_functions %}<option value="{{ f }}"></option>{% endfor %}</datalist>{% endif %}
     <label for="environment">Environment <span class="hint">(empty = global)</span></label>
     <input type="text" id="environment" name="environment" value="{{ rule.environment }}">
-    <label for="role">Role <span class="hint">(run, approve)</span></label>
-    <input type="text" id="role" name="role" value="{{ rule.role }}" required>
+    <label>Access</label>
+    <div>
+        <label><input type="radio" name="role" value="run" {% if rule.role != 'approve' %}checked{% endif %}> Run <span class="hint">(use the command)</span></label>
+        <label><input type="radio" name="role" value="approve" {% if rule.role == 'approve' %}checked{% endif %}> Approve <span class="hint">(approve or reject requests)</span></label>
+    </div>
     <label for="users">Users <span class="hint">(one per line: <code>*</code>, an ID, or <code>@group</code>)</span></label>
     <textarea id="users" name="users" rows="6">{{ rule.users | join('\n') }}</textarea>
     <div class="team-cell picker" data-target="users">
