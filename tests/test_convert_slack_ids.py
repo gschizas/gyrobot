@@ -44,7 +44,8 @@ class ConvertEntriesTest(unittest.TestCase):
     def test_unresolvable_ids_are_kept_with_the_reason(self):
         ids = ['U2BBBBBB', 'U3CCCCCC', 'U4DDDDDD', 'U5EEEEEE', 'U6FFFFFF', 'U9ZZZZZZ']
         entries, found = self.convert(ids)
-        self.assertEqual(entries, ids)
+        self.assertEqual(entries, [i for i in ids if i != 'U2BBBBBB'])
+        self.assertTrue(found['U2BBBBBB'].remove)
         self.assertIn('inactive', found['U2BBBBBB'].info)
         self.assertIn('Bob Roe', found['U2BBBBBB'].info)
         self.assertIn('deactivated', found['U2BBBBBB'].info)
@@ -61,10 +62,11 @@ class ConvertEntriesTest(unittest.TestCase):
         self.assertEqual(entries, ['U1AAAAAA'])
 
     def test_second_run_changes_nothing(self):
-        once, _ = self.convert(['U1AAAAAA', 'U2BBBBBB'])
+        once, _ = self.convert(['U1AAAAAA', 'U2BBBBBB', 'U3CCCCCC'])
+        self.assertEqual(once, ['adoe', 'U3CCCCCC'])
         twice, found = self.convert(once)
         self.assertEqual(once, twice)
-        self.assertEqual(list(found), ['U2BBBBBB'])
+        self.assertEqual(list(found), ['U3CCCCCC'])
 
 
 if __name__ == '__main__':

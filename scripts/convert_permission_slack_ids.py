@@ -5,7 +5,8 @@ the accounts (their ``member_ids``); the email of that account is looked up in t
 becomes the person's login. The email in the Slack workspace is not trusted and is only shown as information. An id
 that cannot be converted is kept and listed with what is known about it (the Slack name and email, whether the member
 is deactivated, the name recorded in the rule): no active Slack provision lists it, several accounts do, or the
-account email matches no or several people in LDAP. Each id is listed once, with the number of rules and groups it
+account email matches no or several people in LDAP. An id listed only by inactive Slack provisions (the person was
+offboarded) is removed from the rule or group instead. Each id is listed once, with the number of rules and groups it
 appears in. Entries that are not Slack ids (logins, ``*``,
 ``@groups``, API client ids) are never touched, so the script can be run again.
 
@@ -38,17 +39,20 @@ CHANGED_BY = 'script:convert_permission_slack_ids'
 class Resolution:
     login: str | None
     info: str
+    remove: bool = False
 
 
 def convert_entries(entries: list[str], resolve) -> tuple[list[str], dict[str, Resolution]]:
-    """``entries`` with each Slack id replaced by its login (``resolve(id) -> Resolution``), without duplicates.
-    The second value holds the resolution of every Slack id found."""
+    """``entries`` with each Slack id replaced by its login (``resolve(id) -> Resolution``), or dropped when the
+    resolution says so, without duplicates. The second value holds the resolution of every Slack id found."""
     seen: dict[str, Resolution] = {}
     result: list[str] = []
     for entry in entries:
         if MEMBER_ID_RE.fullmatch(entry):
             if entry not in seen:
                 seen[entry] = resolve(entry)
+            if seen[entry].remove:
+                continue
             entry = seen[entry].login or entry
         if entry not in result:
             result.append(entry)
@@ -88,7 +92,7 @@ class Resolver:
             return Resolution(None, f"no Slack provision lists it ({self._describe(member_id)})")
         if not active:
             who = ', '.join(f"{email} [{status}]" for email, status in owners)
-            return Resolution(None, f"only inactive Slack provisions: {who} ({self._describe(member_id)})")
+            return Resolution(None, f"only inactive Slack provisions: {who} ({self._describe(member_id)})", remove=True)
         if len(active) > 1:
             return Resolution(None, f"listed by several accounts: {', '.join(active)}")
         people = self.ldap.find_people(active[0])
@@ -149,18 +153,22 @@ def main(apply):
         if apply and members != group['members']:
             permission_admin.save_group(group['name'], members)
 
-    converted = unresolved = 0
+    converted = removed = unresolved = 0
     for member_id, count in sorted(places.items()):
         resolution = resolver(member_id)
         used = f"{count} place{'s' if count != 1 else ''}"
         if resolution.login:
             click.echo(f"convert   {member_id} ({used}): {resolution.info}")
             converted += 1
+        elif resolution.remove:
+            click.echo(f"REMOVE    {member_id} ({used}): {resolution.info}")
+            removed += 1
         else:
             click.echo(f"KEPT      {member_id} ({used}): {resolution.info}")
             unresolved += 1
 
-    click.echo(f"\n{converted} {'converted' if apply else 'to convert'}, {unresolved} kept as Slack ids"
+    click.echo(f"\n{converted} {'converted' if apply else 'to convert'}, {removed} "
+               f"{'removed' if apply else 'to remove'}, {unresolved} kept as Slack ids"
                + ('' if apply else "  -- preview only, rerun with --apply to write"))
 
 
