@@ -10,6 +10,7 @@ import pathlib
 import threading
 from typing import Optional
 
+from backend import permissions
 from bot_framework.yaml_wrapper import yaml
 
 _clients_lock = threading.Lock()
@@ -76,11 +77,11 @@ def token_ttl_seconds() -> int:
 
 
 def web_channel_name() -> str:
-    return os.environ.get('WEBAPP_WEB_CHANNEL_NAME', '$webui')
+    return permissions.web_channel_name()
 
 
 def api_channel_name() -> str:
-    return os.environ.get('WEBAPP_API_CHANNEL_NAME', '$api')
+    return permissions.api_channel_name()
 
 
 def web_team_name() -> str:

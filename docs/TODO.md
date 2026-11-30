@@ -24,8 +24,8 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
    role and environment); the longest matching wildcard wins and an exact name always overrides it.
 2. **DONE** Groups instead of user lists: `/admin/permissions/groups` edits the `permission_groups` table (Slack ids,
    LDAP usernames, API client ids); rules reference a group as `@name` (the old `data/crowd_users.yml` groups still work).
-3. **No channels for the web UI and API**: channel checks only make sense in chat; `$webui` and `$api` would be
-   implied, so only chat rules need channels.
+3. **DONE** No channels for the web UI and API: `$webui` and `$api` are implied (`permissions.channel_allowed`), so only
+   chat rules need channels.
 4. **DONE** One source of truth for capabilities: `can(request, '<function name>')` resolves the function and role
    from `permissions.KNOWN_RULES`; the duplicate `CAPABILITIES` list is gone.
 5. **Fewer roles**: collapse `default`/`requester`/`approver` into `run` and `approve`.

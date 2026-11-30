@@ -130,7 +130,7 @@ def security_check(ctx: ExtendedContext, role: str, function_name: str, action_n
         return False
     allowed_channels = rule['channels']
     channel_name = ctx.chat.channel_name
-    if '*' not in allowed_channels and channel_name not in allowed_channels:
+    if not permissions.channel_allowed(allowed_channels, channel_name):
         ctx.chat.send_text(f"{action_proper} commands are not allowed in {channel_name}", is_error=True)
         return False
     ctx.obj['security_role'] = role

@@ -46,6 +46,20 @@ _cache: Optional[dict] = None
 _groups_cache: Optional[dict] = None
 
 
+def web_channel_name() -> str:
+    return os.environ.get('WEBAPP_WEB_CHANNEL_NAME', '$webui')
+
+
+def api_channel_name() -> str:
+    return os.environ.get('WEBAPP_API_CHANNEL_NAME', '$api')
+
+
+def channel_allowed(channels: list, channel_name: str) -> bool:
+    """Whether a rule's ``channels`` admit ``channel_name``. The web UI and API pseudo-channels are implied: who
+    may act there is decided by the rule's users alone, so only chat rules need to list channels."""
+    return '*' in channels or channel_name in channels or channel_name in (web_channel_name(), api_channel_name())
+
+
 def function_full_name(func) -> str:
     """The fully-qualified name used as the `function_name` key everywhere:
     ``func.__module__ + ':' + func.__name__``."""

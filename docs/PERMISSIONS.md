@@ -15,7 +15,8 @@ command defines more). A rule holds:
 
 If there is no rule for a command, it is denied.
 
-`$webui` and `$api` are pseudo-channels for the web UI and the REST API.
+`$webui` and `$api` are pseudo-channels for the web UI and the REST API. They are implied: a rule never needs to list
+them, so `channels` only matters for chat; who may act from the web UI or API is decided by `users` alone.
 
 ## Commands
 

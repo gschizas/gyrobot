@@ -129,7 +129,7 @@ def check_security(func=None):
             return
         allowed_channels = rule['channels']
         channel_name = ctx.chat.channel_name
-        if '*' not in allowed_channels and channel_name not in allowed_channels:
+        if not permissions.channel_allowed(allowed_channels, channel_name):
             ctx.chat.send_text(f"{action_name_proper} commands are not allowed in {channel_name}", is_error=True)
             return
         ctx.obj['security_role'] = permissions.DEFAULT_ROLE

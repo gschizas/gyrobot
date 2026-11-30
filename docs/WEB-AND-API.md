@@ -152,7 +152,7 @@ do the client-credentials flow). Basic is refused over plain HTTP unless `WEBAPP
 only); behind a proxy, make it send `X-Forwarded-Proto`. The client needs the `directory:read` scope.
 
 **Authorization**: the client also needs a permission rule for function `webapp.routers.odata:list_github_users`,
-channel `$api`, with the client id in `users`. Without a rule, access is denied. Optional `extra` limits the teams:
+channel `$api` (implied, no need to list it), with the client id in `users`. Without a rule, access is denied. Optional `extra` limits the teams:
 
 ```json
 {"team_prefixes": ["platform", "data"]}

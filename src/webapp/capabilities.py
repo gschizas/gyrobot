@@ -39,8 +39,7 @@ def rule_allows(rule: Optional[dict], user: str) -> bool:
     """Whether ``rule`` lets ``user`` act from the web UI channel. A missing rule denies."""
     if rule is None:
         return False
-    channels = rule['channels']
-    if '*' not in channels and config.web_channel_name() not in channels:
+    if not permissions.channel_allowed(rule['channels'], config.web_channel_name()):
         return False
     return user_allowed(config.web_team_name(), user, rule['users'])
 

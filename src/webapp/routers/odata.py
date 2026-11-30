@@ -83,9 +83,7 @@ def authenticate(request: Request) -> str:
 def _team_prefixes(client_id: str, rule_function: str = RULE_FUNCTION) -> Optional[list[str]]:
     """The team prefixes the client may read (None = all). Raises 403 when the rule is missing or denies."""
     rule = permissions.get_rule(rule_function)
-    channels = rule['channels'] if rule else []
-    if (rule is None or ('*' not in channels and config.api_channel_name() not in channels)
-            or not user_allowed(config.api_team_name(), client_id, rule['users'])):
+    if rule is None or not user_allowed(config.api_team_name(), client_id, rule['users']):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail='Not permitted to list GitHub users')
     prefixes = (rule.get('extra') or {}).get('team_prefixes')
     return [str(prefix) for prefix in prefixes] if prefixes else None

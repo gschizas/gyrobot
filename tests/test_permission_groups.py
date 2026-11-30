@@ -57,3 +57,14 @@ class WildcardRuleTests(unittest.TestCase):
         self.assertEqual(self.users('commands.onboarding.crowd:x', 'requester'), ['req'])
         self.assertIsNone(self.users('commands.onboarding.crowd:x', 'approver'))
         self.assertIsNone(self.users('commands.reddit.nuke:nuke'))
+
+
+class ImpliedChannelTests(unittest.TestCase):
+    def test_web_and_api_channels_need_no_listing(self):
+        self.assertTrue(permissions.channel_allowed([], '$webui'))
+        self.assertTrue(permissions.channel_allowed(['#ops'], '$api'))
+
+    def test_chat_channels_still_need_listing(self):
+        self.assertFalse(permissions.channel_allowed([], '#ops'))
+        self.assertTrue(permissions.channel_allowed(['#ops'], '#ops'))
+        self.assertTrue(permissions.channel_allowed(['*'], '#random'))
