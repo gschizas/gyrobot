@@ -16,6 +16,20 @@ accepted/expired are not visible in the web UI or API. Options:
 - Note: the web app can run in a separate process from the bot, so an in-memory
   sender isn't enough; the database is the shared channel.
 
+## Simplifying the permission flow
+
+Ideas to make permissions less laborious. 2 and 4 are done first, one commit each.
+
+1. **Wildcard rules**: allow `commands.onboarding.*` as a function name, with exact names overriding it, so a
+   command no longer needs its own row.
+2. **Groups instead of user lists**: define groups once (`@onboarders`, `@approvers`) with an editor page, and
+   reference them from rules.
+3. **No channels for the web UI and API**: channel checks only make sense in chat; `$webui` and `$api` would be
+   implied, so only chat rules need channels.
+4. **One source of truth for capabilities**: derive `webapp.capabilities.CAPABILITIES` from
+   `permissions.KNOWN_RULES` instead of keeping a duplicate list.
+5. **Fewer roles**: collapse `default`/`requester`/`approver` into `run` and `approve`.
+
 ## Review suggestions
 
 1. **Repeated notifications on assignment failure**: if `add_users_to_ent_team` fails, the
