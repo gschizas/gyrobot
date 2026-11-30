@@ -119,6 +119,14 @@ class LdapDirectory:
         address = escape_filter_chars(f"{query}@{self.settings.ldap.mail_domain}")
         return self._search(f"(&(objectclass=person)(mail={address}))")
 
+    def search_people(self, query: str, limit: int = 20) -> list[Person]:
+        """People whose login, name or email starts with ``query`` (for typeahead pickers)."""
+        text = escape_filter_chars(query.strip())
+        if not text:
+            return []
+        found = self._search(f"(&(objectclass=person)(|(samaccountname={text}*)(name={text}*)(mail={text}*)))")
+        return found[:limit]
+
     def find_person(self, query: str) -> Person | None:
         """The single match for ``query``; ``None`` if there is none. Raises ``ValueError`` if ambiguous."""
         people = self.find_people(query)

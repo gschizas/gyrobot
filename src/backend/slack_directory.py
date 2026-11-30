@@ -51,6 +51,19 @@ class SlackDirectory:
                 return None
             raise
 
+    def list_channels(self) -> list[str]:
+        """Display names (``#public``, ``🔒private``, as the chat bot reports them) of the channels the bot is in."""
+        names, cursor = [], None
+        while True:
+            response = self.client.conversations_list(types='public_channel,private_channel', exclude_archived=True,
+                                                      limit=200, cursor=cursor)
+            for channel in response['channels']:
+                if channel.get('is_member'):
+                    names.append(('🔒' if channel.get('is_private') else '#') + (channel.get('name_normalized') or channel['name']))
+            cursor = (response.get('response_metadata') or {}).get('next_cursor')
+            if not cursor:
+                return sorted(names, key=str.lower)
+
     def list_users(self) -> list[SlackUser]:
         """Every member of the workspace (deactivated ones included), following the pagination."""
         users, cursor = [], None
