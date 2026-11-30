@@ -12,11 +12,15 @@ import re
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
-from fastapi.responses import RedirectResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from backend import permission_admin, permissions
+from backend.ldap_directory import LdapDirectory
+from backend.slack_directory import SlackDirectory
+from webapp import config
 from webapp.auth import current_user
-from webapp.capabilities import MANAGE_FUNCTION, can_user, rule_allows
+from webapp.capabilities import CAPABILITIES, MANAGE_FUNCTION, can_user, rule_allows
 from webapp.templating import templates
 
 logger = logging.getLogger('webapp.routers.permissions')
@@ -78,11 +82,66 @@ def _lockout(rule: dict, user: str) -> bool:
     return _is_manage_rule(rule) and not rule_allows(rule, user)
 
 
+def _known_rules() -> set[tuple[str, str]]:
+    """Every (function, role) that looks up a rule: the decorated commands plus the web UI capabilities."""
+    return set(permissions.KNOWN_RULES) | set(CAPABILITIES.values())
+
+
 @router.get('', include_in_schema=False)
 def list_rules(request: Request, user: str = Depends(manager)):
     flash = request.session.pop('flash', None)
+    rules = permission_admin.list_rules()
     return templates.TemplateResponse(request, 'permissions.html', {
-        'user': user, 'rules': permission_admin.list_rules(), 'flash': flash, 'manage_function': MANAGE_FUNCTION})
+        'user': user, 'rules': rules, 'missing': permission_admin.missing_rules(rules, _known_rules()),
+        'flash': flash, 'manage_function': MANAGE_FUNCTION})
+
+
+def _pseudo_channels() -> list[dict]:
+    return [{'value': config.web_channel_name(), 'label': 'web UI'},
+            {'value': config.api_channel_name(), 'label': 'REST API'}]
+
+
+def _channel_options() -> list[dict]:
+    return _pseudo_channels() + [{'value': name, 'label': 'Slack'} for name in SlackDirectory().list_channels()]
+
+
+def _slack_user_options() -> list[dict]:
+    from webapp.routers.web import _load_slack_members
+    return [{'value': m['id'], 'label': f"{m['name']} {m['email']}".strip() + (' (deactivated)' if m['deleted'] else '')}
+            for m in _load_slack_members(False)]
+
+
+def _api_client_options() -> list[dict]:
+    return [{'value': client_id, 'label': str((client or {}).get('description') or '')}
+            for client_id, client in sorted(config.load_oauth2_clients().items())]
+
+
+def _ldap_user_options(query: str) -> list[dict]:
+    directory = LdapDirectory()
+    try:
+        return [{'value': p.login.lower(), 'label': f"{p.display_name} {p.mail}".strip()}
+                for p in directory.search_people(query) if p.login]
+    finally:
+        directory.close()
+
+
+@router.get('/options/{kind}', include_in_schema=False)
+async def picker_options(kind: str, q: str = ''):
+    """Values for the user/channel pickers of the rule form: ``slack-users``, ``ldap-users`` (needs ``q``),
+    ``api-clients`` and ``channels``. A source that cannot be reached answers 502 with a message."""
+    loaders = {'slack-users': _slack_user_options, 'api-clients': _api_client_options, 'channels': _channel_options,
+               'ldap-users': lambda: _ldap_user_options(q) if len(q.strip()) >= 2 else []}
+    loader = loaders.get(kind)
+    if loader is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    try:
+        return {'options': await run_in_threadpool(loader)}
+    except Exception as ex:
+        logger.warning(f"Failed to load the {kind} picker options: {ex!r}")
+        if kind == 'channels':  # the web UI and API pseudo-channels do not need Slack
+            return {'options': _pseudo_channels(), 'warning': f"Could not list the Slack channels ({ex})."}
+        return JSONResponse({'error': f"Could not load the {kind} ({ex}); type the values instead."},
+                            status_code=status.HTTP_502_BAD_GATEWAY)
 
 
 @router.get('/history', include_in_schema=False)
@@ -93,11 +152,12 @@ def history(request: Request, function_name: Optional[str] = None, user: str = D
 
 
 @router.get('/new', include_in_schema=False)
-def new_form(request: Request, user: str = Depends(manager)):
+def new_form(request: Request, function_name: str = '', role: str = permissions.DEFAULT_ROLE,
+             user: str = Depends(manager)):
     return templates.TemplateResponse(request, 'permission_form.html', {
-        'user': user, 'rule': {'function_name': '', 'environment': '', 'role': permissions.DEFAULT_ROLE,
+        'user': user, 'rule': {'function_name': function_name, 'environment': '', 'role': role,
                                'users': [], 'channels': [], 'extra': {}},
-        'rule_id': None, 'errors': []})
+        'rule_id': None, 'errors': [], 'known_functions': sorted({name for name, _ in _known_rules()})})
 
 
 @router.post('/new', include_in_schema=False)

@@ -40,6 +40,15 @@ channels accept <code>*</code> or a display name (the web UI is <code>$webui</co
     {% else %}
     <tr><td colspan="6">No rules.</td></tr>
     {% endfor %}
+    {% for m in missing %}
+    <tr class="missing-rule">
+        <td><code>{{ m.function_name }}</code></td>
+        <td>(global)</td>
+        <td>{{ m.role }}</td>
+        <td colspan="2"><em>not in the database &mdash; denied until a rule is added</em></td>
+        <td class="nowrap"><a href="{{ request.url_for('new_form') }}?function_name={{ m.function_name|urlencode }}&amp;role={{ m.role|urlencode }}">Add</a></td>
+    </tr>
+    {% endfor %}
     </tbody>
 </table>
 <p><a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a></p>

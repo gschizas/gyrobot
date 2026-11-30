@@ -1,0 +1,83 @@
+"""Permission rules page: rules missing from the database and the user/channel pickers."""
+import os
+import unittest
+from unittest import mock
+
+os.environ.setdefault('WEBAPP_SESSION_SECRET', 'test-secret')
+os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
+
+from fastapi.testclient import TestClient
+
+from backend import permission_admin, permissions
+from backend.ldap_directory import Person
+from webapp import main
+from webapp.routers import permissions as page
+
+
+class MissingRulesTest(unittest.TestCase):
+    def test_only_pairs_without_any_rule_are_missing(self):
+        rules = [{'function_name': 'a:one', 'role': 'default'}, {'function_name': 'a:two', 'role': 'default'}]
+        known = {('a:one', 'default'), ('a:two', 'requester'), ('b:three', 'default')}
+        self.assertEqual(permission_admin.missing_rules(rules, known),
+                         [{'function_name': 'a:two', 'role': 'requester'},
+                          {'function_name': 'b:three', 'role': 'default'}])
+
+    def test_decorators_register_their_functions(self):
+        import commands.onboarding.roles  # noqa: F401  (importing registers the gated commands)
+        self.assertIn(('commands.onboarding.roles:onboard_role', 'requester'), permissions.KNOWN_RULES)
+
+
+class PickersTest(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(main.app, base_url='http://localhost', follow_redirects=False)
+        with mock.patch('webapp.routers.web.ldap_authenticate', return_value='bob'):
+            self.client.post('/login', data={'username': 'bob', 'password': 'x'})
+        patch = mock.patch.object(page, 'can_user', return_value=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_list_shows_missing_rules_with_an_add_link(self):
+        with mock.patch.object(permission_admin, 'list_rules', return_value=[]), \
+                mock.patch.object(page, '_known_rules', return_value={('x.y:z', 'default')}):
+            text = self.client.get('/admin/permissions').text
+        self.assertIn('x.y:z', text)
+        self.assertIn('function_name=x.y%3Az', text)
+
+    def test_channels_include_the_pseudo_channels_and_slack(self):
+        with mock.patch.object(page, 'SlackDirectory') as directory:
+            directory.return_value.list_channels.return_value = ['#general', '🔒ops']
+            options = self.client.get('/admin/permissions/options/channels').json()['options']
+        self.assertEqual([o['value'] for o in options], ['$webui', '$api', '#general', '🔒ops'])
+
+    def test_channels_fall_back_to_the_pseudo_channels_without_slack(self):
+        with mock.patch.object(page, 'SlackDirectory', side_effect=RuntimeError('no token')):
+            data = self.client.get('/admin/permissions/options/channels').json()
+        self.assertEqual([o['value'] for o in data['options']], ['$webui', '$api'])
+        self.assertIn('no token', data['warning'])
+
+    def test_api_clients(self):
+        clients = {'power-bi': {'secret': 's', 'description': 'Reports'}, 'ci': {'secret': 's'}}
+        with mock.patch.object(page.config, 'load_oauth2_clients', return_value=clients):
+            options = self.client.get('/admin/permissions/options/api-clients').json()['options']
+        self.assertEqual(options, [{'value': 'ci', 'label': ''}, {'value': 'power-bi', 'label': 'Reports'}])
+
+    def test_ldap_needs_two_letters_and_returns_logins(self):
+        person = Person(cn='Alice Smith', login='ASmith', mail='alice@x.test', first_name='Alice', last_name='Smith')
+        with mock.patch.object(page, 'LdapDirectory') as directory:
+            directory.return_value.search_people.return_value = [person]
+            self.assertEqual(self.client.get('/admin/permissions/options/ldap-users', params={'q': 'a'}).json(),
+                             {'options': []})
+            options = self.client.get('/admin/permissions/options/ldap-users', params={'q': 'as'}).json()['options']
+        self.assertEqual(options[0]['value'], 'asmith')
+
+    def test_slack_failure_is_reported(self):
+        with mock.patch('webapp.routers.web._load_slack_members', side_effect=RuntimeError('boom')):
+            response = self.client.get('/admin/permissions/options/slack-users')
+        self.assertEqual(response.status_code, 502)
+
+    def test_unknown_kind(self):
+        self.assertEqual(self.client.get('/admin/permissions/options/nope').status_code, 404)
+
+
+if __name__ == '__main__':
+    unittest.main()

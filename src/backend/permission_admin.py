@@ -45,6 +45,12 @@ def list_rules() -> list[dict]:
         return [_as_dict(r) for r in rules]
 
 
+def missing_rules(rules: list[dict], known: set[tuple[str, str]]) -> list[dict]:
+    """Known (function, role) pairs with no rule at all; per-environment rules count for any environment."""
+    present = {(r['function_name'], r['role']) for r in rules}
+    return [{'function_name': function_name, 'role': role} for function_name, role in sorted(known - present)]
+
+
 def get_rule_by_id(rule_id: int) -> Optional[dict]:
     with Session(permissions._engine()) as session:
         rule = session.get(PermissionRule, rule_id)
