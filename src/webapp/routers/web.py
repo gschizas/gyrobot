@@ -485,14 +485,11 @@ def slack_unlinked_form(request: Request, refresh: bool = False):
         logger.warning(f"Failed to list the Slack members: {ex!r}")
         error = f'Could not load the Slack members ({ex}).'
     domains = allowed_email_domains()
-    domain_counts: dict[str, int] = {}
     for m in members:
         m['own_domain'] = bool(m['email']) and is_allowed_email(m['email'], domains)
         m['domain'] = email_domain(m['email']) if '@' in m['email'] else ''
-        domain_counts[m['domain']] = domain_counts.get(m['domain'], 0) + 1
     return templates.TemplateResponse(request, 'slack_unlinked.html', {
-        'user': _current_user(request), 'members': members, 'error': error, 'domains': domains,
-        'domain_counts': sorted(domain_counts.items(), key=lambda item: (-item[1], item[0]))})
+        'user': _current_user(request), 'members': members, 'error': error, 'domains': domains})
 
 
 @router.post('/onboarding/slack/unlinked', include_in_schema=False)

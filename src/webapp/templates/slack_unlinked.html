@@ -15,11 +15,7 @@ like <code>onboard slack add</code> in chat.</p>
     <input type="search" id="filter" placeholder="Filter by name, email or id" size="40">
     <label>Email domain
         <input type="search" id="domain" list="domains" size="24" autocomplete="off" placeholder="all (type to filter)">
-        <datalist id="domains">
-            {% for domain, count in domain_counts %}
-            <option value="{{ domain or '(no email)' }}" label="{{ count }}"></option>
-            {% endfor %}
-        </datalist>
+        <datalist id="domains"></datalist>
     </label>
     <label><input type="checkbox" id="deleted"> Show deactivated</label>
     <a href="{{ request.url_for('slack_unlinked_form') }}?refresh=true">Refresh from Slack</a>
@@ -88,6 +84,20 @@ like <code>onboard slack add</code> in chat.</p>
     const tick = r => r.querySelector('input[name=member]');
     const ticked = () => rows.filter(r => tick(r).checked).length;
 
+    // The domain suggestions count only the members that are listed, so they follow "Show deactivated"
+    function renderDomains() {
+        const counts = {};
+        rows.filter(r => deleted.checked || r.dataset.deleted === '0')
+            .forEach(r => counts[r.dataset.domain] = (counts[r.dataset.domain] || 0) + 1);
+        const options = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, count]) => {
+            const option = document.createElement('option');
+            option.value = name || '(no email)';
+            option.label = String(count);
+            return option;
+        });
+        document.getElementById('domains').replaceChildren(...options);
+    }
+
     function render() {
         const q = filter.value.trim().toLowerCase();
         const d = domain.value.trim().toLowerCase();
@@ -106,6 +116,8 @@ like <code>onboard slack add</code> in chat.</p>
         document.getElementById('next').disabled = page >= pages;
     }
     [filter, domain, deleted].forEach(e => e.addEventListener('input', () => { page = 1; render(); }));
+    deleted.addEventListener('input', renderDomains);
+    renderDomains();
     document.getElementById('prev').addEventListener('click', () => { page--; render(); });
     document.getElementById('next').addEventListener('click', () => { page++; render(); });
 

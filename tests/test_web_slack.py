@@ -81,7 +81,7 @@ class SlackFormTest(unittest.TestCase):
         self.assertNotIn('U1AAAAA', text)
         self.assertIn('outside the company', text)
         self.assertIn('/onboarding/favicon/out.test', text)
-        self.assertIn('value="out.test"', text)
+        self.assertIn('data-domain="out.test"', text)
         self.assertNotIn('&#34;', text)
 
     def test_unlinked_submit_targets(self):
