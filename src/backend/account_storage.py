@@ -16,6 +16,7 @@ from backend.accounts import Account, Provision
 from backend.database import get_engine
 from backend.models.accounts import AccountHistoryRow, AccountRow, MembershipRow, ProvisionHistoryRow, ProvisionRow, \
     RoleRow
+from backend.team_mapping import is_under
 
 if 'DATABASE_URL' not in os.environ:
     raise ImportError('DATABASE_URL not found in environment')
@@ -361,6 +362,49 @@ def set_membership(account_id: UUID, team: str, role_key: Optional[str] = None) 
             update_values['role_key'] = role_key
         session.execute(statement.on_conflict_do_update(
             index_elements=[MembershipRow.account_id, MembershipRow.team], set_=update_values))
+
+
+def set_membership_role(account_id: UUID, team: str, role_key: Optional[str]) -> None:
+    """Set the person's role in ``team`` (None removes it), creating the membership if there is none."""
+    with _session() as session, session.begin():
+        statement = insert(MembershipRow).values(account_id=account_id, team=team, role_key=role_key)
+        session.execute(statement.on_conflict_do_update(
+            index_elements=[MembershipRow.account_id, MembershipRow.team],
+            set_={'role_key': role_key, 'updated_at': func.now()}))
+
+
+def list_team_members(team_prefix: Optional[str] = None) -> List[dict]:
+    """People with their role per team, for the team ``team_prefix`` and the teams below it (all when empty).
+
+    A person without a membership row appears under their main team (``accounts.team``) with no role, as in
+    ``backend.github_directory``. Ordered by team, then name.
+    """
+    with _session() as session:
+        members = [{'account_id': account.id, 'name': account.name or '', 'email': account.primary_email,
+                    'team': membership.team, 'role_key': membership.role_key}
+                   for membership, account in session.execute(
+                       select(MembershipRow, AccountRow).join(AccountRow, AccountRow.id == MembershipRow.account_id))]
+        with_row = {(m['account_id'], m['team']) for m in members}
+        members += [{'account_id': account.id, 'name': account.name or '', 'email': account.primary_email,
+                     'team': account.team, 'role_key': None}
+                    for account in session.scalars(select(AccountRow).where(AccountRow.team.is_not(None)))
+                    if (account.id, account.team) not in with_row]
+    members = [m for m in members if is_under(m['team'], team_prefix)]
+    return sorted(members, key=lambda m: (m['team'], m['name'].lower(), m['email'].lower()))
+
+
+def save_role(key: str, display_name: str, is_team_admin: bool, active: bool, team_prefix: Optional[str]) -> None:
+    """Create the role or replace all its settings. Roles are retired by deactivating them, never deleted."""
+    with _session() as session, session.begin():
+        values = {'display_name': display_name, 'is_team_admin': is_team_admin, 'active': active,
+                  'team_prefix': team_prefix or None}
+        session.execute(insert(RoleRow).values(key=key, **values).on_conflict_do_update(
+            index_elements=[RoleRow.key], set_=values))
+
+
+def role_offered(role: RoleRow, team: str) -> bool:
+    """Whether the role may be given in ``team`` (roles with a ``team_prefix`` are limited to that hierarchy)."""
+    return is_under(team, role.team_prefix)
 
 
 def get_account_memberships(account_id: UUID) -> List[MembershipRow]:

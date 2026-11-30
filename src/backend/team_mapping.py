@@ -32,6 +32,14 @@ def normalize(team: str) -> str:
     return team.strip().lower().removeprefix('ent:')
 
 
+def is_under(team: str, prefix: str | None) -> bool:
+    """Whether ``team`` is the canonical team ``prefix`` or below it; an empty ``prefix`` covers every team."""
+    if not prefix:
+        return True
+    team, prefix = normalize(team), normalize(prefix)
+    return team == prefix or team.startswith(prefix + '-')
+
+
 def _lookup(resource: str, canonical_team: str):
     mapping = {normalize(str(k)): v for k, v in (_load().get(resource) or {}).items()}
     parts = normalize(canonical_team).split('-')
