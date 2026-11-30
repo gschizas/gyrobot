@@ -27,21 +27,38 @@ class FakeLdap:
 
 
 class ConvertEntriesTest(unittest.TestCase):
+    OWNERS = {'U1AAAAAA': [('ann@x.test', 'active')],
+              'U2BBBBBB': [('bob@x.test', 'removed')],
+              'U4DDDDDD': [('di@x.test', 'active')],
+              'U5EEEEEE': [('ann@x.test', 'active'), ('di@x.test', 'active')],
+              'U6FFFFFF': [('zed@x.test', 'active')]}
+
     def convert(self, entries):
-        return script.convert_entries(entries, script.Resolver(FakeSlack(), FakeLdap(), {'U9ZZZZZZ': 'Old Name'}))
+        return script.convert_entries(
+            entries, script.Resolver(FakeSlack(), FakeLdap(), {'U9ZZZZZZ': 'Old Name'}, self.OWNERS))
 
     def test_slack_ids_become_logins_and_others_are_untouched(self):
         entries, _ = self.convert(['*', '@devs', 'U1AAAAAA', 'api-client', 'adoe'])
         self.assertEqual(entries, ['*', '@devs', 'adoe', 'api-client'])
 
     def test_unresolvable_ids_are_kept_with_the_reason(self):
-        entries, found = self.convert(['U2BBBBBB', 'U3CCCCCC', 'U4DDDDDD', 'U9ZZZZZZ'])
-        self.assertEqual(entries, ['U2BBBBBB', 'U3CCCCCC', 'U4DDDDDD', 'U9ZZZZZZ'])
+        ids = ['U2BBBBBB', 'U3CCCCCC', 'U4DDDDDD', 'U5EEEEEE', 'U6FFFFFF', 'U9ZZZZZZ']
+        entries, found = self.convert(ids)
+        self.assertEqual(entries, ids)
+        self.assertIn('inactive', found['U2BBBBBB'].info)
         self.assertIn('Bob Roe', found['U2BBBBBB'].info)
         self.assertIn('deactivated', found['U2BBBBBB'].info)
-        self.assertIn('no email', found['U3CCCCCC'].info)
+        self.assertIn('no Slack provision', found['U3CCCCCC'].info)
         self.assertIn('2 matches', found['U4DDDDDD'].info)
+        self.assertIn('several accounts', found['U5EEEEEE'].info)
+        self.assertIn('no match in LDAP', found['U6FFFFFF'].info)
         self.assertIn("recorded as 'Old Name'", found['U9ZZZZZZ'].info)
+
+    def test_slack_email_is_not_used(self):
+        # Slack knows ann@x.test for this id, but no provision lists it
+        entries, _ = script.convert_entries(
+            ['U1AAAAAA'], script.Resolver(FakeSlack(), FakeLdap(), {}, {}))
+        self.assertEqual(entries, ['U1AAAAAA'])
 
     def test_second_run_changes_nothing(self):
         once, _ = self.convert(['U1AAAAAA', 'U2BBBBBB'])
