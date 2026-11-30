@@ -103,7 +103,7 @@ def main(apply):
 
     for rule in tqdm(permission_admin.list_rules(), desc='Rules', unit='rule'):
         users, found = convert_entries(rule['users'], resolver)
-        places.update(found)
+        places.update(found.keys())
         if apply and users != rule['users']:
             permission_admin.update_rule(
                 rule['id'], rule['function_name'], rule['environment'], rule['access'], users, rule['channels'],
@@ -111,7 +111,7 @@ def main(apply):
 
     for group in permission_admin.list_groups():
         members, found = convert_entries(group['members'], resolver)
-        places.update(found)
+        places.update(found.keys())
         if apply and members != group['members']:
             permission_admin.save_group(group['name'], members)
 
