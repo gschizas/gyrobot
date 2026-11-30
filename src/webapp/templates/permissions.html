@@ -17,9 +17,9 @@ channels accept <code>*</code> or a display name (the web UI is <code>$webui</co
     <button type="submit">Reload permissions</button>
 </form>
 {% endif %}
-<input type="text" id="rule-filter" class="tree-search" placeholder="Filter by function, environment or role...">
+<input type="text" id="rule-filter" class="tree-search" placeholder="Filter by function, environment or access...">
 <table id="rules-table">
-    <thead><tr><th>Function</th><th>Environment</th><th>Role</th><th>Users</th><th>Channels</th><th></th></tr></thead>
+    <thead><tr><th>Function</th><th>Environment</th><th>Access</th><th>Users</th><th>Channels</th><th></th></tr></thead>
     <tbody>
     {% for r in rules %}
     <tr>
@@ -54,13 +54,20 @@ channels accept <code>*</code> or a display name (the web UI is <code>$webui</co
 </table>
 <p><a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a></p>
 <script>
-document.getElementById('rule-filter').addEventListener('input', function () {
-    const q = this.value.trim().toLowerCase();
+const ruleFilter = document.getElementById('rule-filter');
+function applyRuleFilter() {
+    const q = ruleFilter.value.trim().toLowerCase();
     document.querySelectorAll('#rules-table tbody tr').forEach(function (tr) {
         const cells = tr.querySelectorAll('td');
         const text = Array.from(cells).slice(0, 3).map(function (c) { return c.textContent; }).join(' ').toLowerCase();
         tr.style.display = text.includes(q) ? '' : 'none';
     });
-});
+    const url = new URL(window.location);
+    if (q) { url.searchParams.set('q', ruleFilter.value.trim()); } else { url.searchParams.delete('q'); }
+    history.replaceState(null, '', url);
+}
+ruleFilter.addEventListener('input', applyRuleFilter);
+ruleFilter.value = new URL(window.location).searchParams.get('q') || '';
+applyRuleFilter();
 </script>
 {% endblock %}
