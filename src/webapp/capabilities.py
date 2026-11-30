@@ -28,6 +28,8 @@ CAPABILITIES = {
     'onboard_slack': ('commands.onboarding:onboard_slack', ROLE_REQUEST),
     'offboard': ('commands.onboarding:offboard', ROLE_REQUEST),
     'move': ('commands.onboarding.team:onboard_move', ROLE_REQUEST),
+    'set_role': ('commands.onboarding.roles:onboard_role', ROLE_REQUEST),
+    'save_role': ('commands.onboarding.roles:onboard_role_save', ROLE_REQUEST),
     'set_email': ('commands.onboarding.github:github_set_email', ROLE_REQUEST),
     'reinvite': ('commands.onboarding.github:github_reinvite', ROLE_REQUEST),
     'manage_permissions': (MANAGE_FUNCTION, permissions.DEFAULT_ROLE),

@@ -35,7 +35,7 @@ from backend import slack_accounts
 from commands import DefaultCommandGroup, gyrobot
 from commands.extended_context import ExtendedContext
 
-from commands.onboarding import crowd,github,jetbrains,team
+from commands.onboarding import crowd,github,jetbrains,roles,team
 
 
 def _slack_summary(params: dict) -> str:
@@ -311,5 +311,7 @@ if pathlib.Path('config/azdo.yml').exists():
         onboard.add_command(_alias, _alias_name)
     onboard.add_command(azdo.ado)
 onboard.add_command(team.onboard_move)
+onboard.add_command(roles.onboard_role)
+onboard.add_command(roles.onboard_role_save)
 onboard.add_command(crowd.crowd_group)
 onboard.add_command(jetbrains.onboard_jetbrains)
