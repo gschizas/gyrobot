@@ -43,7 +43,18 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx2>=2.13.0",
+    "ruff>=0.17.6",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+extend-exclude = ["src/bot_framework", "tmp", "git-story_media"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP"]
+# imports after the PLUGIN declaration and sys.path tweaks are intentional
+ignore = ["E402"]
 
 # [tool.uv.sources]
 # tabulate = { git = "https://github.com/gschizas/python-tabulate.git" }
