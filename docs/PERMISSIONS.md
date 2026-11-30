@@ -39,3 +39,9 @@ Both are themselves permission-checked.
 - **Seeding**: `scripts/migrate_permissions.py --to-db` loads rules from the older YAML files and creates the rule that
   gates the web page (`webapp.routers.permissions:manage`). Set the administrator's user id in the script first.
   Running it again overwrites that rule.
+- **Slack ids to logins**: `scripts/convert_permission_slack_ids.py <env-name> [--apply]` replaces the Slack member ids
+  in the users of every rule and group with LDAP logins (Slack id, then its sign-in email, then the LDAP login for that
+  email). An id Slack does not know, or whose email has no single LDAP match, is kept and listed with its Slack name,
+  email and whether it is deactivated. It previews by default, records rule changes in the history, and can be run
+  again; run `permissions reload` in the chat bot afterwards. Chat users with a linked Slack account match a
+  login rule anyway (see `backend/identities.py`), so converting is optional.
