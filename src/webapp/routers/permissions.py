@@ -27,6 +27,7 @@ logger = logging.getLogger('webapp.routers.permissions')
 
 FUNCTION_NAME_RE = re.compile(r'[\w.]+:\w+')
 ROLE_RE = re.compile(r'\w+')
+GROUP_NAME_RE = re.compile(r'[\w.-]+')
 
 
 def manager(user: str = Depends(current_user)) -> str:
@@ -142,6 +143,36 @@ async def picker_options(kind: str, q: str = ''):
             return {'options': _pseudo_channels(), 'warning': f"Could not list the Slack channels ({ex})."}
         return JSONResponse({'error': f"Could not load the {kind} ({ex}); type the values instead."},
                             status_code=status.HTTP_502_BAD_GATEWAY)
+
+
+@router.get('/groups', include_in_schema=False)
+def list_groups(request: Request, user: str = Depends(manager)):
+    flash = request.session.pop('flash', None)
+    return templates.TemplateResponse(request, 'permission_groups.html', {
+        'user': user, 'groups': permission_admin.list_groups(), 'flash': flash})
+
+
+@router.post('/groups', include_in_schema=False)
+def save_group(request: Request, name: str = Form(''), members: str = Form(''), user: str = Depends(manager)):
+    name = name.strip().lstrip('@')
+    if not GROUP_NAME_RE.fullmatch(name):
+        _flash(request, "Group name must be letters, digits, '.', '-' or '_'.", is_error=True)
+    else:
+        permission_admin.save_group(name, [m.lower() for m in _lines(members)])
+        logger.info(f"{user} saved the permission group {name}")
+        _flash(request, f"Saved group @{name}.")
+    return RedirectResponse(request.url_for('list_groups'), status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post('/groups/{group_id}/delete', include_in_schema=False)
+def delete_group(request: Request, group_id: int, user: str = Depends(manager)):
+    try:
+        name = permission_admin.delete_group(group_id)
+        logger.info(f"{user} deleted the permission group {name}")
+        _flash(request, f"Deleted group @{name}.")
+    except permission_admin.RuleError as ex:
+        _flash(request, str(ex), is_error=True)
+    return RedirectResponse(request.url_for('list_groups'), status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get('/history', include_in_schema=False)

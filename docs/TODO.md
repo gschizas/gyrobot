@@ -22,8 +22,8 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
 
 1. **Wildcard rules**: allow `commands.onboarding.*` as a function name, with exact names overriding it, so a
    command no longer needs its own row.
-2. **Groups instead of user lists**: define groups once (`@onboarders`, `@approvers`) with an editor page, and
-   reference them from rules.
+2. **DONE** Groups instead of user lists: `/admin/permissions/groups` edits the `permission_groups` table (Slack ids,
+   LDAP usernames, API client ids); rules reference a group as `@name` (the old `data/crowd_users.yml` groups still work).
 3. **No channels for the web UI and API**: channel checks only make sense in chat; `$webui` and `$api` would be
    implied, so only chat rules need channels.
 4. **DONE** One source of truth for capabilities: `can(request, '<function name>')` resolves the function and role

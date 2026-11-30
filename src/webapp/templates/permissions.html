@@ -9,6 +9,7 @@ run <code>permissions reload</code> there afterwards. Users accept <code>*</code
 channels accept <code>*</code> or a display name (the web UI is <code>$webui</code>).</p>
 <p>
     <a href="{{ request.url_for('new_form') }}">+ New rule</a> &middot;
+    <a href="{{ request.url_for('list_groups') }}">Groups</a> &middot;
     <a href="{{ request.url_for('history') }}">Change history</a>
 </p>
 {% if can(request, 'commands.permissions:reload_permissions') %}

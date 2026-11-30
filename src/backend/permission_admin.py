@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend import permissions
-from backend.models.permissions import PermissionRule, PermissionRuleHistory
+from backend.models.permissions import PermissionGroup, PermissionRule, PermissionRuleHistory
 
 
 class RuleError(ValueError):
@@ -113,6 +113,35 @@ def delete_rule(rule_id: int, changed_by: str) -> dict:
     return deleted
 
 
+def list_groups() -> list[dict]:
+    with Session(permissions._engine()) as session:
+        return [{'id': g.id, 'name': g.name, 'members': list(g.members or [])}
+                for g in session.scalars(select(PermissionGroup).order_by(PermissionGroup.name))]
+
+
+def save_group(name: str, members: list[str]) -> None:
+    """Create the group or replace its members."""
+    with Session(permissions._engine()) as session, session.begin():
+        group = session.scalar(select(PermissionGroup).where(PermissionGroup.name == name))
+        if group is None:
+            session.add(PermissionGroup(name=name, members=members))
+        else:
+            group.members = members
+            group.updated_at = func.now()
+    permissions.invalidate_cache()
+
+
+def delete_group(group_id: int) -> str:
+    with Session(permissions._engine()) as session, session.begin():
+        group = session.get(PermissionGroup, group_id)
+        if group is None:
+            raise RuleError(f"Group {group_id} no longer exists")
+        name = group.name
+        session.delete(group)
+    permissions.invalidate_cache()
+    return name
+
+
 def list_history(function_name: Optional[str] = None, limit: int = 200) -> list[dict]:
     query = select(PermissionRuleHistory).order_by(PermissionRuleHistory.changed_at.desc(),
                                                   PermissionRuleHistory.id.desc()).limit(limit)
@@ -123,3 +152,5 @@ def list_history(function_name: Optional[str] = None, limit: int = 200) -> list[
             'function_name': h.function_name, 'environment': h.environment, 'role': h.role, 'action': h.action,
             'changed_by': h.changed_by, 'changed_at': h.changed_at, 'before': h.before, 'after': h.after,
         } for h in session.scalars(query)]
+
+

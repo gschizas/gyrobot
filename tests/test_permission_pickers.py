@@ -81,3 +81,22 @@ class PickersTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class GroupsPageTest(PickersTest):
+    def test_page_lists_groups(self):
+        with mock.patch.object(permission_admin, 'list_groups', return_value=[{'id': 1, 'name': 'devs', 'members': ['u1']}]):
+            text = self.client.get('/admin/permissions/groups').text
+        self.assertIn('@devs', text)
+        self.assertIn('u1', text)
+
+    def test_save_normalises_name_and_members(self):
+        with mock.patch.object(permission_admin, 'save_group') as save:
+            response = self.client.post('/admin/permissions/groups', data={'name': '@devs', 'members': 'U1\n\nJDoe\nU1'})
+        self.assertEqual(response.status_code, 303)
+        save.assert_called_once_with('devs', ['u1', 'jdoe'])
+
+    def test_invalid_name_is_rejected(self):
+        with mock.patch.object(permission_admin, 'save_group') as save:
+            self.client.post('/admin/permissions/groups', data={'name': 'bad name', 'members': 'u1'})
+        save.assert_not_called()
