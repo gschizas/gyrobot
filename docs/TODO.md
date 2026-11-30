@@ -26,8 +26,8 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
    reference them from rules.
 3. **No channels for the web UI and API**: channel checks only make sense in chat; `$webui` and `$api` would be
    implied, so only chat rules need channels.
-4. **One source of truth for capabilities**: derive `webapp.capabilities.CAPABILITIES` from
-   `permissions.KNOWN_RULES` instead of keeping a duplicate list.
+4. **DONE** One source of truth for capabilities: `can(request, '<function name>')` resolves the function and role
+   from `permissions.KNOWN_RULES`; the duplicate `CAPABILITIES` list is gone.
 5. **Fewer roles**: collapse `default`/`requester`/`approver` into `run` and `approve`.
 
 ## Review suggestions

@@ -11,7 +11,7 @@ channels accept <code>*</code> or a display name (the web UI is <code>$webui</co
     <a href="{{ request.url_for('new_form') }}">+ New rule</a> &middot;
     <a href="{{ request.url_for('history') }}">Change history</a>
 </p>
-{% if can(request, 'reload_permissions') %}
+{% if can(request, 'commands.permissions:reload_permissions') %}
 <form method="post" action="{{ request.url_for('reload_permissions') }}">
     <button type="submit">Reload permissions</button>
 </form>

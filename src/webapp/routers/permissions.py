@@ -20,7 +20,7 @@ from backend.ldap_directory import LdapDirectory
 from backend.slack_directory import SlackDirectory
 from webapp import config
 from webapp.auth import current_user
-from webapp.capabilities import CAPABILITIES, MANAGE_FUNCTION, can_user, rule_allows
+from webapp.capabilities import MANAGE_FUNCTION, can_user, rule_allows
 from webapp.templating import templates
 
 logger = logging.getLogger('webapp.routers.permissions')
@@ -32,7 +32,7 @@ ROLE_RE = re.compile(r'\w+')
 def manager(user: str = Depends(current_user)) -> str:
     """The logged-in user, if allowed to manage rules (HTTP 403/503 otherwise)."""
     try:
-        allowed = can_user(user, 'manage_permissions', strict=True)
+        allowed = can_user(user, MANAGE_FUNCTION, strict=True)
     except RuntimeError as ex:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(ex))
     if not allowed:
@@ -83,8 +83,8 @@ def _lockout(rule: dict, user: str) -> bool:
 
 
 def _known_rules() -> set[tuple[str, str]]:
-    """Every (function, role) that looks up a rule: the decorated commands plus the web UI capabilities."""
-    return set(permissions.KNOWN_RULES) | set(CAPABILITIES.values())
+    """Every (function, role) that looks up a rule, as registered by the decorators."""
+    return set(permissions.KNOWN_RULES)
 
 
 @router.get('', include_in_schema=False)

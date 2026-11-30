@@ -2,7 +2,8 @@
 
 This only mirrors the real checks (``requires_approval`` requester rules and the permission-management rules),
 using the same ``permission_rules`` and the web UI pseudo-channel; it never replaces them: the commands and routes
-still enforce on every request. Used from templates as ``can(request, '<key>')``.
+still enforce on every request. Used from templates as ``can(request, '<function name>')``, where the function is
+one that looks up a permission rule (registered by the decorators in ``permissions.KNOWN_RULES``).
 """
 import logging
 from typing import Optional
@@ -10,7 +11,6 @@ from typing import Optional
 from fastapi import Request
 
 from backend import permissions
-from backend.approval import ROLE_REQUEST
 from backend.configuration import user_allowed
 from webapp import config
 from webapp.auth import session_user
@@ -18,26 +18,21 @@ from webapp.auth import session_user
 logger = logging.getLogger('webapp.capabilities')
 
 MANAGE_FUNCTION = 'webapp.routers.permissions:manage'
-RELOAD_FUNCTION = 'commands.permissions:reload_permissions'
+permissions.register_known(MANAGE_FUNCTION)
 
-# key -> (permission rule function name, role). The requester rules belong to the approval-gated commands each page runs.
-CAPABILITIES = {
-    'onboard_github': ('commands.onboarding.github:onboard_github', ROLE_REQUEST),
-    'onboard_crowd': ('commands.onboarding.crowd:onboard_crowd', ROLE_REQUEST),
-    'onboard_jetbrains': ('commands.onboarding.jetbrains:onboard_jetbrains', ROLE_REQUEST),
-    'onboard_slack': ('commands.onboarding:onboard_slack', ROLE_REQUEST),
-    'offboard': ('commands.onboarding:offboard', ROLE_REQUEST),
-    'move': ('commands.onboarding.team:onboard_move', ROLE_REQUEST),
-    'set_role': ('commands.onboarding.roles:onboard_role', ROLE_REQUEST),
-    'save_role': ('commands.onboarding.roles:onboard_role_save', ROLE_REQUEST),
-    'set_email': ('commands.onboarding.github:github_set_email', ROLE_REQUEST),
-    'reinvite': ('commands.onboarding.github:github_reinvite', ROLE_REQUEST),
-    'manage_permissions': (MANAGE_FUNCTION, permissions.DEFAULT_ROLE),
-    'reload_permissions': (RELOAD_FUNCTION, permissions.DEFAULT_ROLE),
-}
 # The action pages of ``web.FORMS`` that are named differently from their command
 FORM_CAPABILITIES = {'github': 'onboard_github', 'crowd': 'onboard_crowd', 'jetbrains': 'onboard_jetbrains',
                      'slack': 'onboard_slack', 'offboard': 'offboard'}
+
+
+def resolve(key: str) -> tuple[str, str]:
+    """The ``(function name, role)`` registered in ``permissions.KNOWN_RULES`` for ``key``: a full function name
+    (``module:function``) or just the function name when that is unique. Raises ``LookupError`` otherwise."""
+    matches = [(name, role) for name, role in permissions.KNOWN_RULES
+               if name == key or (':' not in key and name.endswith(':' + key))]
+    if len(matches) != 1:
+        raise LookupError(f"{key!r} matches {len(matches)} functions that look up permission rules")
+    return matches[0]
 
 
 def rule_allows(rule: Optional[dict], user: str) -> bool:
@@ -51,14 +46,14 @@ def rule_allows(rule: Optional[dict], user: str) -> bool:
 
 
 def can_user(user: Optional[str], key: str, strict: bool = False) -> bool:
-    """Whether ``user`` may use the capability ``key``. A failure to evaluate means no, unless ``strict`` (then it raises)."""
-    function_name, role = CAPABILITIES[key]
+    """Whether ``user`` may use ``key`` (see :func:`resolve`). A failure to evaluate means no, unless ``strict`` (then it raises)."""
     try:
+        function_name, role = resolve(key)
         return bool(user) and rule_allows(permissions.get_rule(function_name, permissions.GLOBAL_ENVIRONMENT, role), user)
     except Exception as ex:
         if strict:
             raise
-        logger.warning(f"Could not evaluate {function_name} ({role}): {ex!r}")
+        logger.warning(f"Could not evaluate {key}: {ex!r}")
         return False
 
 

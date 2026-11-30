@@ -12,16 +12,16 @@ Greyed-out entries are not available to you.</p>
     {% endfor %}
     <li>{{ action_link('onboard_github', request.url_for('github_bulk_form'), 'Bulk onboard: GitHub Copilot (multiple users)') }}</li>
     <li>{{ action_link('onboard_crowd', request.url_for('crowd_bulk_form'), 'Bulk onboard: Crowd (multiple users)') }}</li>
-    <li>{{ action_link('move', request.url_for('move_bulk_form'), 'Bulk move: change the team of multiple colleagues') }}</li>
-    <li>{{ action_link('set_email', request.url_for('missing_emails_form'), 'Fill in missing emails of GitHub members') }}</li>
-    <li>{{ action_link('reinvite', request.url_for('reinvite_form'), 'Reinvite GitHub users whose invitation expired') }}</li>
-    <li>{{ action_link('set_role', request.url_for('roles_page'), 'Roles of team members (filter by canonical team)') }}</li>
-    <li>{{ action_link('save_role', request.url_for('role_definitions_page'), 'Role definitions') }}</li>
+    <li>{{ action_link('onboard_move', request.url_for('move_bulk_form'), 'Bulk move: change the team of multiple colleagues') }}</li>
+    <li>{{ action_link('github_set_email', request.url_for('missing_emails_form'), 'Fill in missing emails of GitHub members') }}</li>
+    <li>{{ action_link('github_reinvite', request.url_for('reinvite_form'), 'Reinvite GitHub users whose invitation expired') }}</li>
+    <li>{{ action_link('onboard_role', request.url_for('roles_page'), 'Roles of team members (filter by canonical team)') }}</li>
+    <li>{{ action_link('onboard_role_save', request.url_for('role_definitions_page'), 'Role definitions') }}</li>
 </ul>
-{% set manage = can(request, 'manage_permissions') %}
+{% set manage = can(request, 'webapp.routers.permissions:manage') %}
 <p><a href="{{ request.url_for('users_page') }}">All users and their provisions</a></p>
 <p><a href="{{ request.url_for('slack_unlinked_form') }}">Slack members without an account</a></p>
-{% set reload = can(request, 'reload_permissions') %}
+{% set reload = can(request, 'commands.permissions:reload_permissions') %}
 {% if manage or reload %}
 <h2>Administration</h2>
 {% if manage %}
