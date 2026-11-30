@@ -360,7 +360,7 @@ Assets required: `img/kudos/wallpaper.jpg`, `img/kudos/amstrad_cpc464.ttf`.
 
 ### Approval queue (`backend/approval.py`, `commands/onboarding/`, `commands/approvals.py`)
 
-Env guards: `DATABASE_URL` (PostgreSQL via SQLAlchemy; the schema is created by `alembic upgrade head`) **and** `APPROVAL_CONFIGURATION` (path to the security YAML, under `config/` or absolute — same convention as the OpenShift commands).
+Env guard: `DATABASE_URL` (PostgreSQL via SQLAlchemy; the schema is created by `alembic upgrade head`). Permissions come from the `permission_rules` table, so there is no separate approvals config file.
 
 A generic **command-approval queue**. Decorate any command with `@requires_approval` (placed *below* `@click.pass_context`) to make invoking it enqueue a pending request instead of running. Designated approvers act on the queue via the `approvals` group; approval re-invokes the original command body.
 
@@ -408,7 +408,7 @@ Account/provisioning state is persisted to PostgreSQL via `backend/account_stora
 
 Provisioning itself is delegated to providers in `backend/providers/` (`github_copilot`, `jetbrains`, `crowd`, `slack_provision`), each exposing `provision/deprovision` (or `deactivate` for Slack) via `PROVIDERS` (keys `github`/`jetbrains`/`crowd`/`slack`) and `RESOURCE_LABELS`. Most are still stubs (`# TODO` marking the real integration), but `github_copilot.provision` now performs a **real** GitHub invite via `GitHubApi.invite_by_username`, and `github_provisioning.check_github_invitations()` performs real polling/team-assignment via the GitHub GraphQL API. `jetbrains` is real too, via `backend/jetbrains_api.py` (`JetBrainsApi`): `provision` assigns a free licence of the team, `deprovision` revokes the user's licences (JetBrains refuses within 30 days of assignment, so `offboard` reports FAILED and can be re-run), `change_team` transfers the licences. Assignment sends empty first/last names for now.
 
-**Security (config-driven, like `check_security`).** All permissions come from the YAML at `APPROVAL_CONFIGURATION` (core file + sibling `.permissions.yml`); only the database stays in an env var. `environments` mean *real* environments — the core `approvals.yml` picks the single active one via `environment:` (plus `allow_self`). The selected environment's permissions block in `approvals.permissions.yml` holds: `requesters` + `request_channels` (who may issue gated commands and where requests are accepted), `approvers` + `approve_channels` (who may approve/reject and where), and `notify_channel` (where new pending requests are announced). Users accept `*` / Slack id / `@group` (via `user_allowed`); channels use the display name incl. `#`/`🔒` prefix, or `*` for any. The helpers are `security_check(ctx, role, action)` and the `@check_approval_security(role=...)` decorator (role is `ROLE_REQUEST`/`ROLE_APPROVE`; reads the action label from `ctx.obj['security_text']`, like `check_security`). Example pair: `config/approvals.yml`, `config/approvals.permissions.yml`.
+**Security (database-driven, like `check_security`).** All permissions come from the `permission_rules` table (edited on `/admin/permissions`; seeded by `scripts/migrate_permissions.py`). Approval-queue rules use the roles `requester` (rule keyed by the gated command's `module:function`) and `approver` (rule keyed by the sentinel `backend.approval:_global`, which also governs `approvals list/show/approve/reject`). Each rule has `users` + `channels` (who may act and where); the approver rule's `extra` holds `notify_channel` (where new pending requests are announced) and `meta.allow_self`. Users accept `*` / Slack id / `@group` (via `user_allowed`); channels use the display name incl. `#`/`🔒` prefix, `$webui`/`$api` for the web UI and API, or `*` for any. The helpers are `security_check(ctx, role, function_name, action)` and the `@check_approval_security(role=...)` decorator (role is `ROLE_REQUEST`/`ROLE_APPROVE`; reads the action label from `ctx.obj['security_text']`, like `check_security`). The decorators register their functions in `permissions.KNOWN_RULES`, so `/admin/permissions` lists the ones that still have no rule.
 
 ---
 
@@ -519,7 +519,6 @@ All runtime config lives outside the repo under mounted volumes:
 | `config/<name>.credentials.yml` | Credentials per environment |
 | `config/<name>.permissions.yml` | User/channel permissions per environment |
 | `config/kubernetes_servers.yml` | Kubernetes cluster URLs |
-| `config/approvals.yml` (+ `.permissions.yml`) | Approval-queue security: active `environment` + `allow_self` in the core file; per-environment `requesters`/`approvers`, `request_channels`/`approve_channels`, `notify_channel` in `.permissions.yml` (path set by `APPROVAL_CONFIGURATION`) |
 | `data/crowd_users.yml` | User directory for group-based permissions |
 | `.env.d/<name>.env` | Environment variables for a bot instance |
 
@@ -579,4 +578,3 @@ All runtime config lives outside the repo under mounted volumes:
 | `ALT_PROXY` | HTTP proxy for `joke` command |
 | `MIGRATIONS_DATABASE_URL` | Optional DSN (another database role that owns the tables) used by Alembic instead of `DATABASE_URL` |
 | `DATABASE_URL` | PostgreSQL DSN for the whole bot database (SQLAlchemy): `kudos`, the approval queue, accounts/provisions and `permission_rules`; used at runtime by `onboard`/`offboard`/`approvals` (not a plugin gate for `onboard`). `MIGRATIONS_DATABASE_URL` optionally overrides it for Alembic |
-| `APPROVAL_CONFIGURATION` | Path to the approval security YAML (under `config/` or absolute). Selects the active `environment`; per-environment `requesters`/`approvers`, their channels, `notify_channel` live in `.permissions.yml` |
