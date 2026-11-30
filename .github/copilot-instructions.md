@@ -164,6 +164,10 @@ Use the `check_security` decorator from `backend.configuration` to gate commands
 
 **Web UI rule management** (`/admin/permissions`, `webapp/routers/permissions.py`, `backend/permission_admin.py`): list/filter, create, edit and delete `permission_rules` rows (users and channels one per line, `extra` as JSON), plus a change history (`permission_rules_history`, migration 0004). Access is governed by the rule `webapp.routers.permissions:manage` (global environment, role `default`, channel `$webui`; seeded by `scripts/migrate_permissions.py` — set the admin user there first). Denies when the rule is missing. The page refuses edits that would remove the acting user's own access and cannot delete or rename its own rule. Saving invalidates only the web process's cache; run `permissions reload` for the chat bot. Re-running `migrate_permissions.py --to-db` overwrites that rule from the script.
 
+### Team selection in the web UI
+
+Wherever a page or form selects a team, use the standard picker (as in onboarding and bulk onboarding): a `<div class="team-cell">` with a text input `class="team-input"` bound to the `team-datalist` (from `_github_team_tree()` + `GitHubApi.flatten_team_tree`), plus a `🌳 .browse-team` button opening the tree modal. Include `_bulk_grid.html` and call `attachTeamPicker(container)`. If the tree can't load, render a plain text input and show `team_tree_error`. Filters use the same picker, and a team filter includes the teams below it (`team_mapping.is_under`).
+
 ### Command groups and aliases
 
 - Use `cls=ClickAliasedGroup` for groups that need aliased subcommands.
@@ -386,6 +390,8 @@ def onboard_crowd(ctx, username, team):
 | `onboard github expired [team_prefix] [-x]` | List invitations that expired unaccepted (read from the database, since GitHub no longer has them); not gated by approval |
 | `onboard github whois <username>` | Reverse lookup: GitHub provisions (any status) for a username, with the account each belongs to; not gated by approval |
 | `onboard github set-email <username> <email>` | Record the email of a GitHub member unknown to the bot (account + `active` provision); approval-gated; also driven by the web UI page `/onboarding/github/missing-emails` |
+| `onboard role <email> <team> <role\|none>` | Queue setting (or clearing, with `none`) the role of a person in a canonical team; validates the role is offered for the team |
+| `onboard role-save <key> <name> [--team-admin] [--active/--retired] [--prefix P]` | Queue creating/updating a role definition; a `--prefix` limits it to that canonical team and the teams below it |
 | `onboard whois <email>` | Show everything stored about a person (account, provisions, history); aliases `info`, `show`, `lookup`; not gated by approval |
 | `onboard crowd <username> <team>` | Queue a Crowd entry |
 | `onboard jetbrains <email> <team_name>` | Queue a JetBrains IntelliJ IDEA licence; `team_name` is a canonical team (mapped via `config/team_mapping.yml`) or a JetBrains team name/slug/id; validation checks the team has a free licence |
