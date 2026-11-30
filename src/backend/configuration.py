@@ -99,6 +99,7 @@ def check_security(func=None):
         return functools.partial(check_security)
 
     function_name = permissions.function_full_name(func)
+    permissions.register_known(function_name)
 
     @functools.wraps(func)
     def wrapper(*args, **kwargs):

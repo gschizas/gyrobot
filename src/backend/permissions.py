@@ -33,6 +33,13 @@ from backend.models.permissions import PermissionRule
 GLOBAL_ENVIRONMENT = ''
 DEFAULT_ROLE = 'default'
 
+# (function_name, role) of every function that looks up a permission rule, filled in by the decorators when the
+# command modules are imported; the web UI lists the ones that have no rule yet
+KNOWN_RULES: set[tuple[str, str]] = set()
+
+
+def register_known(function_name: str, role: str = DEFAULT_ROLE) -> None:
+    KNOWN_RULES.add((function_name, role))
 _lock = threading.Lock()
 # (function_name, environment, role) -> {'users': [...], 'channels': [...], 'extra': {...}}
 _cache: Optional[dict] = None

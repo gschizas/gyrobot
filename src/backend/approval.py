@@ -149,6 +149,8 @@ def check_approval_security(func: Callable = None, *, role: str = None):
     if func is None:
         return functools.partial(check_approval_security, role=role)
 
+    permissions.register_known(GLOBAL_APPROVAL_FUNCTION, role)
+
     @functools.wraps(func)
     def wrapper(ctx: ExtendedContext, *args, **kwargs):
         action_name = ctx.obj['security_text'][ctx.command.name]
@@ -182,6 +184,8 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
     """
     if func is None:
         return functools.partial(requires_approval, summarize=summarize, validate=validate)
+
+    permissions.register_known(permissions.function_full_name(func), ROLE_REQUEST)
 
     @functools.wraps(func)
     def wrapper(ctx: ExtendedContext, *args, **kwargs):
