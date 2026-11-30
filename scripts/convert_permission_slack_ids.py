@@ -3,8 +3,9 @@
 Every user entry that looks like a Slack member id (``U75GJ52G1``) is looked up in Slack for its sign-in email, then
 that email in the LDAP directory; the entry becomes the person's login. An id that cannot be converted is kept and
 listed with what is known about it (Slack name and email, whether the member is deactivated, the people named for it in
-the rule): the id is unknown to Slack, has no email, or the email matches no or several people in LDAP. Entries that
-are not Slack ids (logins, ``*``, ``@groups``, API client ids) are never touched, so the script can be run again.
+the rule): the id is unknown to Slack, has no email, or the email matches no or several people in LDAP. Each id is
+listed once, with the number of rules and groups it appears in. Entries that are not Slack ids (logins, ``*``,
+``@groups``, API client ids) are never touched, so the script can be run again.
 
 Changes to rules go through the same code as the web UI, so they are recorded in the rule history. Run
 ``permissions reload`` in the chat bot afterwards.
@@ -17,6 +18,7 @@ Run from the repo root:
 import pathlib
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass
 
 import click
@@ -97,19 +99,11 @@ def main(apply):
     from backend.slack_directory import SlackDirectory
 
     resolver = Resolver(SlackDirectory(), LdapDirectory(), rule_names())
-    converted = unresolved = 0
+    places: Counter = Counter()
 
-    rules = permission_admin.list_rules()
-    for rule in tqdm(rules, desc='Rules', unit='rule'):
+    for rule in tqdm(permission_admin.list_rules(), desc='Rules', unit='rule'):
         users, found = convert_entries(rule['users'], resolver)
-        label = f"{rule['function_name']} [{rule['environment'] or 'global'}, {rule['access']}]"
-        for member_id, resolution in found.items():
-            if resolution.login:
-                click.echo(f"convert   {member_id} in {label}: {resolution.info}")
-                converted += 1
-            else:
-                click.echo(f"KEPT      {member_id} in {label}: {resolution.info}")
-                unresolved += 1
+        places.update(found)
         if apply and users != rule['users']:
             permission_admin.update_rule(
                 rule['id'], rule['function_name'], rule['environment'], rule['access'], users, rule['channels'],
@@ -117,15 +111,20 @@ def main(apply):
 
     for group in permission_admin.list_groups():
         members, found = convert_entries(group['members'], resolver)
-        for member_id, resolution in found.items():
-            if resolution.login:
-                click.echo(f"convert   {member_id} in group @{group['name']}: {resolution.info}")
-                converted += 1
-            else:
-                click.echo(f"KEPT      {member_id} in group @{group['name']}: {resolution.info}")
-                unresolved += 1
+        places.update(found)
         if apply and members != group['members']:
             permission_admin.save_group(group['name'], members)
+
+    converted = unresolved = 0
+    for member_id, count in sorted(places.items()):
+        resolution = resolver(member_id)
+        used = f"{count} place{'s' if count != 1 else ''}"
+        if resolution.login:
+            click.echo(f"convert   {member_id} ({used}): {resolution.info}")
+            converted += 1
+        else:
+            click.echo(f"KEPT      {member_id} ({used}): {resolution.info}")
+            unresolved += 1
 
     click.echo(f"\n{converted} {'converted' if apply else 'to convert'}, {unresolved} kept as Slack ids"
                + ('' if apply else "  -- preview only, rerun with --apply to write"))
