@@ -56,6 +56,15 @@ def can_user(user: Optional[str], key: str, strict: bool = False) -> bool:
         return False
 
 
+def required_permission(key: str) -> str:
+    """Template helper: the rule a user needs for ``key``, for the hover text of a disabled link."""
+    try:
+        function_name, role = resolve(FORM_CAPABILITIES.get(key, key))
+    except LookupError:
+        return "You don't have permission for this"
+    return f"Requires the permission rule {function_name} (role {role})"
+
+
 def can(request: Request, key: str) -> bool:
     """Template helper: :func:`can_user` for the request's user, evaluated once per request and key."""
     cache = request.scope.setdefault('capabilities', {})

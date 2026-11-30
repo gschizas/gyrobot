@@ -100,3 +100,15 @@ class GroupsPageTest(PickersTest):
         with mock.patch.object(permission_admin, 'save_group') as save:
             self.client.post('/admin/permissions/groups', data={'name': 'bad name', 'members': 'u1'})
         save.assert_not_called()
+
+
+class RequiredPermissionTest(unittest.TestCase):
+    def test_names_the_rule_a_link_needs(self):
+        import commands.onboarding.roles  # noqa: F401
+        from webapp.capabilities import required_permission
+        self.assertEqual(required_permission('onboard_role'),
+                         "Requires the permission rule commands.onboarding.roles:onboard_role (role run)")
+
+    def test_unknown_keys_get_a_generic_text(self):
+        from webapp.capabilities import required_permission
+        self.assertEqual(required_permission('nope'), "You don't have permission for this")

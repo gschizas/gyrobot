@@ -1,7 +1,7 @@
 {% macro action_link(key, url, label) %}
 {% if can(request, key) %}
-<a href="{{ url }}">{{ label }}</a>
+<a href="{{ url }}" title="{{ required_permission(key) }}">{{ label }}</a>
 {% else %}
-<a class="link-disabled" aria-disabled="true" tabindex="-1" title="You don't have permission for this">{{ label }}</a>
+<a class="link-disabled" aria-disabled="true" tabindex="-1" title="{{ required_permission(key) }}">{{ label }}</a>
 {% endif %}
 {% endmacro %}
