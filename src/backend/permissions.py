@@ -6,8 +6,8 @@ Consolidates the per-command permission data migrated from the legacy
 into a single Postgres-backed source of truth, keyed by fully-qualified
 function name (``func.__module__ + ':' + func.__name__``), environment (or
 ``GLOBAL_ENVIRONMENT`` for commands with no per-namespace axis, e.g. the
-approval queue) and role (``'default'`` for @check_security-gated commands;
-``'requester'``/``'approver'`` for @requires_approval-gated commands).
+approval queue) and role (``'run'`` for who may run a command, directly or by requesting it;
+``'approve'`` for who may approve requests).
 
 All rows are loaded into an in-process cache on first use and kept until
 explicitly invalidated - there is no automatic TTL/expiry, so a cache reload
@@ -30,7 +30,7 @@ from backend.models.permissions import PermissionGroup, PermissionRule
 # the UNIQUE(function_name, environment, role) upsert used by the migration
 # script (every re-run would insert new rows instead of updating).
 GLOBAL_ENVIRONMENT = ''
-DEFAULT_ROLE = 'default'
+DEFAULT_ROLE = 'run'
 
 # (function_name, role) of every function that looks up a permission rule, filled in by the decorators when the
 # command modules are imported; the web UI lists the ones that have no rule yet

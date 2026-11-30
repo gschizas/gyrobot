@@ -33,8 +33,8 @@ if 'DATABASE_URL' not in os.environ:
 # Roles distinguished within the approval queue: who may request approval-gated
 # commands vs. who may approve them. These match the `role` column values
 # written by scripts/migrate_permissions.py.
-ROLE_REQUEST = 'requester'
-ROLE_APPROVE = 'approver'
+ROLE_REQUEST = permissions.DEFAULT_ROLE
+ROLE_APPROVE = 'approve'
 
 # Sentinel function name for the approval queue's *own* commands
 # (commands/approvals.py: list/show/approve/reject) - these gate access to the

@@ -17,14 +17,14 @@ from webapp.routers import permissions as page
 class MissingRulesTest(unittest.TestCase):
     def test_only_pairs_without_any_rule_are_missing(self):
         rules = [{'function_name': 'a:one', 'role': 'default'}, {'function_name': 'a:two', 'role': 'default'}]
-        known = {('a:one', 'default'), ('a:two', 'requester'), ('b:three', 'default')}
+        known = {('a:one', 'default'), ('a:two', 'approve'), ('b:three', 'default')}
         self.assertEqual(permission_admin.missing_rules(rules, known),
-                         [{'function_name': 'a:two', 'role': 'requester'},
+                         [{'function_name': 'a:two', 'role': 'approve'},
                           {'function_name': 'b:three', 'role': 'default'}])
 
     def test_decorators_register_their_functions(self):
         import commands.onboarding.roles  # noqa: F401  (importing registers the gated commands)
-        self.assertIn(('commands.onboarding.roles:onboard_role', 'requester'), permissions.KNOWN_RULES)
+        self.assertIn(('commands.onboarding.roles:onboard_role', 'run'), permissions.KNOWN_RULES)
 
 
 class PickersTest(unittest.TestCase):

@@ -10,7 +10,7 @@
     {% if known_functions %}<datalist id="known-functions">{% for f in known_functions %}<option value="{{ f }}"></option>{% endfor %}</datalist>{% endif %}
     <label for="environment">Environment <span class="hint">(empty = global)</span></label>
     <input type="text" id="environment" name="environment" value="{{ rule.environment }}">
-    <label for="role">Role <span class="hint">(default, requester, approver)</span></label>
+    <label for="role">Role <span class="hint">(run, approve)</span></label>
     <input type="text" id="role" name="role" value="{{ rule.role }}" required>
     <label for="users">Users <span class="hint">(one per line: <code>*</code>, an ID, or <code>@group</code>)</span></label>
     <textarea id="users" name="users" rows="6">{{ rule.users | join('\n') }}</textarea>

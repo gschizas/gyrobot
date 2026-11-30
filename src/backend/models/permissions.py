@@ -18,7 +18,7 @@ class PermissionRule(Base):
     id: Mapped[int] = mapped_column(Integer)
     function_name: Mapped[str] = mapped_column(Text)
     environment: Mapped[str] = mapped_column(Text, server_default=text("''"))
-    role: Mapped[str] = mapped_column(Text, server_default=text("'default'"))
+    role: Mapped[str] = mapped_column(Text, server_default=text("'run'"))
     users: Mapped[Any] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     channels: Mapped[Any] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     extra: Mapped[Any] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))

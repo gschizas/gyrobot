@@ -165,9 +165,9 @@ To set it up for a new consumer:
 1. Add the client to `config/oauth2_clients.yml` with `scopes: [directory:read]` and restart the web process.
 2. In `/admin/permissions`, create a rule:
    - **Function**: `webapp.routers.odata:list_github_users`
-   - **Environment**: the global one (blank), **Role**: `default`
+   - **Environment**: the global one (blank), **Role**: `run`
    - **Users**: the client id (one per line; `*` allows any client with the scope)
-   - **Channels**: `$api`
+   - **Channels**: leave empty (`$api` is implied)
    - **Extra**: `{"team_prefixes": ["<prefix>"]}`, or empty for all teams
 3. Saving refreshes the web process's cache, and the API runs in that process, so it applies at once. Run
    `permissions reload` only if the chat bot should see the rule too.

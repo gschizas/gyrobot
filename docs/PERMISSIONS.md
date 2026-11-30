@@ -6,10 +6,12 @@ and cached by each process. The schema is managed by Alembic (`uv run alembic -x
 ## Rules
 
 A rule is identified by a **function** (`module:function`, for example `commands.onboarding.github:onboard_github`),
-an **environment** (`global` or a named environment such as an OpenShift namespace) and a **role** (`default` unless a
-command defines more). A rule holds:
+an **environment** (`global` or a named environment such as an OpenShift namespace) and a **role**: `run` (who may
+run the command, directly or by requesting it for approval) or `approve` (who may approve requests). A function name
+ending in `*` is a wildcard covering every function with that prefix; an exact name overrides it. A rule holds:
 
-- `users`: who may run it. `*` for everyone, a chat user id, or `@group` (a group in `data/crowd_users.yml`);
+- `users`: who may run it. `*` for everyone, a chat user id, an LDAP username, an API client id, or `@group` (a group
+  edited on `/admin/permissions/groups`, or one in `data/crowd_users.yml`);
 - `channels`: where it may be run. `*`, or the display name with its prefix (`#` public, lock icon private);
 - `extra`: free-form JSON for rule-specific settings (for example the approval rule's notify channel).
 

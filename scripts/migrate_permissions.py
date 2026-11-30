@@ -48,6 +48,8 @@ yaml.width = 4096  # avoid line-wrapping long user/channel lists
 # never match a NULL environment and every re-run would insert duplicates.
 GLOBAL_ENVIRONMENT = ''
 
+# The legacy YAML (and the pre-0008 database) used three roles; the database now has `run` and `approve`
+LEGACY_ROLES = {'default': 'run', 'requester': 'run', 'approver': 'approve'}
 
 # --------------------------------------------------------------------------
 # Mapping of legacy "check_security"-style permission files to the click
@@ -410,7 +412,7 @@ def flatten_to_rows(ordered: dict) -> list[dict]:
                     rows.append({
                         'function_name': func_name,
                         'environment': env_name,
-                        'role': role_name,
+                        'role': LEGACY_ROLES.get(role_name, role_name),
                         'users': role_perms.get('users', []),
                         'channels': role_perms.get('channels', []),
                         'extra': {},
@@ -425,7 +427,7 @@ def flatten_to_rows(ordered: dict) -> list[dict]:
                 rows.append({
                     'function_name': func_name,
                     'environment': GLOBAL_ENVIRONMENT,
-                    'role': role_name,
+                    'role': LEGACY_ROLES.get(role_name, role_name),
                     'users': role_perms.get('users', []),
                     'channels': role_perms.get('channels', []),
                     'extra': extra,

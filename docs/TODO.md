@@ -28,7 +28,7 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
    chat rules need channels.
 4. **DONE** One source of truth for capabilities: `can(request, '<function name>')` resolves the function and role
    from `permissions.KNOWN_RULES`; the duplicate `CAPABILITIES` list is gone.
-5. **Fewer roles**: collapse `default`/`requester`/`approver` into `run` and `approve`.
+5. **DONE** Fewer roles: `default`/`requester`/`approver` are now `run` and `approve` (migration 0008 renames existing rows).
 
 ## Review suggestions
 

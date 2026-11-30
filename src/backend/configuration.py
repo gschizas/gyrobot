@@ -118,7 +118,7 @@ def check_security(func=None):
         if rule is None:
             ctx.logger.warning(
                 f"No permission_rules row for {function_name!r} environment={environment!r} "
-                f"role='default' - denying by default.")
+                f"role={permissions.DEFAULT_ROLE!r} - denying by default.")
             ctx.chat.send_text(
                 f"No permission rule configured for this command in environment "
                 f"`{environment}`; denying by default. Ask an administrator to add one.",
