@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Roles - GyroBot Onboarding{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Roles of team members</h1>
+<p>Filter by canonical team (the teams below it are included), then change the role of each person.
+Only changed rows are queued for approval, like <code>onboard role</code> in chat.</p>
+{% if team_tree_error %}<div class="error">{{ team_tree_error }}</div>{% endif %}
+
+<form method="get" action="{{ request.url_for('roles_page') }}" id="filter-form">
+    <div class="team-cell" id="filter-team">
+        <input type="text" name="team" class="team-input" value="{{ team }}" placeholder="canonical team (all)"
+               {% if team_options %}list="team-datalist"{% endif %}>
+        {% if team_tree %}<button type="button" class="browse-team" title="Browse teams">🌳</button>{% endif %}
+    </div>
+    <label><input type="checkbox" name="no_role" value="true" {% if no_role %}checked{% endif %}> Only people without a role</label>
+    <button type="submit">Filter</button>
+</form>
+
+{% if team_options %}
+<datalist id="team-datalist">
+    {% for opt in team_options %}<option value="{{ opt.value }}"></option>{% endfor %}
+</datalist>
+{% endif %}
+
+<p>{{ total }} membership(s){% if pages > 1 %}, page {{ page }} of {{ pages }}{% endif %}.</p>
+<form method="post" action="{{ request.url_for('roles_submit') }}">
+<table>
+    <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Team</th><th>Role</th></tr></thead>
+    <tbody>
+    {% for m in members %}
+    <tr>
+        <td>{{ first_index + loop.index0 }}</td>
+        <td>{{ m.name }}</td>
+        <td>{{ m.email }}<input type="hidden" name="email" value="{{ m.email }}"></td>
+        <td>{{ m.team }}<input type="hidden" name="team" value="{{ m.team }}"></td>
+        <td>
+            <input type="hidden" name="old" value="{{ m.role_key or '' }}">
+            <select name="role">
+                <option value="" {% if not m.role_key %}selected{% endif %}>(no role)</option>
+                {% for key, label in m.options %}
+                <option value="{{ key }}" {% if key == m.role_key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5">Nobody found.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% if members %}<button type="submit">Submit changes</button>{% endif %}
+</form>
+
+{% if pages > 1 %}
+<p>
+    {% if page > 1 %}<a href="?team={{ team|urlencode }}{% if no_role %}&amp;no_role=true{% endif %}&amp;page={{ page - 1 }}">&larr; Previous</a>{% endif %}
+    {% if page < pages %}<a href="?team={{ team|urlencode }}{% if no_role %}&amp;no_role=true{% endif %}&amp;page={{ page + 1 }}">Next &rarr;</a>{% endif %}
+</p>
+{% endif %}
+<p>
+    <a href="{{ request.url_for('role_definitions_page') }}">Edit the role definitions</a> |
+    <a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a>
+</p>
+
+{% include "_bulk_grid.html" %}
+<script>attachTeamPicker(document.getElementById('filter-form'));</script>
+{% endblock %}

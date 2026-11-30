@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block title %}Roles - Result{% endblock %}
+{% block content %}
+<h1>Roles</h1>
+<p>{{ rows|length }} change(s) submitted.</p>
+
+{% for row in rows %}
+<div class="bulk-row">
+    <h2>{{ row.title }}</h2>
+    <p>{{ row.detail }}</p>
+    {{ macros.render_command_result(row.result) }}
+</div>
+{% endfor %}
+
+<p>
+    <a href="{{ back }}">&larr; {{ back_label }}</a> |
+    <a href="{{ request.url_for('dashboard') }}">Back to onboarding</a>
+</p>
+{% endblock %}

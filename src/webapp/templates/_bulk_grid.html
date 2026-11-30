@@ -164,10 +164,10 @@ function attachTeamPicker(tbody) {
         if (event.key === 'Escape' && !modal.hidden) closeModal();
     });
 
-    // Event delegation so rows added later via "+ Add row" work automatically.
+    // Event delegation so rows added later via "+ Add row" work automatically. `tbody` may be any container.
     tbody.addEventListener('click', function (event) {
         if (event.target.classList.contains('browse-team')) {
-            openModal(event.target.closest('tr').querySelector('.team-input'));
+            openModal(event.target.closest('.team-cell').querySelector('.team-input'));
         }
     });
 }

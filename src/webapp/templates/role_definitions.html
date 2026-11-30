@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Role definitions - GyroBot Onboarding{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Role definitions</h1>
+<p>A role with a team prefix is only offered for that canonical team and the teams below it. Retired roles stay
+on the people that hold them. Only changed rows are queued for approval, like <code>onboard role-save</code> in chat.</p>
+{% if team_tree_error %}<div class="error">{{ team_tree_error }}</div>{% endif %}
+
+<form method="get" action="{{ request.url_for('role_definitions_page') }}" id="filter-form">
+    <div class="team-cell">
+        <input type="text" name="team" class="team-input" value="{{ team }}" placeholder="show roles offered for team (all)"
+               {% if team_options %}list="team-datalist"{% endif %}>
+        {% if team_tree %}<button type="button" class="browse-team" title="Browse teams">🌳</button>{% endif %}
+    </div>
+    <button type="submit">Filter</button>
+</form>
+
+{% if team_options %}
+<datalist id="team-datalist">
+    {% for opt in team_options %}<option value="{{ opt.value }}"></option>{% endfor %}
+</datalist>
+{% endif %}
+
+<form method="post" action="{{ request.url_for('role_definitions_submit') }}" id="defs-form">
+<table>
+    <thead><tr><th>Key</th><th>Display name</th><th>Team admin</th><th>Active</th><th>Team prefix</th></tr></thead>
+    <tbody id="defs-body">
+    {% for r in roles %}
+    <tr>
+        <td>{{ r.key }}<input type="hidden" name="row" value="{{ loop.index0 }}"><input type="hidden" name="key_{{ loop.index0 }}" value="{{ r.key }}"></td>
+        <td><input type="text" name="name_{{ loop.index0 }}" value="{{ r.display_name }}"></td>
+        <td><input type="checkbox" name="admin_{{ loop.index0 }}" {% if r.is_team_admin %}checked{% endif %}></td>
+        <td><input type="checkbox" name="active_{{ loop.index0 }}" {% if r.active %}checked{% endif %}></td>
+        <td>
+            <div class="team-cell">
+                <input type="text" name="prefix_{{ loop.index0 }}" class="team-input" value="{{ r.team_prefix or '' }}"
+                       {% if team_options %}list="team-datalist"{% endif %}>
+                {% if team_tree %}<button type="button" class="browse-team" title="Browse teams">🌳</button>{% endif %}
+            </div>
+        </td>
+    </tr>
+    {% endfor %}
+    {% for n in range(3) %}
+    {% set i = roles|length + n %}
+    <tr>
+        <td><input type="hidden" name="row" value="{{ i }}"><input type="text" name="key_{{ i }}" placeholder="new_role_key"></td>
+        <td><input type="text" name="name_{{ i }}" placeholder="Display name"></td>
+        <td><input type="checkbox" name="admin_{{ i }}"></td>
+        <td><input type="checkbox" name="active_{{ i }}" checked></td>
+        <td>
+            <div class="team-cell">
+                <input type="text" name="prefix_{{ i }}" class="team-input"
+                       {% if team_options %}list="team-datalist"{% endif %}>
+                {% if team_tree %}<button type="button" class="browse-team" title="Browse teams">🌳</button>{% endif %}
+            </div>
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+<button type="submit">Submit changes</button>
+</form>
+<p>
+    <a href="{{ request.url_for('roles_page') }}">Roles of team members</a> |
+    <a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a>
+</p>
+
+{% include "_bulk_grid.html" %}
+<script>
+attachTeamPicker(document.getElementById('filter-form'));
+attachTeamPicker(document.getElementById('defs-form'));
+</script>
+{% endblock %}

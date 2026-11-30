@@ -21,13 +21,14 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from backend.account_storage import LIVE_STATUSES, find_account_by_any_email, find_provisions_by_username, \
     get_account_by_email, get_provision, list_accounts_with_provisions, list_reinvitable_github, list_roles, \
-    search_accounts
+    list_team_members, role_offered, search_accounts
 from backend.crowd_api import CrowdApi
 from backend.email_domains import allowed_email_domains, email_domain, is_allowed_email
 from backend.github_api import GitHubApi
 from backend.ldap_directory import LdapDirectory, verify_person
 from backend.slack_accounts import unlinked_members
 from backend.slack_directory import SlackDirectory
+from backend.team_mapping import normalize
 from webapp import config
 from webapp.auth import current_user, current_user_json, session_user
 from webapp.auth_ldap import ldap_authenticate
@@ -180,6 +181,87 @@ def users_page(request: Request):
     people = [{'account': account, 'provisions': provisions} for account, provisions in
               list_accounts_with_provisions()]
     return templates.TemplateResponse(request, 'users.html', {'user': _current_user(request), 'people': people})
+
+
+ROLES_PAGE_SIZE = 100
+
+
+def _team_picker_context() -> dict:
+    team_tree, team_tree_error = _github_team_tree()
+    return {'team_tree': team_tree, 'team_tree_error': team_tree_error,
+            'team_options': GitHubApi.flatten_team_tree(team_tree) if team_tree else None}
+
+
+@router.get('/onboarding/roles', include_in_schema=False)
+def roles_page(request: Request, team: str = '', no_role: bool = False, page: int = 1):
+    """People and their role per team, filtered by a canonical team (and the teams below it)."""
+    team = normalize(team)
+    roles = list_roles(active_only=False)
+    members = [m for m in list_team_members(team) if not (no_role and m['role_key'])]
+    pages = max(1, -(-len(members) // ROLES_PAGE_SIZE))
+    page = max(1, min(page, pages))
+    shown = members[(page - 1) * ROLES_PAGE_SIZE:page * ROLES_PAGE_SIZE]
+    for m in shown:
+        m['options'] = [(r.key, r.display_name + ('' if r.active else ' (retired)')) for r in roles
+                        if role_offered(r, m['team']) and (r.active or r.key == m['role_key'])]
+    return templates.TemplateResponse(request, 'roles.html', {
+        'user': _current_user(request), 'members': shown, 'total': len(members), 'team': team, 'no_role': no_role,
+        'page': page, 'pages': pages, 'first_index': (page - 1) * ROLES_PAGE_SIZE + 1,
+        **_team_picker_context()})
+
+
+@router.post('/onboarding/roles', include_in_schema=False)
+async def roles_submit(request: Request):
+    form_data = await request.form()
+    user = _current_user(request)
+    rows = []
+    for email, team, old, role in zip(form_data.getlist('email'), form_data.getlist('team'),
+                                      form_data.getlist('old'), form_data.getlist('role')):
+        if role == old:
+            continue  # unchanged rows are submitted too, only the changed ones are acted on
+        result = run_bot_command(['onboard', 'role', email, team, role or 'none'], user_id=user,
+                                 channel_name=config.web_channel_name(), team_name=config.web_team_name())
+        rows.append({'title': email, 'detail': f"{team}: {old or 'no role'} \u2192 {role or 'no role'}",
+                     'result': result})
+    return templates.TemplateResponse(request, 'roles_result.html', {
+        'user': user, 'rows': rows, 'back': request.url_for('roles_page'), 'back_label': 'Back to the roles'})
+
+
+@router.get('/onboarding/roles/definitions', include_in_schema=False)
+def role_definitions_page(request: Request, team: str = ''):
+    """The role definitions; with a team, only the roles that may be given in it."""
+    team = normalize(team)
+    roles = [r for r in list_roles(active_only=False) if not team or role_offered(r, team)]
+    return templates.TemplateResponse(request, 'role_definitions.html', {
+        'user': _current_user(request), 'roles': roles, 'team': team, **_team_picker_context()})
+
+
+@router.post('/onboarding/roles/definitions', include_in_schema=False)
+async def role_definitions_submit(request: Request):
+    form_data = await request.form()
+    user = _current_user(request)
+    existing = {r.key: r for r in list_roles(active_only=False)}
+    rows = []
+    for i in form_data.getlist('row'):
+        key, name = str(form_data.get(f'key_{i}', '')).strip().lower(), str(form_data.get(f'name_{i}', '')).strip()
+        admin, active = f'admin_{i}' in form_data, f'active_{i}' in form_data
+        prefix = normalize(str(form_data.get(f'prefix_{i}', '')))
+        if not (key or name):
+            continue  # blank new row
+        old = existing.get(key)
+        if old and (old.display_name, old.is_team_admin, old.active, old.team_prefix or '') == \
+                (name, admin, active, prefix):
+            continue
+        args = ['onboard', 'role-save', key, name, '--team-admin' if admin else '--no-team-admin',
+                '--active' if active else '--retired']
+        if prefix:
+            args += ['--prefix', prefix]
+        result = run_bot_command(args, user_id=user, channel_name=config.web_channel_name(),
+                                 team_name=config.web_team_name())
+        rows.append({'title': key or '(no key)', 'detail': name, 'result': result})
+    return templates.TemplateResponse(request, 'roles_result.html', {
+        'user': user, 'rows': rows, 'back': request.url_for('role_definitions_page'),
+        'back_label': 'Back to the role definitions'})
 
 
 @router.get('/onboarding/{action}', include_in_schema=False)
