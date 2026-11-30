@@ -43,7 +43,8 @@ Both are themselves permission-checked.
   in the users of every rule and group with LDAP logins (Slack id, then the account whose active `slack` provision
   lists it, then the LDAP login for that account's email; the email in the Slack workspace is not trusted). An id no
   active provision lists, or whose account email has no single LDAP match, is kept and listed with its Slack name,
-  email and whether it is deactivated; an id that only inactive provisions list is removed from the rule or group.
+  email and whether it is deactivated; an id whose Slack member is deactivated, or that only inactive provisions list,
+  is removed from the rule or group.
   It previews by default, records rule changes in the history, and can be run
   again; run `permissions reload` in the chat bot afterwards. Chat users with a linked Slack account match a
   login rule anyway (see `backend/identities.py`), so converting is optional.

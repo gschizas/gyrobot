@@ -5,8 +5,9 @@ the accounts (their ``member_ids``); the email of that account is looked up in t
 becomes the person's login. The email in the Slack workspace is not trusted and is only shown as information. An id
 that cannot be converted is kept and listed with what is known about it (the Slack name and email, whether the member
 is deactivated, the name recorded in the rule): no active Slack provision lists it, several accounts do, or the
-account email matches no or several people in LDAP. An id listed only by inactive Slack provisions (the person was
-offboarded) is removed from the rule or group instead. Each id is listed once, with the number of rules and groups it
+account email matches no or several people in LDAP. An id whose Slack member is deactivated, or that is listed only by
+inactive Slack provisions (the person was offboarded), is removed from the rule or group instead. Each id is listed
+once, with the number of rules and groups it
 appears in. Entries that are not Slack ids (logins, ``*``,
 ``@groups``, API client ids) are never touched, so the script can be run again.
 
@@ -87,6 +88,9 @@ class Resolver:
 
     def _resolve(self, member_id: str) -> Resolution:
         owners = self.owners.get(member_id, [])
+        user = self.slack.get_user(member_id)
+        if user is not None and user.deleted:
+            return Resolution(None, f"deactivated in Slack ({self._describe(member_id)})", remove=True)
         active = sorted({email for email, status in owners if status == 'active'})
         if not owners:
             return Resolution(None, f"no Slack provision lists it ({self._describe(member_id)})")

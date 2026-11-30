@@ -46,14 +46,21 @@ class ConvertEntriesTest(unittest.TestCase):
         entries, found = self.convert(ids)
         self.assertEqual(entries, [i for i in ids if i != 'U2BBBBBB'])
         self.assertTrue(found['U2BBBBBB'].remove)
-        self.assertIn('inactive', found['U2BBBBBB'].info)
-        self.assertIn('Bob Roe', found['U2BBBBBB'].info)
+        self.assertIn('deactivated in Slack', found['U2BBBBBB'].info)
         self.assertIn('deactivated', found['U2BBBBBB'].info)
+        self.assertIn('Bob Roe', found['U2BBBBBB'].info)
         self.assertIn('no Slack provision', found['U3CCCCCC'].info)
         self.assertIn('2 matches', found['U4DDDDDD'].info)
         self.assertIn('several accounts', found['U5EEEEEE'].info)
         self.assertIn('no match in LDAP', found['U6FFFFFF'].info)
         self.assertIn("recorded as 'Old Name'", found['U9ZZZZZZ'].info)
+
+    def test_ids_of_inactive_provisions_are_removed(self):
+        owners = {'U1AAAAAA': [('ann@x.test', 'removed')]}
+        entries, found = script.convert_entries(
+            ['U1AAAAAA', 'x'], script.Resolver(FakeSlack(), FakeLdap(), {}, owners))
+        self.assertEqual(entries, ['x'])
+        self.assertIn('inactive', found['U1AAAAAA'].info)
 
     def test_slack_email_is_not_used(self):
         # Slack knows ann@x.test for this id, but no provision lists it
