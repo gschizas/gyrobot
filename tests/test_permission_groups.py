@@ -29,3 +29,31 @@ class GroupMembershipTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class WildcardRuleTests(unittest.TestCase):
+    RULES = {('commands.onboarding.*', '', 'default'): {'users': ['wild']},
+             ('commands.onboarding.github:*', '', 'default'): {'users': ['github']},
+             ('commands.onboarding.roles:onboard_role', '', 'default'): {'users': ['exact']},
+             ('commands.onboarding.*', '', 'requester'): {'users': ['req']}}
+
+    def setUp(self):
+        patcher = mock.patch.object(permissions, '_cache', self.RULES)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def users(self, name, role='default'):
+        rule = permissions.get_rule(name, '', role)
+        return rule and rule['users']
+
+    def test_exact_name_beats_a_wildcard(self):
+        self.assertEqual(self.users('commands.onboarding.roles:onboard_role'), ['exact'])
+
+    def test_longest_wildcard_wins(self):
+        self.assertEqual(self.users('commands.onboarding.github:onboard_github'), ['github'])
+        self.assertEqual(self.users('commands.onboarding.crowd:onboard_crowd'), ['wild'])
+
+    def test_role_must_match_and_unrelated_names_are_denied(self):
+        self.assertEqual(self.users('commands.onboarding.crowd:x', 'requester'), ['req'])
+        self.assertIsNone(self.users('commands.onboarding.crowd:x', 'approver'))
+        self.assertIsNone(self.users('commands.reddit.nuke:nuke'))

@@ -48,7 +48,8 @@ def list_rules() -> list[dict]:
 def missing_rules(rules: list[dict], known: set[tuple[str, str]]) -> list[dict]:
     """Known (function, role) pairs with no rule at all; per-environment rules count for any environment."""
     present = {(r['function_name'], r['role']) for r in rules}
-    return [{'function_name': function_name, 'role': role} for function_name, role in sorted(known - present)]
+    return [{'function_name': function_name, 'role': role} for function_name, role in sorted(known - present)
+            if not any(r == role and permissions.wildcard_covers(name, function_name) for name, r in present)]
 
 
 def get_rule_by_id(rule_id: int) -> Optional[dict]:

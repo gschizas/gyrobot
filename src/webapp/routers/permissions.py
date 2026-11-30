@@ -25,7 +25,7 @@ from webapp.templating import templates
 
 logger = logging.getLogger('webapp.routers.permissions')
 
-FUNCTION_NAME_RE = re.compile(r'[\w.]+:\w+')
+FUNCTION_NAME_RE = re.compile(r'[\w.]+:\w+|[\w.]*\*')
 ROLE_RE = re.compile(r'\w+')
 GROUP_NAME_RE = re.compile(r'[\w.-]+')
 
@@ -58,7 +58,8 @@ def _parse_form(function_name: str, environment: str, role: str, users: str, cha
     errors = []
     function_name, environment, role = function_name.strip(), environment.strip(), role.strip()
     if not FUNCTION_NAME_RE.fullmatch(function_name):
-        errors.append("Function name must look like 'package.module:function'.")
+        errors.append("Function name must look like 'package.module:function', or end in * for a wildcard "
+                      "(e.g. 'commands.onboarding.*').")
     if not ROLE_RE.fullmatch(role):
         errors.append("Role is required (letters, digits, underscore).")
     extra_value = {}

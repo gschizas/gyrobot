@@ -110,4 +110,22 @@ def get_rule(function_name: str, environment: str = GLOBAL_ENVIRONMENT,
     given ``(function_name, environment, role)``, or ``None`` if no such rule
     is configured (callers should fail closed - deny by default - in that case)."""
     cache = _ensure_cache()
-    return cache.get((function_name, environment, role))
+    rule = cache.get((function_name, environment, role))
+    if rule is not None:
+        return rule
+    return _wildcard_rule(cache, function_name, environment, role)
+
+
+def wildcard_covers(pattern: str, function_name: str) -> bool:
+    """``pattern`` ends in ``*`` and ``function_name`` starts with what precedes it."""
+    return pattern.endswith('*') and function_name.startswith(pattern[:-1])
+
+
+def _wildcard_rule(cache: dict, function_name: str, environment: str, role: str) -> Optional[dict]:
+    """The rule of the longest wildcard name (``commands.onboarding.*``) covering ``function_name``."""
+    best = None
+    for (name, env, rule_role), rule in cache.items():
+        if (env, rule_role) == (environment, role) and wildcard_covers(name, function_name) \
+                and (best is None or len(name) > len(best[0])):
+            best = (name, rule)
+    return best[1] if best else None

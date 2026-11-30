@@ -20,8 +20,8 @@ accepted/expired are not visible in the web UI or API. Options:
 
 Ideas to make permissions less laborious. 2 and 4 are done first, one commit each.
 
-1. **Wildcard rules**: allow `commands.onboarding.*` as a function name, with exact names overriding it, so a
-   command no longer needs its own row.
+1. **DONE** Wildcard rules: a rule named `commands.onboarding.*` covers every function starting with that prefix (same
+   role and environment); the longest matching wildcard wins and an exact name always overrides it.
 2. **DONE** Groups instead of user lists: `/admin/permissions/groups` edits the `permission_groups` table (Slack ids,
    LDAP usernames, API client ids); rules reference a group as `@name` (the old `data/crowd_users.yml` groups still work).
 3. **No channels for the web UI and API**: channel checks only make sense in chat; `$webui` and `$api` would be
