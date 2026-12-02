@@ -55,10 +55,12 @@ class OffboardingNoticeTest(unittest.TestCase):
     def notify(self, recipients, stored):
         from commands import onboarding
         acct = account({'manager_email': stored} if stored else {})
+        ctx = mock.Mock(obj={'_approval_request': {'meta': {'requester_email': 'req@x.test'}}})
         with mock.patch.object(onboarding, 'refresh_manager', return_value=acct), \
                 mock.patch.object(onboarding, 'configured_recipients', return_value=recipients), \
+                mock.patch.object(onboarding, 'requester_email', return_value='admin@x.test'), \
                 mock.patch.object(onboarding, 'send_email') as send:
-            onboarding._notify_offboarding(mock.Mock(), acct, 'alice@x.test', [
+            onboarding._notify_offboarding(ctx, acct, 'alice@x.test', [
                 {'resource': 'crowd', 'label': 'Crowd', 'message': 'ok', 'status': 'done', 'kind': 'deactivated',
                  'details': {'username': 'alice'}}])
         return send
@@ -67,6 +69,13 @@ class OffboardingNoticeTest(unittest.TestCase):
         send = self.notify(['hr@x.test', 'bob@x.test'], 'bob@x.test')
         self.assertEqual(send.call_args.kwargs['to'], ['hr@x.test', 'bob@x.test'])
 
+    def test_copies_the_requester_and_the_approver(self):
+        send = self.notify(['hr@x.test'], None)
+        self.assertEqual(send.call_args.kwargs['cc'], ['req@x.test', 'admin@x.test'])
+
+    def test_does_not_copy_someone_already_addressed(self):
+        send = self.notify(['hr@x.test', 'req@x.test'], None)
+        self.assertEqual(send.call_args.kwargs['cc'], ['admin@x.test'])
     def test_nobody_to_tell_sends_nothing_and_errors_are_swallowed(self):
         self.notify([], None).assert_not_called()
         from commands import onboarding

@@ -69,7 +69,13 @@ Removes everything the account holds and deactivates Slack:
   case is reported as failed.
 
 The command looks the account up by its primary email. When it is done, the per-resource result is emailed to the
-recipients in `config/email.yml` and to the person's manager (see the manager notes in [CROWD.md](CROWD.md)).
+recipients in `config/email.yml` and to the person's manager (see the manager notes in [CROWD.md](CROWD.md)), with the
+requester and the approver in copy. The text is localized (see [LOCALIZATION.md](LOCALIZATION.md)).
+
+The "request queued" email of every gated command copies the requester. The requester's email is stored with the
+request in `approval_requests.meta` (migration 0010; `backend/requester.py`): Slack users through the account whose
+`slack` provision lists their member id (else their Slack profile), web users through the directory. API clients have
+no email, so nobody is copied for them.
 
 ## `jetbrains` (read-only)
 
