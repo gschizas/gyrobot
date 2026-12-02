@@ -59,10 +59,10 @@ def send_email(template_name, to, **kwargs):
     msg['Subject'] = kwargs.get('subject', 'Eurobot Automated Email')
     msg['From'] = kwargs.get('from', cfg.from_addr)
     msg['To'] = to
-    if 'cc' in kwargs:
-        msg['cc'] = kwargs['cc']
-    if 'bcc' in kwargs:
-        msg['bcc'] = kwargs['bcc']
+    for header in ('cc', 'bcc'):
+        addresses = kwargs.get(header)
+        if addresses:
+            msg[header] = addresses if isinstance(addresses, str) else ', '.join(addresses)
 
     msg.set_content(markdownify(html_part), subtype="plain")
     msg.add_alternative(html_part, subtype="html")

@@ -25,6 +25,7 @@ from backend.configuration import user_allowed
 from backend.database import get_engine
 from backend.email_logging import send_email_log
 from backend.models.approval import ApprovalRequest
+from backend.requester import requester_email
 from commands.extended_context import ExtendedContext
 
 if 'DATABASE_URL' not in os.environ:
@@ -59,11 +60,11 @@ def _as_dict(row: ApprovalRequest) -> dict:
 
 def enqueue(*, command: str, params: dict, summary: str,
             requested_by_user_id: str, requested_by_name: str,
-            team_id: str, team_name: str, channel_id: str) -> int:
+            team_id: str, team_name: str, channel_id: str, meta: dict | None = None) -> int:
     with _session() as session, session.begin():
         row = ApprovalRequest(command=command, params=params, summary=summary,
                               requested_by_user_id=requested_by_user_id, requested_by_name=requested_by_name,
-                              team_id=team_id, team_name=team_name, channel_id=channel_id)
+                              team_id=team_id, team_name=team_name, channel_id=channel_id, meta=meta or {})
         session.add(row)
         session.flush()
         return row.id
@@ -203,11 +204,12 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
             return
 
         summary = summarize(params) if summarize else _default_summary(command_name, params)
+        requester = requester_email(ctx)
         request_id = enqueue(
             command=command_name, params=params, summary=summary,
             requested_by_user_id=ctx.chat.user_id, requested_by_name=_requester_name(ctx),
             team_id=ctx.chat.team_id, team_name=ctx.chat.team_name,
-            channel_id=ctx.chat.channel_id)
+            channel_id=ctx.chat.channel_id, meta={'requester_email': requester} if requester else {})
 
         ctx.chat.send_text(
             f":hourglass_flowing_sand: Request *#{request_id}* queued for approval: {summary}")
@@ -218,7 +220,7 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
                 f"Use `{ctx.chat.bot_name} approvals approve {request_id}` to approve.",
                 channel=notify_channel)
             #TODO: make this generic, maybe with another function argument
-            send_email_log('onboarding', **params)
+            send_email_log('onboarding', cc=requester, **params)
         return None
 
     APPROVAL_COMMANDS[permissions.function_full_name(func)] = wrapper

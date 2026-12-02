@@ -21,6 +21,7 @@ class ApprovalRequest(Base):
     channel_id: Mapped[str | None] = mapped_column(Text)
     command: Mapped[str] = mapped_column(Text)
     params: Mapped[Any] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    meta: Mapped[Any] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     summary: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, server_default=text("'pending'"))
     decided_by_user_id: Mapped[str | None] = mapped_column(Text)
