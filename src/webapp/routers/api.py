@@ -14,6 +14,7 @@ successful calls here enqueue an approval request rather than provisioning
 immediately - identical to the chat behaviour.
 """
 import jwt
+import logging
 from fastapi import APIRouter, Depends, Form, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 
@@ -26,6 +27,7 @@ from webapp.models import (CommandResult, CrowdOnboardRequest, GithubBulkOnboard
                            SlackOnboardRequest, TokenResponse)
 
 router = APIRouter(prefix='/api', tags=['api'])
+logger = logging.getLogger('webapp.routers.api')
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl='/api/oauth/token', auto_error=False)
 
@@ -36,7 +38,9 @@ def issue_token(grant_type: str = Form(...), client_id: str = Form(...), client_
     if grant_type != 'client_credentials':
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail='unsupported_grant_type')
     if not validate_client_credentials(client_id, client_secret):
+        logger.warning(f"Rejected token request of client {client_id[:100]!r}")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail='invalid_client')
+    logger.info(f"Issued a token to client {client_id}")
     access_token, ttl = create_access_token(client_id)
     return TokenResponse(access_token=access_token, expires_in=ttl)
 

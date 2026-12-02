@@ -16,6 +16,7 @@ Required environment variables:
 * ``DATABASE_URL`` -- required by the
   underlying ``onboard``/``offboard`` commands (see ``commands/onboarding``).
 """
+import logging
 import pathlib
 import subprocess
 import os
@@ -28,10 +29,14 @@ from starlette.middleware.sessions import SessionMiddleware
 from webapp.auth import LoginRequired, login_redirect
 from webapp.bootstrap import ensure_commands_imported
 from webapp.config import session_secret
+from webapp.logging_setup import setup_logging
 from webapp.routers import api, odata, permissions, web
+
+setup_logging()
 
 hostname = subprocess.check_output(["hostname"]).decode().strip()
 print(f"Starting FastAPI application on host: {hostname}...")
+logging.getLogger(__name__).info(f"Starting the web application on host {hostname}")
 
 ensure_commands_imported()
 

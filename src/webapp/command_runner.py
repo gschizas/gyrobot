@@ -10,6 +10,7 @@ regardless of whether the command came from chat, the Web UI, or the REST API.
 import dataclasses
 import datetime
 import logging
+import time
 from typing import List, Optional
 
 import click.testing
@@ -57,10 +58,22 @@ def run_bot_command(args: List[str], *, user_id: str, channel_name: str, team_na
         'message': message,
     }
 
+    started = time.monotonic()
+    logger.info(f"{user_id} runs: {' '.join(args)}")
     result = _runner.invoke(commands.gyrobot, args=args, obj=context_obj, catch_exceptions=True)
+    elapsed = time.monotonic() - started
+
+    success = result.exit_code == 0 and result.exception is None
+    if result.exception and not isinstance(result.exception, SystemExit):
+        logger.error(f"{user_id}: '{' '.join(args)}' raised {result.exception!r} after {elapsed:.1f}s",
+                     exc_info=result.exc_info)
+    else:
+        logger.log(logging.INFO if success else logging.WARNING,
+                   f"{user_id}: '{' '.join(args)}' finished with exit code {result.exit_code} in {elapsed:.1f}s")
+    logger.debug(f"Output of '{' '.join(args)}': {result.output[:2000]!r}")
 
     return CommandRunResult(
-        success=result.exit_code == 0 and result.exception is None,
+        success=success,
         exit_code=result.exit_code,
         output=result.output,
         messages=conversation.messages,

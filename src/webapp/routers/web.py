@@ -149,6 +149,10 @@ def index(request: Request):
     return RedirectResponse(url=request.url_for('dashboard') if _current_user(request) else request.url_for('login_form'))
 
 
+def _client_host(request: Request) -> str:
+    return request.client.host if request.client else 'unknown'
+
+
 @public_router.get('/login', include_in_schema=False)
 def login_form(request: Request):
     if _current_user(request):
@@ -159,8 +163,10 @@ def login_form(request: Request):
 @public_router.post('/login', include_in_schema=False)
 def login_submit(request: Request, username: str = Form(...), password: str = Form(...)):
     if user := ldap_authenticate(username, password):
+        logger.info(f"Login of {user} from {_client_host(request)}")
         request.session['user'] = user
         return RedirectResponse(url=request.url_for('dashboard'), status_code=status.HTTP_302_FOUND)
+    logger.warning(f"Failed login for {username[:100]!r} from {_client_host(request)}")
     return templates.TemplateResponse(
         request, 'login.html', {'error': 'Invalid username or password'},
         status_code=status.HTTP_401_UNAUTHORIZED)
@@ -168,6 +174,8 @@ def login_submit(request: Request, username: str = Form(...), password: str = Fo
 
 @public_router.get('/logout', include_in_schema=False)
 def logout(request: Request):
+    if user := _current_user(request):
+        logger.info(f"Logout of {user}")
     request.session.clear()
     return RedirectResponse(url=request.url_for('login_form'), status_code=status.HTTP_302_FOUND)
 

@@ -18,9 +18,21 @@ Run with `python src/run_webapp.py <env-name>` (reads `.env.d/<env-name>.env`; t
 | `WEBAPP_ROOT_PATH`, `WEBAPP_ALLOWED_HOSTS` | URL prefix (default `/eurobot/`) and accepted host names. |
 | `DATABASE_URL` | Needed by the underlying commands. |
 | Chat platform variables, `BOT_NAME` | Needed so the web process can post notifications to chat. |
+| `LOG_NAME`, `LOG_ROLLOVER`, `LOGGING.<logger>` | Logging, see below. |
 
 Requests from the web UI run as the LDAP user in the `$webui` pseudo-channel, and from the API as the OAuth2
 `client_id` in `$api`. Grant them access with permission rules.
+
+### Logging
+
+The web application writes `logs/webapp-<LOG_NAME>.log` (INFO) and `logs/webapp-<LOG_NAME>.debug.log` (DEBUG) in
+the same format and rotation (`LOG_ROLLOVER`, default `W0`) as the bot, including uvicorn's own server and access
+messages. `LOGGING.<logger>=LEVEL` sets the level of one logger (e.g. `LOGGING.webapp.command_runner=DEBUG`).
+Logged: start-up, logins (also failed ones, with the client address), logouts, token requests, every command run
+from the web or the API (who, which arguments, exit code, duration; the traceback when it fails; the output only
+in the debug log) and permission or LDAP problems. Passwords and client secrets are never logged. A queued approval
+is just a successful command run; what happens when it is approved is logged by whichever process approves it (the
+chat bot), and the result or traceback of an approved request is stored with it (`approvals show <id>`).
 
 ## Web UI
 

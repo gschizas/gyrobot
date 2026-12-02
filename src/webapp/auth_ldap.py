@@ -74,6 +74,7 @@ def ldap_authenticate(username: str, password: str) -> str | None:
             auth_type = ldap3.SIMPLE
         connection = ldap3.Connection(server, user=username_with_domain, password=password, authentication=auth_type)
         if not connection.bind():
+            logger.info(f"LDAP bind rejected for {username!r}: {connection.result.get('description')}")
             return None
         connection.unbind()
         return username
