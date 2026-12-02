@@ -6,6 +6,7 @@
       crowd: Example Crowd
       slack: Example Slack workspace
       jetbrains: the JetBrains license console
+    language: el        # language of the emails (default el); see backend.i18n
 """
 import datetime
 import pathlib
@@ -26,7 +27,7 @@ def system_names() -> dict[str, str]:
     return names
 
 
-def greeting(now: datetime.datetime | None = None) -> dict[str, str]:
-    """Greek and English greeting for the time of day (local time): morning until noon, else evening."""
+def greeting(gettext, now: datetime.datetime | None = None) -> str:
+    """Greeting for the time of day (local time), translated with ``gettext``: morning until noon, else afternoon."""
     morning = (now or datetime.datetime.now()).hour < 12
-    return {'el': 'Καλημέρα.' if morning else 'Καλησπέρα.', 'en': 'Good morning.' if morning else 'Good afternoon.'}
+    return gettext('Good morning.') if morning else gettext('Good afternoon.')

@@ -58,7 +58,9 @@ class OffboardingNoticeTest(unittest.TestCase):
         with mock.patch.object(onboarding, 'refresh_manager', return_value=acct), \
                 mock.patch.object(onboarding, 'configured_recipients', return_value=recipients), \
                 mock.patch.object(onboarding, 'send_email') as send:
-            onboarding._notify_offboarding(mock.Mock(), acct, 'alice@x.test', [{'Resource': 'r', 'Result': 'ok'}])
+            onboarding._notify_offboarding(mock.Mock(), acct, 'alice@x.test', [
+                {'resource': 'crowd', 'label': 'Crowd', 'message': 'ok', 'status': 'done', 'kind': 'deactivated',
+                 'details': {'username': 'alice'}}])
         return send
 
     def test_goes_to_the_recipients_and_the_manager_once(self):

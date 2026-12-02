@@ -1,0 +1,22 @@
+# Localization
+
+The notification emails are translated with gettext (Babel). Message ids are English; each language has a catalog
+in `locales/<language>/LC_MESSAGES/messages.po`, compiled to `messages.mo`. Both are committed; the generated
+`locales/messages.pot` template is git-ignored. A missing language or message falls back to English.
+
+Choosing the language: `language:` in `config/email_texts.yml` (default `el`). One language per email.
+
+Currently translated: the offboarding email (`backend/offboard_text.py`, `backend/email_texts.py`). The onboarding
+email is still English only. Mark new strings with `gettext(...)` or `N_(...)` (from `backend.i18n`) and list the file
+in `babel.cfg`.
+
+## Workflow
+
+```sh
+uv run pybabel extract -F babel.cfg -k N_ --project=gyrobot -o locales/messages.pot .
+uv run pybabel update -i locales/messages.pot -d locales     # merge new ids into every language
+# edit locales/<language>/LC_MESSAGES/messages.po
+uv run pybabel compile -d locales
+```
+
+A new language: `uv run pybabel init -i locales/messages.pot -d locales -l <code>`.

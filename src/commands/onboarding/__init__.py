@@ -26,7 +26,8 @@ from backend.accounts import Provision
 from backend.approval import requires_approval
 from backend.arguments import extract_email
 from backend.email_logging import configured_recipients, send_email
-from backend.email_texts import greeting, system_names
+from backend.email_texts import system_names
+from backend.offboard_text import email_context
 from backend.outcomes import DONE, FAILED, NOTHING, Outcome
 from backend.manager import refresh_manager, stored_manager_email
 from backend.providers import PROVIDERS, RESOURCE_LABELS
@@ -209,9 +210,8 @@ def _notify_offboarding(ctx: ExtendedContext, account, email: str, outcomes: lis
         recipients = [*configured_recipients(), stored_manager_email(account)]
         recipients = list(dict.fromkeys(r for r in recipients if r))
         if recipients:
-            send_email('offboard_notice', to=recipients, subject=f"Offboarding / Αποχώρηση {account.name or email}",
-                       name=account.name, email=email, outcomes=outcomes, names=system_names(),
-                       greeting=greeting())
+            context = email_context(outcomes, system_names(), email, account.name or email)
+            send_email('offboard_notice', to=recipients, **context)
     except Exception as e:
         ctx.logger.warning(f"Could not send the offboarding notice for {email}: {e!r}")
 

@@ -1,0 +1,109 @@
+# Greek translations for gyrobot.
+msgid ""
+msgstr ""
+"Project-Id-Version: gyrobot\n"
+"Language: el\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: src/backend/email_texts.py:33
+msgid "Good morning."
+msgstr "Καλημέρα."
+
+#: src/backend/email_texts.py:33
+msgid "Good afternoon."
+msgstr "Καλησπέρα."
+
+#: src/backend/offboard_text.py:7
+#, python-format
+msgid ""
+"User %(username)s was removed from %(github)s, so the GitHub Copilot "
+"license was revoked too."
+msgstr ""
+"Αφαιρέθηκε ο χρήστης %(username)s από το %(github)s και άρα ανακλήθηκε "
+"και η άδεια του GitHub Copilot."
+
+#: src/backend/offboard_text.py:9
+#, python-format
+msgid "The pending GitHub Copilot invitation of %(username)s was cancelled."
+msgstr "Ακυρώθηκε η εκκρεμής πρόσκληση του %(username)s για το GitHub Copilot."
+
+#: src/backend/offboard_text.py:10
+#, python-format
+msgid "There was no pending GitHub Copilot invitation for %(username)s."
+msgstr "Δεν υπήρχε εκκρεμής πρόσκληση για τον %(username)s στο GitHub Copilot."
+
+#: src/backend/offboard_text.py:11
+#, python-format
+msgid "User %(username)s was not a member of %(github)s."
+msgstr "Ο χρήστης %(username)s δεν ήταν μέλος του %(github)s."
+
+#: src/backend/offboard_text.py:12
+#, python-format
+msgid "No GitHub user was found for %(email)s."
+msgstr "Δεν βρέθηκε χρήστης με email %(email)s στο GitHub."
+
+#: src/backend/offboard_text.py:13
+#, python-format
+msgid "User %(username)s was deactivated in %(crowd)s."
+msgstr "Απενεργοποιήθηκε ο χρήστης %(username)s από το %(crowd)s."
+
+#: src/backend/offboard_text.py:14
+#, python-format
+msgid "User %(username)s was not found in %(crowd)s."
+msgstr "Δεν βρέθηκε χρήστης %(username)s στο %(crowd)s."
+
+#: src/backend/offboard_text.py:15
+#, python-format
+msgid "There was no account in %(crowd)s."
+msgstr "Δεν είχε λογαριασμό στο %(crowd)s."
+
+#: src/backend/offboard_text.py:16
+#, python-format
+msgid ""
+"IntelliJ IDEA license %(license_ids)s assigned to %(email)s was revoked "
+"in %(jetbrains)s."
+msgstr ""
+"Ανακλήθηκε η άδεια IntelliJ IDEA %(license_ids)s που είχε ανατεθεί στο "
+"email %(email)s από %(jetbrains)s."
+
+#: src/backend/offboard_text.py:18 src/backend/offboard_text.py:19
+msgid "There was no IntelliJ IDEA license."
+msgstr "Δεν είχε άδεια για IntelliJ IDEA."
+
+#: src/backend/offboard_text.py:20
+#, python-format
+msgid "Deactivation in %(slack)s is not automated yet."
+msgstr "Η απενεργοποίηση στο %(slack)s δεν γίνεται ακόμη αυτόματα."
+
+#: src/backend/offboard_text.py:21
+#, python-format
+msgid "Deactivation in %(slack)s is not automated yet (member id %(member_ids)s)."
+msgstr ""
+"Η απενεργοποίηση στο %(slack)s δεν γίνεται ακόμη αυτόματα (member id "
+"%(member_ids)s)."
+
+#: src/backend/offboard_text.py:22
+#, python-format
+msgid "Failed: %(label)s (will be retried). %(error)s"
+msgstr "Απέτυχε: %(label)s (θα επαναληφθεί). %(error)s"
+
+#: src/backend/offboard_text.py:34
+#, python-format
+msgid "Offboarding %(person)s"
+msgstr "Αποχώρηση %(person)s"
+
+#: src/backend/offboard_text.py:35
+msgid "Offboarding"
+msgstr "Αποχώρηση"
+
+#: src/backend/offboard_text.py:39
+msgid "The following actions were taken:"
+msgstr "Έχουν γίνει οι παρακάτω ενέργειες:"
+
+#: src/backend/offboard_text.py:40
+msgid "No action was taken for the following:"
+msgstr "Δεν έχει γίνει ενέργεια για τα παρακάτω:"
