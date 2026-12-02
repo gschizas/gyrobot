@@ -209,6 +209,9 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
     Needs the bot's own user id (`auth.test` at startup in `chat/slack.py`), handling of the `app_mention` event (or
     the leading `<@id>` in `message` events, taking care not to handle the same message twice), and stripping the
     mention before `handle_line()`.
+22. **Full localization (later)**: the notification emails get gettext first (Babel, `locales/<lang>/LC_MESSAGES`,
+    one language per email chosen in `config/email_texts.yml`). Later the same mechanism could cover the web UI
+    templates, the chat messages and the command help texts, with a per-user or per-instance language.
 
 ## Per-instance configuration and data
 
