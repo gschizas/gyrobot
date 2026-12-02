@@ -31,7 +31,7 @@ def _jetbrains_validate(params: dict, ctx: ExtendedContext) -> str | None:
     account = get_account_by_email(email)
     existing = get_provision(account.id, 'jetbrains') if account else None
     if existing and existing.status in LIVE_STATUSES:
-        return f"{email} already has a JetBrains licence (team: {existing.data.get('team_name', 'unknown')})."
+        return f"{email} already has a JetBrains license (team: {existing.data.get('team_name', 'unknown')})."
 
     # The argument is a canonical team (via config/team_mapping.yml) or else a JetBrains team name/slug/id
     requested = params['team_name']
@@ -47,14 +47,14 @@ def _jetbrains_validate(params: dict, ctx: ExtendedContext) -> str | None:
         except ValueError:
             return str(first_error)
     if team.unassigned_licenses < 1:
-        return f"JetBrains team {team.name} has no free licences left."
+        return f"JetBrains team {team.name} has no free licenses left."
     params['team_name'] = team.name  # stored in the request, so the approver sees the real team
     _fill_names(params)
     return None
 
 
 def _fill_names(params: dict) -> None:
-    """Set the first and last name from the directory unless given; the licence needs them, but a directory
+    """Set the first and last name from the directory unless given; the license needs them, but a directory
     problem must not block the onboarding (JetBrains accepts empty names)."""
     given = (params.get('given_name') or '').strip()
     surname = (params.get('surname') or '').strip()
@@ -87,7 +87,7 @@ def onboard_jetbrains(ctx: ExtendedContext, email: str, team_name: str, given_na
     """Onboard a colleague for JetBrains IntelliJ IDEA.
 
     TEAM_NAME is a canonical team (mapped through config/team_mapping.yml) or a JetBrains team name, slug or id.
-    The name for the licence comes from the directory; the options override it.
+    The name for the license comes from the directory; the options override it.
 
     USAGE: bot onboard jetbrains <email> <team_name> [--given-name <name>] [--surname <name>]
     """

@@ -14,7 +14,7 @@ Goals:
 Every Atlassian application that authenticates against Crowd (Jira, Confluence, Bitbucket Server, Bamboo, and also
 Fisheye/Crucible) sees the directory through the same small model: users, groups and memberships. It keeps its own
 configuration (permission schemes, space and project permissions, repository permissions, notification schemes,
-workflows, saved filters, licence use, ...) and in every one of those places the group is stored **by name**, as a
+workflows, saved filters, license use, ...) and in every one of those places the group is stored **by name**, as a
 plain string, in the application's own database. There is no shared internal id: Crowd itself identifies a group by
 name inside a directory, and the applications copy that string.
 
@@ -37,11 +37,11 @@ I can only see this repository, not the servers. Known consumers:
 | Consumer | How it uses the group name | Where to look |
 |---|---|---|
 | Jira | Global permissions, permission schemes, project roles, notification schemes, issue security, workflows (conditions and validators), saved filters and dashboards (sharing), service desk teams | Admin UI; the database tables behind them (`schemepermissions`, `projectroleactor`, `notification`, `filtersubscription`, `sharepermissions`, ...) |
-| Confluence | Global permissions, space permissions, page restrictions (user/group restrictions on individual pages), licence use | `spacepermissions`, `content_perm`; Atlassian KB "How to rename a group and preserve its permissions" |
+| Confluence | Global permissions, space permissions, page restrictions (user/group restrictions on individual pages), license use | `spacepermissions`, `content_perm`; Atlassian KB "How to rename a group and preserve its permissions" |
 | Bitbucket Server | Global, project and repository permissions, branch permissions and merge checks, default reviewers, hook scopes | Admin UI; `sta_*permission*` tables; the REST API under `/rest/api/1.0/admin/permissions/...` |
 | Bamboo | Global, plan and deployment-project permissions | Admin UI |
 | Subversion | Group references in the `authz` file (`@group = ...`), resolved through the Apache module authenticating against Crowd | The `authz` file(s) on the Subversion host |
-| Fisheye/Crucible, Jira Service Management, plugins | Their own permission schemes and licence rules | Admin UI of each |
+| Fisheye/Crucible, Jira Service Management, plugins | Their own permission schemes and license rules | Admin UI of each |
 | Other things that may use Crowd (Jenkins, Artifactory, Nexus, SonarQube, OpenShift OAuth/group sync, the wiki, ...) | Same: group names, often in role-mapping or group-sync settings | To be found, see the discovery step |
 | **This bot** | `team_mapping.yml` (`crowd:` section: canonical team → Crowd groups), `provisions` rows of the `crowd` resource, `crowd_users.yml` (`@group` permission rules, which come from Crowd group names), the Crowd group tree cache | The repository |
 
@@ -179,15 +179,15 @@ not literally*. What we can do is get rid of the *special-purpose, per-team* gro
 
 | Option | Idea | Pros | Cons |
 |---|---|---|---|
-| **1. Capability groups, flat** | One small set of groups named for the *capability*: `app-bitbucket-users`, `app-confluence-users`, `app-jira-users`, ... Applications grant licence/login to these groups only. Team groups (`dev-payments`) are used only for team permissions. | Very few special groups (one per application) instead of one per team. Meaning is obvious from the name. Licence counts are one query. | The bot has to put people into both their team group and the capability groups. Every team's repositories must be granted to the team group, not to the `-anonymous` one. |
-| **2. Restrict by Crowd application mapping** | In Crowd, each application's directory mapping can limit *which groups may authenticate* to that application. Make "may log in to Bitbucket" = a capability group (option 1), and keep permissions on team groups. | Login/licence control lives in one place (Crowd), not duplicated in each application's permission scheme. Removing someone from the capability group blocks the login. | Applies to authentication only, not to what they can do once in. Configure and test per application (**verify** the exact setting names in your Crowd version). |
+| **1. Capability groups, flat** | One small set of groups named for the *capability*: `app-bitbucket-users`, `app-confluence-users`, `app-jira-users`, ... Applications grant license/login to these groups only. Team groups (`dev-payments`) are used only for team permissions. | Very few special groups (one per application) instead of one per team. Meaning is obvious from the name. License counts are one query. | The bot has to put people into both their team group and the capability groups. Every team's repositories must be granted to the team group, not to the `-anonymous` one. |
+| **2. Restrict by Crowd application mapping** | In Crowd, each application's directory mapping can limit *which groups may authenticate* to that application. Make "may log in to Bitbucket" = a capability group (option 1), and keep permissions on team groups. | Login/license control lives in one place (Crowd), not duplicated in each application's permission scheme. Removing someone from the capability group blocks the login. | Applies to authentication only, not to what they can do once in. Configure and test per application (**verify** the exact setting names in your Crowd version). |
 | **3. Derived membership** | Don't hand-maintain the special groups: the bot adds a person to the capability groups when a canonical team says they need them (a new column in `team_mapping.yml`, e.g. `crowd.capabilities: [bitbucket]`), and removes them on offboarding/move. | The `-dev-anonymous` hierarchy disappears; one rule per canonical team. | New bot code; the mapping file gets a new concept. |
 | **4. Keep as is, only rename** | Leave the special groups; rename/align them using §2. | Nothing new to learn. | Keeps the duplicated hierarchy and the confusing names. |
 
 Recommendation: **1 + 2 (+ 3 when the bot work is scheduled)**.
 
 The Confluence licensing case is the one to look at first: if the group exists so that only some people consume a
-Confluence licence, option 2 does exactly that without any per-team group: the capability group is the licence
+Confluence license, option 2 does exactly that without any per-team group: the capability group is the license
 gate.
 
 Note on the naming: the last part of these groups (`anonymous` in `erb-ocp-dev-anonymous`) is only an example of a
@@ -214,7 +214,7 @@ shows which suffixes exist and what each grants, and that decides the option.
   route.
 - **Case**: Crowd group names are case-insensitive, applications may not be (Confluence stores the case it saw).
 - **Licensing**: during approach B a person may sit in two groups; make sure that does not count twice.
-  Atlassian licences count users, not group memberships, but check the Confluence/Jira licence-use report during the pilot.
+  Atlassian licenses count users, not group memberships, but check the Confluence/Jira license-use report during the pilot.
 - **Page restrictions/saved filters** are the references that are easiest to miss: they are not in any admin
   overview of "where is this group used" (Jira does have "Where is this group used"-style checks in newer
   versions; **verify**).

@@ -1,7 +1,7 @@
-"""JetBrains IntelliJ IDEA licence provisioning via the JetBrains Account API.
+"""JetBrains IntelliJ IDEA license provisioning via the JetBrains Account API.
 
-A licence belongs to a JetBrains *team* (a pool of seats). Provisioning takes a free seat of the team,
-deprovisioning revokes the user's licences (JetBrains refuses while a licence is under 30 days old).
+A license belongs to a JetBrains *team* (a pool of seats). Provisioning takes a free seat of the team,
+deprovisioning revokes the user's licenses (JetBrains refuses while a license is under 30 days old).
 """
 from backend.accounts import Provision
 from backend.jetbrains_api import JetBrainsApi

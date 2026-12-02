@@ -91,7 +91,7 @@ attachLdapVerification(document.getElementById('onboarding-form'), "{{ request.u
 {% include "_ldap_verify.html" %}
 <script>
 attachLdapVerification(document.getElementById('onboarding-form'),
-                       "{{ request.url_for('ldap_verify_emails') }}?resource=jetbrains", null, 'a JetBrains licence');
+                       "{{ request.url_for('ldap_verify_emails') }}?resource=jetbrains", null, 'a JetBrains license');
 </script>
 {% endif %}
 

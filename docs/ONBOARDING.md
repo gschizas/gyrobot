@@ -35,7 +35,7 @@ Core concepts:
 | `onboard github teams [team_prefix]` | The enterprise team hierarchy as a tree, optionally only teams whose slug starts with `team_prefix` (their parents are shown too). Read-only, not gated by approval. Needs `config/github.yml`. |
 | `onboard github members <team_slug> [-x]` | Members (login, email, team) of every enterprise team whose slug starts with `team_slug`. A missing GitHub email falls back to the one recorded when the bot onboarded the person. With `-x`, Excel with `team L2`/`team L3` columns. Read-only. |
 | `onboard github pending-invitations [team_prefix] [-x]` | Pending invitations, with email and team when the bot sent them. Read-only. |
-| `onboard jetbrains <email> <team_name> [--given-name <n>] [--surname <n>]` | Assigns a free IntelliJ IDEA licence to the email. `team_name` is a canonical team (resolved through the team mapping) or a JetBrains team name, slug or id. The first/last name sent with the licence come from the directory (LDAP); the options override them. Validation checks that the team has a free licence and that the person does not already hold one. |
+| `onboard jetbrains <email> <team_name> [--given-name <n>] [--surname <n>]` | Assigns a free IntelliJ IDEA license to the email. `team_name` is a canonical team (resolved through the team mapping) or a JetBrains team name, slug or id. The first/last name sent with the license come from the directory (LDAP); the options override them. Validation checks that the team has a free license and that the person does not already hold one. |
 | `onboard crowd [add] <login-or-email> <team> [-g group]... [--given-name N] [--surname N]` | Creates the Crowd user from the AD entry, adds the groups of the canonical team (plus extra groups) and emails the welcome message. The name comes from AD (Title Case) unless `--given-name`/`--surname` are given, and becomes the account name. Also `onboard crowd lookup`, `onboard crowd groups` and `onboard crowd teams` (the group tree). See [CROWD.md](CROWD.md). |
 | `onboard slack [add] <email> <member_id...>` | Links Slack member ids to the account of `email`, so `offboard` can find every Slack sign-in of a person (corporate address, outsourcer address, or both). Ids may be `U123`, `@U123` or a Slack mention. Each id is looked up in Slack (`users.info`) and its sign-in email is recorded as an additional email of the account; ids that cannot be resolved are still linked. Repeating the command merges ids, it never replaces them. Approval-gated; needs `SLACK_BOT_TOKEN` with the `users:read` and `users:read.email` scopes. |
 | `onboard slack remove <email> <member_id...>` | Unlinks ids; the slack provision becomes `removed` when none are left. Approval-gated. |
@@ -61,11 +61,11 @@ uv run python scripts/import_permission_slack_ids.py <env-name>
 
 Removes everything the account holds and deactivates Slack:
 
-- every live provision is deprovisioned through its provider (GitHub removal, JetBrains licence revoke, Crowd entry);
+- every live provision is deprovisioned through its provider (GitHub removal, JetBrains license revoke, Crowd entry);
 - Slack is always attempted, using every email and member id known for the person (the account's additional emails
   and the sign-in emails of the linked Slack ids included); the Slack deactivation itself is still a stub;
 - only resources removed successfully are marked `deprovisioned`. A failure stays live, so the command can be re-run
-  after fixing the cause. JetBrains refuses to revoke a licence in the first 30 days after it was assigned, so that
+  after fixing the cause. JetBrains refuses to revoke a license in the first 30 days after it was assigned, so that
   case is reported as failed.
 
 The command looks the account up by its primary email. When it is done, the per-resource result is emailed to the
@@ -73,13 +73,13 @@ recipients in `config/email.yml` and to the person's manager (see the manager no
 
 ## `jetbrains` (read-only)
 
-Needs `JETBRAINS_TOKEN` and `JETBRAINS_CUSTOMER_CODE`. There are no invitations in JetBrains: a licence is assigned
+Needs `JETBRAINS_TOKEN` and `JETBRAINS_CUSTOMER_CODE`. There are no invitations in JetBrains: a license is assigned
 directly.
 
 | Command | Description |
 |---|---|
 | `jetbrains teams` | The teams the token manages: id, name and slug. The slug is our own convention (the name before `(`, lower case, spaces as dashes), since JetBrains has only an id and a name. |
-| `jetbrains members [team] [-x]` | The licences of a team (name, slug or id), or of all teams, with status (`free`, `assigned`, `suspended`), holder, licence id and expiry. |
+| `jetbrains members [team] [-x]` | The licenses of a team (name, slug or id), or of all teams, with status (`free`, `assigned`, `suspended`), holder, license id and expiry. |
 
 ## Maintenance scripts
 
@@ -87,6 +87,6 @@ Run from the repository root with `uv run python scripts/<name>.py <env-name>`. 
 
 | Script | Description |
 |---|---|
-| `backfill_jetbrains.py` | Records existing JetBrains licences as `active` provisions. `--apply` writes. `--map CSV` links licences held by outside-domain emails to accounts. `--write-email-map FILE` and `--write-team-map FILE` write blank templates to fill in. `--report-misplaced CSV` lists people whose canonical team maps to a different JetBrains team than the one they hold. |
+| `backfill_jetbrains.py` | Records existing JetBrains licenses as `active` provisions. `--apply` writes. `--map CSV` links licenses held by outside-domain emails to accounts. `--write-email-map FILE` and `--write-team-map FILE` write blank templates to fill in. `--report-misplaced CSV` lists people whose canonical team maps to a different JetBrains team than the one they hold. |
 | `backfill_github_ids.py` | Fills in the GitHub user ids of existing GitHub provisions. |
 | `migrate_permissions.py` | Seeds `permission_rules` from the old YAML files (`--to-db`). |

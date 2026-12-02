@@ -3,7 +3,7 @@
 ``config/team_mapping.yml`` holds one section per resource, each mapping canonical teams to that resource's team::
 
     jetbrains:
-      payments: payments-licences       # applies to payments and everything below it (payments-backend, ...)
+      payments: payments-licenses       # applies to payments and everything below it (payments-backend, ...)
     crowd:
       payments-backend: [dev-payments, ext-payments]   # a list gives several Crowd groups
 

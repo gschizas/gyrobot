@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""Record the JetBrains licences that already exist in the JetBrains account as provisions.
+"""Record the JetBrains licenses that already exist in the JetBrains account as provisions.
 
-Licences assigned before the bot managed JetBrains have no provision, so ``offboard`` and ``onboard move`` cannot
+Licenses assigned before the bot managed JetBrains have no provision, so ``offboard`` and ``onboard move`` cannot
 see them. Usage (from the repository root; reads the database and JetBrains settings from .env.d/<env-name>.env):
 
     uv run python scripts/backfill_jetbrains.py <env-name>           # preview only
     uv run python scripts/backfill_jetbrains.py <env-name> --apply   # write to the database
 
-For every IntelliJ IDEA licence assigned to a person (not to a licence server or key) the script creates an
-``active`` jetbrains provision holding the email, JetBrains team and licence id, marked ``imported: true``;
+For every IntelliJ IDEA license assigned to a person (not to a license server or key) the script creates an
+``active`` jetbrains provision holding the email, JetBrains team and license id, marked ``imported: true``;
 the account is created when the email is unknown. Existing live provisions are only completed with a missing
-licence/team id. A person with a deprovisioned (or otherwise not live) provision is reported and left untouched,
-and so is a person holding several licences (the first is recorded). JetBrains does not say when a licence was
+license/team id. A person with a deprovisioned (or otherwise not live) provision is reported and left untouched,
+and so is a person holding several licenses (the first is recorded). JetBrains does not say when a license was
 assigned, so the import date is used.
 
 Emails outside ``allowed_email_domains`` (see ``backend/email_domains.py``) never get an account of their own.
-Such a licence is attached to an existing account when its email is already one of that account's
+Such a license is attached to an existing account when its email is already one of that account's
 ``additional_emails``, or when --map names the account:
 
     uv run python scripts/backfill_jetbrains.py <env-name> --map mapping.csv
 
 where mapping.csv has the header ``external_email,account_email``. The external email is then recorded as an
-additional email of that account (so the provision keeps the address JetBrains knows). Otherwise the licence is
-skipped, and the preview suggests accounts whose name equals the licence holder's name as lines ready to paste
+additional email of that account (so the provision keeps the address JetBrains knows). Otherwise the license is
+skipped, and the preview suggests accounts whose name equals the license holder's name as lines ready to paste
 into the mapping file; suggestions are never applied automatically.
 
 Two helpers create the mapping files to fill in by hand (they refuse to overwrite an existing file):
@@ -35,7 +35,7 @@ Two helpers create the mapping files to fill in by hand (they refuse to overwrit
                              further canonical teams of the same JetBrains team) and merge it into
                              config/team_mapping.yml.
     --report-misplaced CSV   Lists holders whose canonical team maps (via team_mapping.yml, parents included) to a
-                             different JetBrains team than the one they hold a licence in, plus the canonical teams that
+                             different JetBrains team than the one they hold a license in, plus the canonical teams that
                              have no jetbrains mapping (cannot judge). Also written to a new CSV. Report only.
 """
 import csv
@@ -79,7 +79,7 @@ def write_team_map(path: str, teams: list, hints: dict) -> None:
                     "# config/team_mapping.yml. Several canonical teams may point to the same JetBrains team.\njetbrains:\n")
             for team in teams:
                 known = ', '.join(f"{canonical} ({n})" for canonical, n in hints.get(team.id, Counter()).most_common())
-                f.write(f"  # {team.name}: id {team.id}, {team.total_licenses} licences, {team.unassigned_licenses} free"
+                f.write(f"  # {team.name}: id {team.id}, {team.total_licenses} licenses, {team.unassigned_licenses} free"
                         f"{'; canonical teams of its known holders: ' + known if known else ''}\n")
                 f.write(f"  {json.dumps(f'FILL-IN-{team.id}')}: {json.dumps(team.name)}\n")
     except FileExistsError:
@@ -90,7 +90,7 @@ def write_team_map(path: str, teams: list, hints: dict) -> None:
 def report_misplaced(path: str, misplaced: list, cannot_judge: list) -> None:
     print(f"\n{len(misplaced)} holder(s) in a JetBrains team other than the one their canonical team maps to:")
     for email, canonical, actual, expected in sorted(misplaced, key=lambda m: (m[2], m[1], m[0])):
-        print(f"  {email:40} canonical team {canonical}: holds a licence in {actual}, expected {expected}")
+        print(f"  {email:40} canonical team {canonical}: holds a license in {actual}, expected {expected}")
     if cannot_judge:
         print(f"\n{len(cannot_judge)} holder(s) whose canonical team has no jetbrains mapping (cannot judge):")
         for canonical, count in Counter(c[1] for c in cannot_judge).most_common():
@@ -111,14 +111,14 @@ def report_misplaced(path: str, misplaced: list, cannot_judge: list) -> None:
 @click.command(help=__doc__.split('\n\n', 1)[0])
 @click.option('--apply', is_flag=True, help='write to the database (default: preview only)')
 @click.option('--map', 'map_file', metavar='CSV',
-              help='external_email,account_email pairs for licences held by emails outside the allowed domains')
+              help='external_email,account_email pairs for licenses held by emails outside the allowed domains')
 @click.option('--write-email-map', 'email_map_file', metavar='FILE',
               help='write the still unmapped outside-domain emails to a new CSV')
 @click.option('--write-team-map', 'team_map_file', metavar='FILE',
               help='write the JetBrains teams no canonical team maps to, to a new YAML')
 @click.option('--report-misplaced', 'misplaced_file', metavar='CSV',
               help='list holders whose canonical team maps to a different JetBrains team than the one they hold a '
-                   'licence in; also writes a new CSV')
+                   'license in; also writes a new CSV')
 @gyrobot_env
 def main(apply: bool, map_file: str | None, email_map_file: str | None, team_map_file: str | None,
          misplaced_file: str | None) -> None:
@@ -146,7 +146,7 @@ def main(apply: bool, map_file: str | None, email_map_file: str | None, team_map
         by_email.setdefault(assignee['email'].strip().lower(), []).append(lic)
 
     counts = {'create': 0, 'complete': 0, 'already': 0, 'not live': 0, 'link': 0, 'external': 0, 'duplicate': 0}
-    seen: dict = {}  # account id -> the email whose licence was handled in this run (one provision per account)
+    seen: dict = {}  # account id -> the email whose license was handled in this run (one provision per account)
     unmapped_users: list[tuple[str, str, list[str]]] = []
     team_hints: dict = {}  # JetBrains team id -> Counter of the canonical teams of its known holders
     jetbrains_teams = JetBrainsApi().get_teams()
@@ -158,7 +158,7 @@ def main(apply: bool, map_file: str | None, email_map_file: str | None, team_map
         holder_name = (lic.get('assignee') or {}).get('name') or ''
         data = {'email': email, 'team_name': lic['team']['name'], 'team_id': lic['team']['id'],
                 'license_id': lic['licenseId'], 'imported': True}
-        note = f" (+{len(licenses) - 1} more licence(s) not recorded)" if len(licenses) > 1 else ''
+        note = f" (+{len(licenses) - 1} more license(s) not recorded)" if len(licenses) > 1 else ''
 
         account = storage.find_account_by_any_email(email)
         link_to = None
@@ -192,7 +192,7 @@ def main(apply: bool, map_file: str | None, email_map_file: str | None, team_map
         if holder is None and existing and existing.status in storage.LIVE_STATUSES:
             holder = (existing.data.get('email') or email).lower()
         if holder and holder != email:
-            print(f"{'duplicate':10} {email:40} {account.primary_email} already holds a licence as {holder}; skipped")
+            print(f"{'duplicate':10} {email:40} {account.primary_email} already holds a license as {holder}; skipped")
             counts['duplicate'] += 1
             continue
         if account:
@@ -205,7 +205,7 @@ def main(apply: bool, map_file: str | None, email_map_file: str | None, team_map
             counts['link'] += 1
 
         if existing and existing.status not in storage.LIVE_STATUSES:
-            print(f"{'not live':10} {email:40} provision is {existing.status}, licence {lic['licenseId']} is still assigned")
+            print(f"{'not live':10} {email:40} provision is {existing.status}, license {lic['licenseId']} is still assigned")
             counts['not live'] += 1
             continue
         if existing:
@@ -241,7 +241,7 @@ def main(apply: bool, map_file: str | None, email_map_file: str | None, team_map
     if unmapped_teams:
         print(f"\n{len(unmapped_teams)} JetBrains team(s) without a canonical team in config/team_mapping.yml:")
         for team in unmapped_teams:
-            print(f"  {team.name} (id {team.id}, {team.total_licenses} licences)")
+            print(f"  {team.name} (id {team.id}, {team.total_licenses} licenses)")
     if team_map_file:
         write_team_map(team_map_file, unmapped_teams, team_hints)
     if email_map_file:

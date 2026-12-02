@@ -49,13 +49,13 @@ class CheckEmailsTest(unittest.TestCase):
             results = web._check_directory_emails(['asmith'])
         self.assertEqual(results['asmith']['status'], 'already_onboarded')
 
-    def test_existing_jetbrains_licence_is_reported(self):
+    def test_existing_jetbrains_license_is_reported(self):
         provision = mock.Mock(status='active', data={'team_name': 'Payments'})
         with mock.patch.object(web, 'get_account_by_email', return_value=mock.Mock(id=1)), \
                 mock.patch.object(web, 'get_provision', return_value=provision) as get:
             results = web._check_directory_emails(['asmith'], 'jetbrains')
         get.assert_called_once_with(1, 'jetbrains')
-        self.assertEqual(results['asmith']['message'], 'Already has a JetBrains licence (Payments)')
+        self.assertEqual(results['asmith']['message'], 'Already has a JetBrains license (Payments)')
 
 
 class JetbrainsFormTest(unittest.TestCase):
@@ -64,7 +64,7 @@ class JetbrainsFormTest(unittest.TestCase):
         with mock.patch('webapp.routers.web.ldap_authenticate', return_value='bob'):
             self.client.post('/login', data={'username': 'bob', 'password': 'x'})
 
-    def test_teams_dropdown_with_free_licences_and_ldap_check(self):
+    def test_teams_dropdown_with_free_licenses_and_ldap_check(self):
         teams = [JetBrainsTeam('1', 'Payments', 10, 3), JetBrainsTeam('2', 'Cards', 5, 0)]
         with mock.patch.object(web, 'JetBrainsApi') as api:
             api.return_value.get_teams.return_value = teams

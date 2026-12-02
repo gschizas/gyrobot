@@ -18,7 +18,7 @@ if 'JETBRAINS_CUSTOMER_CODE' not in os.environ:
 
 @gyrobot.group('jetbrains', cls=DefaultCommandGroup)
 def jetbrains():
-    """Inspect JetBrains licence teams and their holders (there are no invitations).
+    """Inspect JetBrains license teams and their holders (there are no invitations).
 
     To onboard someone use "onboard jetbrains" instead.
     """
@@ -43,7 +43,7 @@ def jetbrains_teams(ctx: ExtendedContext):
 @click.option('-x', '--excel', 'as_excel', is_flag=True, help='Send the result as an Excel file')
 @click.pass_context
 def jetbrains_members(ctx: ExtendedContext, team: str | None, as_excel: bool):
-    """Display the licences (assigned and free) of a JetBrains team, or of all teams without TEAM.
+    """Display the licenses (assigned and free) of a JetBrains team, or of all teams without TEAM.
 
     TEAM is a JetBrains team name, slug or id.
     """
@@ -59,7 +59,7 @@ def jetbrains_members(ctx: ExtendedContext, team: str | None, as_excel: bool):
         return
 
     if not licenses:
-        ctx.chat.send_text("No licences found.")
+        ctx.chat.send_text("No licenses found.")
         return
 
     table = []
@@ -69,13 +69,13 @@ def jetbrains_members(ctx: ExtendedContext, team: str | None, as_excel: bool):
             status = 'free'
         else:
             status = 'suspended' if lic.get('isSuspended') else 'assigned'
-        # Licences may also be held by a licence server or key rather than a person
+        # Licenses may also be held by a license server or key rather than a person
         holder = assignee.get('email') or assignee.get('registrationName') or assignee.get('uid') or ''
         table.append({'Team': (lic.get('team') or {}).get('name', ''), 'Status': status, 'Email': holder,
-                      'Name': assignee.get('name', ''), 'Licence': lic.get('licenseId', ''),
+                      'Name': assignee.get('name', ''), 'License': lic.get('licenseId', ''),
                       'Valid until': ((lic.get('subscription') or {}).get('validUntilDate') or '')[:10]})
     table.sort(key=lambda row: (row['Team'].lower(), row['Status'] != 'assigned', row['Email'].lower()))
 
-    title = f'JetBrains licences of {team}' if team else 'JetBrains licences'
+    title = f'JetBrains licenses of {team}' if team else 'JetBrains licenses'
     ctx.chat.send_table(title=title, table=table,
                         table_format=TableFormat.EXCEL if as_excel else TableFormat.TABLE)

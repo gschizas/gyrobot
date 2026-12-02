@@ -21,8 +21,8 @@ PROVIDERS = {
 
 # Human-readable labels for each resource key.
 RESOURCE_LABELS = {
-    'github': 'GitHub Copilot licence',
-    'jetbrains': 'JetBrains IntelliJ IDEA licence',
+    'github': 'GitHub Copilot license',
+    'jetbrains': 'JetBrains IntelliJ IDEA license',
     'crowd': 'Crowd entry',
     'slack': 'Slack membership',
     'azdo': 'Azure DevOps access',

@@ -1,4 +1,4 @@
-"""GitHub Copilot licence provisioning (STUB).
+"""GitHub Copilot license provisioning (STUB).
 
 Real integration target: GitHub Copilot seat management API
     POST/DELETE /orgs/{org}/copilot/billing/selected_users

@@ -184,7 +184,7 @@ def azdo_whois(ctx: ExtendedContext, email: str):
         {'Field': 'Account', 'Value': account.primary_email if account else '(no account has this email)'},
         {'Field': 'Canonical team', 'Value': member['team']},
         {'Field': 'Access level', 'Value': member['access_level']},
-        {'Field': 'Licence type', 'Value': member['license_type']},
+        {'Field': 'License type', 'Value': member['license_type']},
         {'Field': 'Licensing source', 'Value': member['licensing_source']},
         {'Field': 'Assignment source', 'Value': member['assignment_source']},
         {'Field': 'Status', 'Value': member['status']},

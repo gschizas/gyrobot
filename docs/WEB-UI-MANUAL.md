@@ -25,7 +25,7 @@ After logging in you land on the **Onboarding** page, which lists every action. 
 | Form | You enter | Result |
 |---|---|---|
 | **GitHub Copilot** | GitHub username, email address, team, optionally a role | An invitation to the GitHub enterprise and, once accepted, assignment to the team. The role is stored with the team. |
-| **JetBrains IntelliJ IDEA** | Email address (checked in the directory), JetBrains team (dropdown with the free licences) | A licence of that team's pool is assigned. A team with no free licence cannot be picked. |
+| **JetBrains IntelliJ IDEA** | Email address (checked in the directory), JetBrains team (dropdown with the free licenses) | A license of that team's pool is assigned. A team with no free license cannot be picked. |
 | **Crowd** | Email address (or login), Crowd group (picked from the tree), optional extra groups | A Crowd user in the group; the welcome email is sent. |
 | **Slack** | Email address, member IDs (comma-separated) | Slack workspace membership. |
 | **Offboard** | Email address | Removal of all the person's active provisions, and Slack deactivation. |

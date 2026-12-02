@@ -123,7 +123,7 @@ def _crowd_group_tree() -> tuple[Optional[dict], Optional[str]]:
 
 
 def _jetbrains_teams() -> tuple[Optional[list], Optional[str]]:
-    """The JetBrains teams with their free licences for the dropdown, as ``(teams, error)`` like
+    """The JetBrains teams with their free licenses for the dropdown, as ``(teams, error)`` like
     :func:`_github_team_tree` (on failure the form falls back to a text field)."""
     try:
         return JetBrainsApi().get_teams(), None
@@ -394,7 +394,7 @@ async def ldap_verify_emails(request: Request, resource: str = 'crowd'):
 
 VERIFY_RESOURCES = {  # resource -> (what the person already has, key of the provision data shown with it)
     'crowd': ('a Crowd user', 'username'),
-    'jetbrains': ('a JetBrains licence', 'team_name'),
+    'jetbrains': ('a JetBrains license', 'team_name'),
 }
 
 
