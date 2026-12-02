@@ -16,6 +16,7 @@ from backend.crowd_api import CrowdApi
 from backend.crowd_config import CrowdSettings, load_settings
 from backend.email_logging import send_email
 from backend.ldap_directory import LdapDirectory, Person
+from backend.outcomes import DONE, NOTHING, Outcome
 from backend.providers.base import ProvisionRequest
 from backend.team_mapping import resolve_teams
 
@@ -167,14 +168,14 @@ def deprovision(ctx, provision: Provision, api: CrowdApi | None = None) -> str:
     username = provision.data['username']
     api = api or CrowdApi()
     if api.get_user(username) is None:
-        return f"Crowd user {username} no longer exists"
+        return Outcome(f"Crowd user {username} no longer exists", NOTHING, 'no_user', username=username)
     groups = api.get_user_groups(username)
     for group in groups:
         api.remove_from_group(username, group)
     api.set_active(username, False)
     message = f"Deactivated Crowd user {username}, removed from {len(groups)} group(s)"
     ctx.logger.info(message)
-    return message
+    return Outcome(message, DONE, 'deactivated', username=username, groups=list(groups))
 
 
 def change_team(ctx, provision: Provision, new_teams: list[str], api: CrowdApi | None = None) -> str:

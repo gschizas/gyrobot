@@ -1,20 +1,72 @@
 {% extends "_base.html" %}
 
-{% block title %}Offboarding{% endblock %}
-{% block heading %}Offboarding{% endblock %}
+{% macro text(o) -%}
+{%- set d = o.details -%}
+{%- set k = o.resource ~ '/' ~ o.kind -%}
+{%- if k == 'github/removed' -%}
+{%- set el = 'Αφαιρέθηκε ο χρήστης ' ~ d.username ~ ' από το ' ~ names.github ~ ' και άρα ανακλήθηκε και η άδεια του GitHub Copilot.' -%}
+{%- set en = 'User ' ~ d.username ~ ' was removed from ' ~ names.github ~ ', so the GitHub Copilot license was revoked too.' -%}
+{%- elif k == 'github/cancelled_invitation' -%}
+{%- set el = 'Ακυρώθηκε η εκκρεμής πρόσκληση του ' ~ d.username ~ ' για το GitHub Copilot.' -%}
+{%- set en = 'The pending GitHub Copilot invitation of ' ~ d.username ~ ' was cancelled.' -%}
+{%- elif k == 'github/no_invitation' -%}
+{%- set el = 'Δεν υπήρχε εκκρεμής πρόσκληση για τον ' ~ d.username ~ ' στο GitHub Copilot.' -%}
+{%- set en = 'There was no pending GitHub Copilot invitation for ' ~ d.username ~ '.' -%}
+{%- elif k == 'github/not_member' -%}
+{%- set el = 'Ο χρήστης ' ~ d.username ~ ' δεν ήταν μέλος του ' ~ names.github ~ '.' -%}
+{%- set en = 'User ' ~ d.username ~ ' was not a member of ' ~ names.github ~ '.' -%}
+{%- elif k == 'github/no_provision' -%}
+{%- set el = 'Δεν βρέθηκε χρήστης με email ' ~ email ~ ' στο GitHub.' -%}
+{%- set en = 'No GitHub user was found for ' ~ email ~ '.' -%}
+{%- elif k == 'crowd/deactivated' -%}
+{%- set el = 'Απενεργοποιήθηκε ο χρήστης ' ~ d.username ~ ' από το ' ~ names.crowd ~ '.' -%}
+{%- set en = 'User ' ~ d.username ~ ' was deactivated in ' ~ names.crowd ~ '.' -%}
+{%- elif k == 'crowd/no_user' -%}
+{%- set el = 'Δεν βρέθηκε χρήστης ' ~ d.username ~ ' στο ' ~ names.crowd ~ '.' -%}
+{%- set en = 'User ' ~ d.username ~ ' was not found in ' ~ names.crowd ~ '.' -%}
+{%- elif k == 'crowd/no_provision' -%}
+{%- set el = 'Δεν είχε λογαριασμό στο ' ~ names.crowd ~ '.' -%}
+{%- set en = 'There was no account in ' ~ names.crowd ~ '.' -%}
+{%- elif k == 'jetbrains/revoked' -%}
+{%- set el = 'Ανακλήθηκε η άδεια IntelliJ IDEA ' ~ (d.license_ids | join(', ')) ~ ' που είχε ανατεθεί στο email ' ~ d.email ~ ' από ' ~ names.jetbrains ~ '.' -%}
+{%- set en = 'IntelliJ IDEA license ' ~ (d.license_ids | join(', ')) ~ ' assigned to ' ~ d.email ~ ' was revoked in ' ~ names.jetbrains ~ '.' -%}
+{%- elif k in ('jetbrains/no_license', 'jetbrains/no_provision') -%}
+{%- set el = 'Δεν είχε άδεια για IntelliJ IDEA.' -%}
+{%- set en = 'There was no IntelliJ IDEA license.' -%}
+{%- elif k == 'slack/not_implemented' -%}
+{%- set el = 'Η απενεργοποίηση στο ' ~ names.slack ~ ' δεν έχει γίνει ακόμη αυτόματα' ~ (' (member id ' ~ (d.member_ids | join(', ')) ~ ')' if d.member_ids else '') ~ '.' -%}
+{%- set en = 'Deactivation in ' ~ names.slack ~ ' is not automated yet' ~ (' (member id ' ~ (d.member_ids | join(', ')) ~ ')' if d.member_ids else '') ~ '.' -%}
+{%- elif o.status == 'failed' -%}
+{%- set el = 'Απέτυχε για: ' ~ o.label ~ ' (θα επαναληφθεί). ' ~ (d.error or '') -%}
+{%- set en = 'Failed: ' ~ o.label ~ ' (will be retried). ' ~ (d.error or '') -%}
+{%- else -%}
+{%- set el = o.message -%}
+{%- set en = o.message -%}
+{%- endif -%}
+<td style="border:1px solid #dde3ec;">{{ el }}</td><td style="border:1px solid #dde3ec;color:#666;">{{ en }}</td>
+{%- endmacro %}
 
-{% block content %}
-<h2 style="color:#1e3a5f;font-size:18px;margin-top:0;">Offboarded {{ name or email }}</h2>
-<p style="color:#444;font-size:15px;line-height:1.6;margin:0 0 16px;">
-    The accounts of <b>{{ name or email }}</b> ({{ email }}) were removed or deactivated. Anything marked FAILED
-    is still active and will be retried.
-</p>
+{% macro section(title_el, title_en, rows, emoji) %}
+{% if rows %}
+<p style="color:#1e3a5f;font-weight:700;margin:16px 0 6px;">{{ title_el }}<br><span style="font-weight:400;color:#666;">{{ title_en }}</span></p>
 <table cellpadding="6" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;margin:0 0 16px;font-size:14px;color:#444;">
-    {% for row in results %}
-    <tr{% if loop.index is odd %} style="background-color:#f4f6f9;"{% endif %}>
-        <th align="left" valign="top" style="border:1px solid #dde3ec;width:30%;">{{ row.Resource }}</th>
-        <td style="border:1px solid #dde3ec;">{{ row.Result }}</td>
-    </tr>
+    {% for o in rows %}
+    <tr><td style="border:1px solid #dde3ec;width:28px;text-align:center;">{{ emoji }}</td>{{ text(o) }}</tr>
     {% endfor %}
 </table>
+{% endif %}
+{% endmacro %}
+
+{% block title %}Αποχώρηση / Offboarding{% endblock %}
+{% block heading %}Αποχώρηση / Offboarding{% endblock %}
+
+{% block content %}
+{% set done = outcomes | selectattr('status', 'equalto', 'done') | list %}
+{% set not_done = outcomes | rejectattr('status', 'equalto', 'done') | list %}
+<p style="color:#444;font-size:15px;line-height:1.6;margin:0 0 8px;">{{ greeting.el }}<br><span style="color:#666;">{{ greeting.en }}</span></p>
+<p style="color:#444;font-size:15px;line-height:1.6;margin:0 0 8px;">
+    {{ name or email }} ({{ email }})
+</p>
+{{ section('Έχουν γίνει οι παρακάτω ενέργειες:', 'The following actions were taken:', done, '☑️') }}
+{{ section('Δεν έχει γίνει ενέργεια για τα παρακάτω:', 'No action was taken for the following:', not_done, '✖️') }}
 {% endblock %}

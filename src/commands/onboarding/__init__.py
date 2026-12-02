@@ -26,6 +26,8 @@ from backend.accounts import Provision
 from backend.approval import requires_approval
 from backend.arguments import extract_email
 from backend.email_logging import configured_recipients, send_email
+from backend.email_texts import greeting, system_names
+from backend.outcomes import DONE, FAILED, NOTHING, Outcome
 from backend.manager import refresh_manager, stored_manager_email
 from backend.providers import PROVIDERS, RESOURCE_LABELS
 from backend.providers import slack_provision
@@ -144,22 +146,36 @@ def offboard(ctx: ExtendedContext, email: str):
         return f"Error: No account found for {email}"
 
     results = []
+    outcomes = []
     done: list[Provision] = []
     provisions = [p for p in get_active_provisions(account.id) if p.resource in PROVIDERS]
     for unknown in {p.resource for p in get_active_provisions(account.id)} - set(PROVIDERS):
         ctx.logger.warning(f"Unknown resource type: {unknown}")
+
+    def record(resource: str, label: str, result, provision: Provision | None = None, chat: bool = True):
+        if chat:
+            results.append({'Resource': label, 'Result': str(result)})
+        details = {k: v for k, v in (provision.data if provision else {}).items() if k in ('username', 'email')}
+        outcomes.append({'resource': resource, 'label': label, 'message': str(result),
+                         'status': getattr(result, 'status', DONE), 'kind': getattr(result, 'kind', ''),
+                         'details': {**details, **getattr(result, 'details', {})}})
 
     for provision in provisions:
         if provision.resource == 'slack':
             continue  # handled below, together with Slack accounts that have no provision
         label = RESOURCE_LABELS[provision.resource]
         try:
-            message = PROVIDERS[provision.resource].deprovision(ctx, provision)
-            results.append({'Resource': label, 'Result': message})
+            record(provision.resource, label, PROVIDERS[provision.resource].deprovision(ctx, provision), provision)
             done.append(provision)
         except Exception as e:
             ctx.logger.exception(f"Error deprovisioning {provision.resource} for {email}")
-            results.append({'Resource': label, 'Result': f"FAILED: {e}"})
+            record(provision.resource, label, Outcome(f"FAILED: {e}", FAILED, 'failed', error=str(e)), provision)
+
+    for resource in ('github', 'crowd', 'jetbrains'):
+        if not any(p.resource == resource for p in provisions):
+            record(resource, RESOURCE_LABELS[resource],
+                   Outcome(f"No active {RESOURCE_LABELS[resource]} for {email}", NOTHING, 'no_provision'),
+                   chat=False)  # the chat table lists what was found, not what was missing
 
     # Slack is always attempted. A person can have several Slack accounts, so use every email and member id known.
     slack_provisions = [p for p in provisions if p.resource == 'slack']
@@ -169,12 +185,12 @@ def offboard(ctx: ExtendedContext, email: str):
                      *(e for p in slack_provisions for e in p.data.get('emails', []))}, key=str.lower)
     member_ids = sorted({m for p in slack_provisions for m in p.data.get('member_ids', [])})
     try:
-        results.append({'Resource': 'Slack account',
-                        'Result': slack_provision.deactivate(ctx, emails, member_ids)})
+        record('slack', 'Slack account', slack_provision.deactivate(ctx, emails, member_ids))
         done.extend(slack_provisions)
     except Exception as e:
         ctx.logger.exception(f"Error deactivating Slack for {email}")
-        results.append({'Resource': 'Slack account', 'Result': f"FAILED: {e}"})
+        record('slack', 'Slack account', Outcome(f"FAILED: {e}", FAILED, 'failed', error=str(e),
+                                                 member_ids=member_ids, emails=emails))
 
     now = datetime.datetime.now(tz=datetime.timezone.utc).isoformat()
     for provision in done:
@@ -182,19 +198,20 @@ def offboard(ctx: ExtendedContext, email: str):
         set_provision_status(provision.account_id, provision.resource, 'deprovisioned', data)
 
     ctx.chat.send_table(title=f'Offboarded {email}', table=results)
-    _notify_offboarding(ctx, account, email, results)
+    _notify_offboarding(ctx, account, email, outcomes)
     return '\n'.join(f"{row['Resource']}: {row['Result']}" for row in results)
 
 
-def _notify_offboarding(ctx: ExtendedContext, account, email: str, results: list[dict]) -> None:
+def _notify_offboarding(ctx: ExtendedContext, account, email: str, outcomes: list[dict]) -> None:
     """Email the outcome to the configured recipients and the person's manager. Best effort."""
     try:
         account = refresh_manager(account)
         recipients = [*configured_recipients(), stored_manager_email(account)]
         recipients = list(dict.fromkeys(r for r in recipients if r))
         if recipients:
-            send_email('offboard_notice', to=recipients, subject=f"Offboarded {account.name or email}",
-                       name=account.name, email=email, results=results)
+            send_email('offboard_notice', to=recipients, subject=f"Offboarding / Αποχώρηση {account.name or email}",
+                       name=account.name, email=email, outcomes=outcomes, names=system_names(),
+                       greeting=greeting())
     except Exception as e:
         ctx.logger.warning(f"Could not send the offboarding notice for {email}: {e!r}")
 

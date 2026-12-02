@@ -5,6 +5,7 @@ provision or remove here. The ``azdo`` provision is only a snapshot kept by ``ba
 this module exists so that ``offboard`` knows the resource.
 """
 from backend.accounts import Provision
+from backend.outcomes import NOTHING, Outcome
 from backend.providers.base import ProvisionRequest
 
 
@@ -13,4 +14,5 @@ def provision(ctx, account: ProvisionRequest) -> str:
 
 
 def deprovision(ctx, provision: Provision) -> str:
-    return "Azure DevOps access ends when the user is removed from Active Directory/Entra ID; nothing to do"
+    return Outcome("Azure DevOps access ends when the user is removed from Active Directory/Entra ID; "
+                   "nothing to do", NOTHING, 'external')

@@ -7,6 +7,7 @@ See backend/github_sdk.py for an authenticated requests.Session pattern.
 from backend.accounts import Provision
 from backend.providers.base import ProvisionRequest
 from backend.github_api import GitHubApi
+from backend.outcomes import DONE, NOTHING, Outcome
 
 def provision(ctx, account: ProvisionRequest) -> str:
     # TODO: assign a Copilot seat via the GitHub Copilot billing API.
@@ -26,17 +27,21 @@ def deprovision(ctx, provision: Provision) -> str:
         keys = [k for k in (provision.data.get('invitation_id'), username) if k]
         invitations = next((found for key in keys if (found := api.find_pending_invitations(key))), [])
         if not invitations:
-            return f"{username}: no pending invitation (already withdrawn or expired)"
+            return Outcome(f"{username}: no pending invitation (already withdrawn or expired)", NOTHING,
+                           'no_invitation', username=username)
         for invitation in invitations:
             api.cancel_invitation(invitation['id'])
+        kind, status = 'cancelled_invitation', DONE
         message = f"Cancelled the pending invitation of {username}"
     elif username.lower() in {member['login'].lower() for member in api.get_ent_members()}:
         api.remove_enterprise_member(username)
+        kind, status = 'removed', DONE
         message = f"Removed {username} from the GitHub enterprise"
     else:
+        kind, status = 'not_member', NOTHING
         message = f"{username} is not a member of the GitHub enterprise (already removed)"
     ctx.logger.info(message)
-    return message
+    return Outcome(message, status, kind, username=username)
 
 
 def change_team(ctx, provision: Provision, new_team: str) -> str:

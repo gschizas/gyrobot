@@ -5,6 +5,7 @@ deprovisioning revokes the user's licenses (JetBrains refuses while a license is
 """
 from backend.accounts import Provision
 from backend.jetbrains_api import JetBrainsApi
+from backend.outcomes import DONE, NOTHING, Outcome
 from backend.providers.base import ProvisionRequest
 
 
@@ -25,11 +26,12 @@ def deprovision(ctx, provision: Provision) -> str:
     email = provision.data['email']
     api = JetBrainsApi()
     if not api.get_assigned_licenses(email):
-        return f"{email} has no JetBrains license assigned (already revoked)"
+        return Outcome(f"{email} has no JetBrains license assigned (already revoked)", NOTHING, 'no_license',
+                       email=email)
     revoked = api.revoke_licenses(email)
     message = f"Revoked JetBrains license {', '.join(revoked) or '(none reported)'} of {email}"
     ctx.logger.info(message)
-    return message
+    return Outcome(message, DONE, 'revoked', email=email, license_ids=list(revoked))
 
 
 def change_team(ctx, provision: Provision, new_team: str) -> str:
