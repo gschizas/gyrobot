@@ -16,7 +16,17 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute("ALTER TABLE approval_requests ADD COLUMN IF NOT EXISTS meta JSONB NOT NULL DEFAULT '{}'::jsonb")
+    # ADD COLUMN IF NOT EXISTS needs PostgreSQL 9.6; the production server is 9.5
+    op.execute("""
+        DO $$
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_name = 'approval_requests' AND column_name = 'meta'
+                           AND table_schema = current_schema()) THEN
+                ALTER TABLE approval_requests ADD COLUMN meta JSONB NOT NULL DEFAULT '{}'::jsonb;
+            END IF;
+        END $$;
+    """)
 
 
 def downgrade() -> None:
