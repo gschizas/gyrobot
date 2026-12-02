@@ -1,8 +1,13 @@
 # Greek translations for gyrobot.
 msgid ""
 msgstr ""
-"Project-Id-Version: gyrobot\n"
+"Project-Id-Version:  gyrobot\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-02 20:21+0200\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: el\n"
+"Language-Team: el <LL@li.org>\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
@@ -76,34 +81,49 @@ msgstr "Δεν είχε άδεια για IntelliJ IDEA."
 
 #: src/backend/offboard_text.py:20
 #, python-format
-msgid "Deactivation in %(slack)s is not automated yet."
-msgstr "Η απενεργοποίηση στο %(slack)s δεν γίνεται ακόμη αυτόματα."
+msgid "Slack accounts to deactivate by hand in %(admin_url)s: %(accounts)s."
+msgstr ""
+"Οι παρακάτω λογαριασμοί Slack πρέπει να απενεργοποιηθούν χειροκίνητα στο %(admin_url)s: %(accounts)s."
 
 #: src/backend/offboard_text.py:21
 #, python-format
-msgid "Deactivation in %(slack)s is not automated yet (member id %(member_ids)s)."
-msgstr ""
-"Η απενεργοποίηση στο %(slack)s δεν γίνεται ακόμη αυτόματα (member id "
-"%(member_ids)s)."
+msgid "The Slack accounts are already deactivated: %(accounts)s."
+msgstr "Οι λογαριασμοί Slack είναι ήδη απενεργοποιημένοι: %(accounts)s."
 
 #: src/backend/offboard_text.py:22
+msgid "No Slack account was found."
+msgstr "Δεν βρέθηκε λογαριασμός Slack."
+
+#: src/backend/offboard_text.py:23
 #, python-format
 msgid "Failed: %(label)s (will be retried). %(error)s"
 msgstr "Απέτυχε: %(label)s (θα επαναληφθεί). %(error)s"
 
-#: src/backend/offboard_text.py:34
+#: src/backend/offboard_text.py:35
 #, python-format
 msgid "Offboarding %(person)s"
 msgstr "Αποχώρηση %(person)s"
 
-#: src/backend/offboard_text.py:35
+#: src/backend/offboard_text.py:36
 msgid "Offboarding"
 msgstr "Αποχώρηση"
 
-#: src/backend/offboard_text.py:39
+#: src/backend/offboard_text.py:40
 msgid "The following actions were taken:"
 msgstr "Έχουν γίνει οι παρακάτω ενέργειες:"
 
-#: src/backend/offboard_text.py:40
+#: src/backend/offboard_text.py:41
 msgid "No action was taken for the following:"
 msgstr "Δεν έχει γίνει ενέργεια για τα παρακάτω:"
+
+#~ msgid "Deactivation in %(slack)s is not automated yet."
+#~ msgstr "Η απενεργοποίηση στο %(slack)s δεν γίνεται ακόμη αυτόματα."
+
+#~ msgid ""
+#~ "Deactivation in %(slack)s is not "
+#~ "automated yet (member id %(member_ids)s)."
+#~ msgstr ""
+#~ "Η απενεργοποίηση στο %(slack)s δεν "
+#~ "γίνεται ακόμη αυτόματα (member id "
+#~ "%(member_ids)s)."
+

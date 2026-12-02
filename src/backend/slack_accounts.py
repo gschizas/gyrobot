@@ -4,6 +4,7 @@ A person can have several Slack accounts (corporate and outsourcer emails). The 
 ``slack`` provision (``data['member_ids']``) and each account's sign-in email in ``data['emails']`` and in the
 account's ``additional_emails``, so offboarding finds every Slack account.
 """
+import datetime
 import logging
 import re
 
@@ -78,6 +79,52 @@ def unlinked_members(members: list[dict]) -> list[dict]:
         known_emails.add(account.primary_email.lower())
         known_emails.update(account.metadata.get('additional_emails', []))
     return [m for m in members if m['id'] not in linked and not (m['email'] and m['email'].lower() in known_emails)]
+
+
+def mark_pending_deactivation(provisions, by: str) -> None:
+    """Remember that an administrator still has to deactivate the Slack accounts of these ``slack`` provisions
+    (kept ``active`` until a later offboard sees every account deactivated)."""
+    now = datetime.datetime.now(tz=datetime.timezone.utc).isoformat()
+    for provision in provisions:
+        data = {**provision.data}
+        data.setdefault('deactivation_requested_at', now)
+        data.setdefault('deactivation_requested_by', by)
+        set_provision_status(provision.account_id, 'slack', 'active', data)
+
+
+def pending_deactivations(directory: SlackDirectory | None = None) -> list[dict]:
+    """People offboarded whose Slack accounts have not been deactivated yet, oldest request first.
+
+    Each row has ``email``, ``name``, ``requested_at``, ``requested_by``, ``accounts`` (the ones still active, as
+    ``id (email)`` text) and ``checked`` (False when Slack could not be asked, so the stored data is shown).
+    A person whose accounts are all deactivated by now is closed (the provision becomes ``deprovisioned``).
+    """
+    from backend.account_storage import get_account
+    from backend.providers.slack_provision import describe_accounts, find_accounts
+    rows = []
+    for provision in get_provisions('slack'):
+        data = provision.data
+        if provision.status != 'active' or not data.get('deactivation_requested_at'):
+            continue
+        account = get_account(provision.account_id)
+        emails = sorted({*data.get('emails', []), *([account.primary_email] if account else [])})
+        accounts, checked = ', '.join([*data.get('member_ids', []), *emails]), False
+        try:
+            users = find_accounts(directory or SlackDirectory(), emails, data.get('member_ids', []))
+            active = [u for u in users if not u.deleted]
+            if not active:
+                set_provision_status(provision.account_id, 'slack', 'deprovisioned',
+                                     {**data, 'deprovisioned_at': datetime.datetime.now(
+                                         tz=datetime.timezone.utc).isoformat()})
+                continue
+            accounts, checked = describe_accounts(active), True
+        except Exception as e:
+            logger.warning(f"Could not check the Slack accounts of {emails}: {e!r}")
+        rows.append({'email': account.primary_email if account else '', 'name': (account.name or '') if account else '',
+                     'requested_at': data['deactivation_requested_at'],
+                     'requested_by': data.get('deactivation_requested_by', ''), 'accounts': accounts,
+                     'checked': checked})
+    return sorted(rows, key=lambda r: r['requested_at'])
 
 
 def unlink(email: str, member_ids: list[str]) -> list[str] | None:

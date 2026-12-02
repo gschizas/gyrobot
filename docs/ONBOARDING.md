@@ -63,7 +63,13 @@ Removes everything the account holds and deactivates Slack:
 
 - every live provision is deprovisioned through its provider (GitHub removal, JetBrains license revoke, Crowd entry);
 - Slack is always attempted, using every email and member id known for the person (the account's additional emails
-  and the sign-in emails of the linked Slack ids included); the Slack deactivation itself is still a stub;
+  and the sign-in emails of the linked Slack ids included). A free Slack workspace has no deactivation API, so
+  this is semi-automatic: every account found is reported with the workspace admin link, an administrator
+  deactivates them by hand, and the notice email says so. The person's `slack` provision stays active, with the
+  request time and requester recorded, until a later `offboard` (or `onboard slack pending`) finds every account
+  deactivated. Without a `slack` provision (no linked ids) nothing can be tracked;
+- `onboard slack pending [-x]` (and the web page `/onboarding/slack/pending`) lists the people whose Slack accounts
+  still have to be deactivated, asking Slack again each time; those done are closed and dropped from the list;
 - only resources removed successfully are marked `deprovisioned`. A failure stays live, so the command can be re-run
   after fixing the cause. JetBrains refuses to revoke a license in the first 30 days after it was assigned, so that
   case is reported as failed.

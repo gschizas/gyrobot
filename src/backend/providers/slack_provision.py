@@ -1,20 +1,50 @@
-"""Slack account deactivation (STUB).
+"""Slack account deactivation (semi-automatic).
 
-Real integration target: Slack SCIM API
-    DELETE /scim/v2/Users/{id}    (deactivate a member)
-Requires an org/workspace admin token with the ``admin`` SCIM scope.
+A free Slack workspace has no supported API to deactivate a member (SCIM and ``admin.users.*`` need a paid plan),
+so this finds every Slack account of the person (by member id and by each known email) and reports them with the
+link to the workspace's admin page, for an administrator to finish by hand. The provision stays active until a
+later ``offboard`` finds every account deactivated, so the same command confirms the manual step.
 """
 from backend.outcomes import NOTHING, Outcome
+from backend.slack_directory import SlackDirectory, SlackUser
 
 
-def deactivate(ctx, emails: list[str], member_ids: list[str]) -> str:
-    """Deactivate every Slack account of one person.
+def find_accounts(directory: SlackDirectory, emails: list[str], member_ids: list[str]) -> list[SlackUser]:
+    found: dict[str, SlackUser] = {}
+    for member_id in member_ids:
+        if user := directory.get_user(member_id):
+            found[user.id] = user
+    for email in emails:
+        if user := directory.find_by_email(email):
+            found.setdefault(user.id, user)
+    return list(found.values())
 
-    A person may have several Slack accounts (signed up with different emails), so this takes all the
-    known member ids plus every email the person is known by, and deactivates each distinct account found.
+
+def describe_accounts(users: list[SlackUser]) -> str:
+    return ', '.join(f"{u.id} ({u.email})" if u.email else u.id for u in users)
+
+
+def deactivate(ctx, emails: list[str], member_ids: list[str], directory: SlackDirectory | None = None) -> Outcome:
+    """Find every Slack account of one person; it cannot deactivate them, see the module docstring.
+
+    A person may have several Slack accounts (signed up with different emails), so this takes all the known member
+    ids plus every email the person is known by.
     """
-    # TODO: resolve each email with users.lookupByEmail, union with member_ids, then deactivate each via SCIM.
-    ctx.logger.info(f"[stub] Deactivate Slack users: member ids {member_ids}, emails {emails}")
-    return Outcome(f"Slack accounts would be deactivated (stub): {len(member_ids)} known member id(s), "
-                   f"looking up {len(emails)} email(s): {', '.join(emails)}",
-                   NOTHING, 'not_implemented', member_ids=list(member_ids), emails=list(emails))
+    try:
+        directory = directory or SlackDirectory()
+        users = find_accounts(directory, emails, member_ids)
+        admin_url = directory.admin_url()
+    except Exception as e:
+        ctx.logger.warning(f"Could not look up the Slack accounts of {emails}: {e!r}")
+        accounts = ', '.join([*member_ids, *emails])
+        return Outcome(f"Could not look the Slack accounts up ({e}); deactivate by hand: {accounts}",
+                       NOTHING, 'manual', accounts=accounts, admin_url='')
+    active = [u for u in users if not u.deleted]
+    if not users:
+        return Outcome("No Slack account found", NOTHING, 'none_found')
+    if not active:
+        return Outcome(f"The Slack accounts are already deactivated: {describe_accounts(users)}", NOTHING,
+                       'already_deactivated', accounts=describe_accounts(users))
+    ctx.logger.info(f"Slack accounts to deactivate by hand: {describe_accounts(active)}")
+    return Outcome(f"Slack accounts to deactivate by hand in {admin_url or 'the workspace admin page'}: "
+                   f"{describe_accounts(active)}", NOTHING, 'manual', accounts=describe_accounts(active), admin_url=admin_url or '')

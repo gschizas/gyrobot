@@ -128,6 +128,26 @@ def slack_remove(ctx: ExtendedContext, email: str, member_ids: tuple):
     return f"{RESOURCE_LABELS['slack']}: {message}"
 
 
+@slack_group.command('pending')
+@click.option('-x', '--excel', 'as_excel', is_flag=True, help='Send the table as an Excel file')
+@click.pass_context
+def slack_pending(ctx: ExtendedContext, as_excel: bool):
+    """List offboarded people whose Slack accounts still have to be deactivated by an administrator.
+
+    USAGE: bot onboard slack pending [-x]
+
+    Slack is asked again each time; people whose accounts are all deactivated by now are closed and not listed.
+    """
+    rows = slack_accounts.pending_deactivations()
+    if not rows:
+        ctx.chat.send_text("No Slack accounts are waiting to be deactivated")
+        return
+    table = [{'Email': r['email'], 'Name': r['name'], 'Requested': r['requested_at'][:16].replace('T', ' '),
+              'By': r['requested_by'], 'Accounts to deactivate': r['accounts'] + ('' if r['checked'] else ' (unchecked)')}
+             for r in rows]
+    ctx.chat.send_table(title='Slack accounts to deactivate', table=table, send_as_excel=as_excel)
+
+
 @gyrobot.command('offboard')
 @click.argument('email')
 @click.pass_context
@@ -187,8 +207,12 @@ def offboard(ctx: ExtendedContext, email: str):
                      *(e for p in slack_provisions for e in p.data.get('emails', []))}, key=str.lower)
     member_ids = sorted({m for p in slack_provisions for m in p.data.get('member_ids', [])})
     try:
-        record('slack', 'Slack account', slack_provision.deactivate(ctx, emails, member_ids))
-        done.extend(slack_provisions)
+        result = slack_provision.deactivate(ctx, emails, member_ids)
+        record('slack', 'Slack account', result)
+        if result.kind in ('already_deactivated', 'none_found'):
+            done.extend(slack_provisions)  # an administrator finished it (or there is nothing left): close it
+        elif result.kind == 'manual':
+            slack_accounts.mark_pending_deactivation(slack_provisions, ctx.chat.user_id)
     except Exception as e:
         ctx.logger.exception(f"Error deactivating Slack for {email}")
         record('slack', 'Slack account', Outcome(f"FAILED: {e}", FAILED, 'failed', error=str(e),

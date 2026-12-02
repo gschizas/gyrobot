@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Slack accounts to deactivate - GyroBot Onboarding{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Slack accounts to deactivate</h1>
+<p>These people were offboarded, but a Slack administrator still has to deactivate their Slack accounts by hand.
+Slack is asked again each time the page is loaded; people whose accounts are all deactivated drop off the list.</p>
+{% if error %}
+<div class="error">{{ error }}</div>
+{% elif rows %}
+<table>
+    <thead>
+        <tr><th>Email</th><th>Name</th><th>Requested</th><th>By</th><th>Accounts to deactivate</th></tr>
+    </thead>
+    <tbody>
+        {% for r in rows %}
+        <tr>
+            <td>{{ r.email }}</td>
+            <td>{{ r.name }}</td>
+            <td>{{ r.requested_at[:16].replace('T', ' ') }}</td>
+            <td>{{ r.requested_by }}</td>
+            <td>{{ r.accounts }}{% if not r.checked %} <small>(not checked against Slack)</small>{% endif %}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No Slack accounts are waiting to be deactivated.</p>
+{% endif %}
+<p><a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a></p>
+{% endblock %}

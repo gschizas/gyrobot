@@ -51,6 +51,21 @@ class SlackDirectory:
                 return None
             raise
 
+    def find_by_email(self, email: str) -> SlackUser | None:
+        """The Slack user who signs in with ``email`` (``users.lookupByEmail``); ``None`` if there is none."""
+        from slack_sdk.errors import SlackApiError
+        try:
+            return _to_user(self.client.users_lookupByEmail(email=email)['user'])
+        except SlackApiError as e:
+            if e.response.get('error') == 'users_not_found':
+                return None
+            raise
+
+    def admin_url(self) -> str | None:
+        """The workspace's admin page (``https://<workspace>.slack.com/admin``), from ``auth.test``."""
+        url = self.client.auth_test().get('url')
+        return url.rstrip('/') + '/admin' if url else None
+
     def list_channels(self) -> list[str]:
         """Display names (``#public``, ``🔒private``, as the chat bot reports them) of the channels the bot is in."""
         names, cursor = [], None

@@ -17,8 +17,9 @@ MESSAGES = {
                             "%(jetbrains)s."),
     'jetbrains/no_license': N_("There was no IntelliJ IDEA license."),
     'jetbrains/no_provision': N_("There was no IntelliJ IDEA license."),
-    'slack/not_implemented': N_("Deactivation in %(slack)s is not automated yet."),
-    'slack/not_implemented_ids': N_("Deactivation in %(slack)s is not automated yet (member id %(member_ids)s)."),
+    'slack/manual': N_("Slack accounts to deactivate by hand in %(admin_url)s: %(accounts)s."),
+    'slack/already_deactivated': N_("The Slack accounts are already deactivated: %(accounts)s."),
+    'slack/none_found': N_("No Slack account was found."),
     'failed': N_("Failed: %(label)s (will be retried). %(error)s"),
 }
 
@@ -47,8 +48,8 @@ def describe(outcome: dict, names: dict[str, str], email: str, gettext: Callable
     """The translated sentence for one outcome of ``offboard``; unknown kinds keep the English message."""
     details = outcome['details']
     key = f"{outcome['resource']}/{outcome['kind']}"
-    if key == 'slack/not_implemented' and details.get('member_ids'):
-        key = 'slack/not_implemented_ids'
+    if key == 'slack/manual' and not details.get('admin_url'):
+        details = {**details, 'admin_url': names['slack']}
     if outcome['status'] == 'failed':
         key = 'failed'
     if key not in MESSAGES:

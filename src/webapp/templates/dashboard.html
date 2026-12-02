@@ -21,6 +21,7 @@ Greyed-out entries are not available to you.</p>
 {% set manage = can(request, 'webapp.routers.permissions:manage') %}
 <p><a href="{{ request.url_for('users_page') }}">All users and their provisions</a></p>
 <p><a href="{{ request.url_for('slack_unlinked_form') }}">Slack members without an account</a></p>
+<p><a href="{{ request.url_for('slack_pending_page') }}">Slack accounts to deactivate</a></p>
 {% set reload = can(request, 'commands.permissions:reload_permissions') %}
 {% if manage or reload %}
 <h2>Administration</h2>

@@ -27,7 +27,7 @@ from backend.email_domains import allowed_email_domains, email_domain, is_allowe
 from backend.github_api import GitHubApi
 from backend.jetbrains_api import JetBrainsApi
 from backend.ldap_directory import LdapDirectory, verify_person
-from backend.slack_accounts import unlinked_members
+from backend.slack_accounts import pending_deactivations, unlinked_members
 from backend.slack_directory import SlackDirectory
 from backend.team_mapping import normalize
 from webapp import config
@@ -505,6 +505,18 @@ def favicon(domain: str):
     if icon is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return Response(icon[0], media_type=icon[1], headers={'Cache-Control': 'private, max-age=86400'})
+
+
+@router.get('/onboarding/slack/pending', include_in_schema=False)
+async def slack_pending_page(request: Request):
+    rows, error = [], None
+    try:
+        rows = await run_in_threadpool(pending_deactivations)
+    except Exception as ex:
+        logger.warning(f"Failed to list the pending Slack deactivations: {ex!r}")
+        error = f'Could not load the list ({ex}).'
+    return templates.TemplateResponse(request, 'slack_pending.html', {
+        'user': _current_user(request), 'rows': rows, 'error': error})
 
 
 @router.get('/onboarding/slack/unlinked', include_in_schema=False)
