@@ -15,10 +15,11 @@
 // each one. When the Latin name does not agree with the romanized Greek one (the directory has mistakes), the
 // label can be clicked to edit the name; the edited name travels in the given_name/surname inputs of the row,
 // which are always submitted (empty = use the directory's name).
-//   attachCrowdVerification(form, url[, beforeSubmit])
+//   attachLdapVerification(form, url[, beforeSubmit[, alreadyHas]])
+// ``alreadyHas`` completes "person(s) already have ..." in the message (default: a Crowd user).
 // Rows may contain a .status-cell (compact status icon) and a .name-cell (where the name goes) and the
 // given_name/surname inputs; otherwise they are created under the email input.
-function attachCrowdVerification(form, url, beforeSubmit) {
+function attachLdapVerification(form, url, beforeSubmit, alreadyHas) {
     const SELECTOR = 'input[name="email"], input[name="username"]';
     const TIMEOUT_MS = 30000;
     const ICONS = { ok: '✔ ', not_found: '✖ ', already_onboarded: '🚫 ', error: '⚠ ' };
@@ -177,7 +178,7 @@ function attachCrowdVerification(form, url, beforeSubmit) {
             if (button) { button.disabled = false; button.textContent = caption; }
         }
         const MESSAGES = { not_found: ' address(es) not found in the directory.',
-                           already_onboarded: ' person(s) already have a Crowd user.' };
+                           already_onboarded: ' person(s) already have ' + (alreadyHas || 'a Crowd user') + '.' };
         const lines = [];
         let first = null;
         Object.keys(MESSAGES).forEach(function (kind) {

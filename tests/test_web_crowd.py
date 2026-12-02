@@ -32,7 +32,7 @@ class CheckEmailsTest(unittest.TestCase):
         return (people[query], None) if query in people else (None, f'{query} was not found in the directory.')
 
     def test_names_expected_names_and_mismatch(self):
-        results = web._check_crowd_emails(['hc', 'asmith', 'nobody'])
+        results = web._check_directory_emails(['hc', 'asmith', 'nobody'])
         self.assertEqual(results['hc']['status'], 'ok')
         self.assertTrue(results['hc']['mismatch'])
         self.assertEqual((results['hc']['expected_given_name'], results['hc']['expected_surname']),
@@ -45,7 +45,7 @@ class CheckEmailsTest(unittest.TestCase):
         provision = mock.Mock(status='active', data={'username': 'asmith'})
         with mock.patch.object(web, 'get_account_by_email', return_value=mock.Mock(id=1)), \
                 mock.patch.object(web, 'get_provision', return_value=provision):
-            results = web._check_crowd_emails(['asmith'])
+            results = web._check_directory_emails(['asmith'])
         self.assertEqual(results['asmith']['status'], 'already_onboarded')
 
 
@@ -55,7 +55,7 @@ class CrowdPagesTest(unittest.TestCase):
         with mock.patch('webapp.routers.web.ldap_authenticate', return_value='bob'):
             client.post('/login', data={'username': 'bob', 'password': 'x'})
         self.assertEqual(client.get('/onboarding/crowd/bulk').status_code, 200)
-        self.assertIn('attachCrowdVerification', client.get('/onboarding/crowd').text)
+        self.assertIn('attachLdapVerification', client.get('/onboarding/crowd').text)
         with mock.patch('webapp.routers.web.run_bot_command', return_value=[]) as run:
             response = client.post('/onboarding/crowd/bulk', data={
                 'email': ['a@x.test', 'b@x.test', ''], 'team': ['pay', 'pay', ''],

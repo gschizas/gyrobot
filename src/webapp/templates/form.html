@@ -68,9 +68,9 @@ attachSlackPicker(document.getElementById('onboarding-form'), {
 {% endif %}
 
 {% if action == 'crowd' %}
-{% include "_crowd_verify.html" %}
+{% include "_ldap_verify.html" %}
 <script>
-attachCrowdVerification(document.getElementById('onboarding-form'), "{{ request.url_for('crowd_verify_emails') }}");
+attachLdapVerification(document.getElementById('onboarding-form'), "{{ request.url_for('ldap_verify_emails') }}");
 </script>
 {% endif %}
 

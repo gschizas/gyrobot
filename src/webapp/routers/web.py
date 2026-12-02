@@ -355,14 +355,17 @@ def _check_github_usernames(usernames: list[str]) -> dict[str, dict]:
     return results
 
 
-@json_router.post('/onboarding/crowd/verify', include_in_schema=False)
-async def crowd_verify_emails(request: Request):
-    """Check email addresses (or logins) in the directory, for the Crowd onboarding forms.
+@json_router.post('/onboarding/ldap/verify', include_in_schema=False)
+async def ldap_verify_emails(request: Request, resource: str = 'crowd'):
+    """Check email addresses (or logins) in the LDAP directory, for the onboarding forms.
 
-    Body: ``{"emails": [...]}``. Returns ``{"results": {<input>: {"status": "ok"|"not_found"|"already_onboarded"|
+    Body: ``{"emails": [...]}``. ``resource`` (``crowd`` or ``jetbrains``) is the provision that makes a person
+    "already onboarded". Returns ``{"results": {<input>: {"status": "ok"|"not_found"|"already_onboarded"|
     "error", "mail", "given_name", "surname", "expected_given_name", "expected_surname", "mismatch", "message"}}}``.
     The expected names are the romanized Greek name; ``mismatch`` tells the form to offer editing the name.
     """
+    if resource not in VERIFY_RESOURCES:
+        return JSONResponse({'error': f"Unknown resource '{resource}'"}, status_code=status.HTTP_400_BAD_REQUEST)
     try:
         emails = (await request.json())['emails']
         if not isinstance(emails, list) or not all(isinstance(e, str) for e in emails):
@@ -373,10 +376,17 @@ async def crowd_verify_emails(request: Request):
     if len(unique) > MAX_VALIDATE_USERNAMES:
         return JSONResponse({'error': f'At most {MAX_VALIDATE_USERNAMES} addresses per request'},
                             status_code=status.HTTP_400_BAD_REQUEST)
-    return {'results': await run_in_threadpool(_check_crowd_emails, unique)}
+    return {'results': await run_in_threadpool(_check_directory_emails, unique, resource)}
 
 
-def _check_crowd_emails(emails: list[str]) -> dict[str, dict]:
+VERIFY_RESOURCES = {  # resource -> (what the person already has, key of the provision data shown with it)
+    'crowd': ('a Crowd user', 'username'),
+    'jetbrains': ('a JetBrains licence', 'team_name'),
+}
+
+
+def _check_directory_emails(emails: list[str], resource: str = 'crowd') -> dict[str, dict]:
+    already, data_key = VERIFY_RESOURCES[resource]
     results: dict[str, dict] = {}
     try:
         directory = LdapDirectory()
@@ -399,12 +409,12 @@ def _check_crowd_emails(emails: list[str]) -> dict[str, dict]:
                       'expected_surname': person.expected_last_name, 'mismatch': person.name_mismatch}
             try:
                 account = get_account_by_email(person.mail)
-                existing = get_provision(account.id, 'crowd') if account else None
+                existing = get_provision(account.id, resource) if account else None
                 if existing and existing.status in LIVE_STATUSES:
                     result.update(status='already_onboarded',
-                                  message=f"Already has a Crowd user ({existing.data.get('username', 'unknown')})")
+                                  message=f"Already has {already} ({existing.data.get(data_key, 'unknown')})")
             except Exception as ex:
-                logger.warning(f"Database lookup of the Crowd provision of {email} failed: {ex!r}")
+                logger.warning(f"Database lookup of the {resource} provision of {email} failed: {ex!r}")
             results[email] = result
     finally:
         directory.close()

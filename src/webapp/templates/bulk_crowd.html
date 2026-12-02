@@ -45,9 +45,9 @@ into any cell below.</p>
 </template>
 
 {% include "_bulk_grid.html" %}
-{% include "_crowd_verify.html" %}
+{% include "_ldap_verify.html" %}
 <script>
-attachCrowdVerification(document.getElementById('bulk-form'), "{{ request.url_for('crowd_verify_emails') }}");
+attachLdapVerification(document.getElementById('bulk-form'), "{{ request.url_for('ldap_verify_emails') }}");
 (function () {
     const template = document.getElementById('row-template');
     const tbody = document.getElementById('bulk-table-body');
