@@ -8,6 +8,7 @@ os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
 
 from fastapi.testclient import TestClient
 
+from backend.jetbrains_api import JetBrainsTeam
 from backend.ldap_directory import Person
 from webapp import main
 from webapp.routers import web
@@ -47,6 +48,40 @@ class CheckEmailsTest(unittest.TestCase):
                 mock.patch.object(web, 'get_provision', return_value=provision):
             results = web._check_directory_emails(['asmith'])
         self.assertEqual(results['asmith']['status'], 'already_onboarded')
+
+    def test_existing_jetbrains_licence_is_reported(self):
+        provision = mock.Mock(status='active', data={'team_name': 'Payments'})
+        with mock.patch.object(web, 'get_account_by_email', return_value=mock.Mock(id=1)), \
+                mock.patch.object(web, 'get_provision', return_value=provision) as get:
+            results = web._check_directory_emails(['asmith'], 'jetbrains')
+        get.assert_called_once_with(1, 'jetbrains')
+        self.assertEqual(results['asmith']['message'], 'Already has a JetBrains licence (Payments)')
+
+
+class JetbrainsFormTest(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(main.app, base_url='http://localhost', follow_redirects=False)
+        with mock.patch('webapp.routers.web.ldap_authenticate', return_value='bob'):
+            self.client.post('/login', data={'username': 'bob', 'password': 'x'})
+
+    def test_teams_dropdown_with_free_licences_and_ldap_check(self):
+        teams = [JetBrainsTeam('1', 'Payments', 10, 3), JetBrainsTeam('2', 'Cards', 5, 0)]
+        with mock.patch.object(web, 'JetBrainsApi') as api:
+            api.return_value.get_teams.return_value = teams
+            page = self.client.get('/onboarding/jetbrains').text
+        self.assertIn('Payments (3 free of 10)', page)
+        self.assertRegex(page, r'<option value="Cards" disabled>')
+        self.assertIn('ldap/verify?resource=jetbrains', page)
+
+    def test_text_field_when_the_teams_cannot_be_loaded(self):
+        with mock.patch.object(web, 'JetBrainsApi', side_effect=RuntimeError('down')):
+            page = self.client.get('/onboarding/jetbrains').text
+        self.assertIn('Could not load the JetBrains teams', page)
+        self.assertIn('<input type="text" id="team_name"', page)
+
+    def test_unknown_verify_resource_is_rejected(self):
+        response = self.client.post('/onboarding/ldap/verify?resource=nope', json={'emails': ['a@x.test']})
+        self.assertEqual(response.status_code, 400)
 
 
 class CrowdPagesTest(unittest.TestCase):

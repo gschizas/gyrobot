@@ -33,6 +33,19 @@
             <div id="slack-members-fallback" hidden>
                 <input type="text" name="member_ids" placeholder="Member IDs, comma-separated (U123, U456)">
             </div>
+        {% elif f.type == 'jetbrains_team' %}
+            <label for="{{ f.name }}">{{ f.label }}</label>
+            {% if jetbrains_teams %}
+            <select id="{{ f.name }}" name="{{ f.name }}" {% if f.required %}required{% endif %}>
+                <option value="">(select a team)</option>
+                {% for t in jetbrains_teams %}
+                <option value="{{ t.name }}" {% if not t.unassigned_licenses %}disabled{% endif %}>{{ t.name }} ({{ t.unassigned_licenses }} free of {{ t.total_licenses }})</option>
+                {% endfor %}
+            </select>
+            {% else %}
+            {% if jetbrains_teams_error %}<div class="error">{{ jetbrains_teams_error }}</div>{% endif %}
+            <input type="text" id="{{ f.name }}" name="{{ f.name }}" {% if f.required %}required{% endif %}>
+            {% endif %}
         {% elif f.type == 'role' %}
             <label for="{{ f.name }}">{{ f.label }}</label>
             <select id="{{ f.name }}" name="{{ f.name }}">
@@ -71,6 +84,14 @@ attachSlackPicker(document.getElementById('onboarding-form'), {
 {% include "_ldap_verify.html" %}
 <script>
 attachLdapVerification(document.getElementById('onboarding-form'), "{{ request.url_for('ldap_verify_emails') }}");
+</script>
+{% endif %}
+
+{% if action == 'jetbrains' %}
+{% include "_ldap_verify.html" %}
+<script>
+attachLdapVerification(document.getElementById('onboarding-form'),
+                       "{{ request.url_for('ldap_verify_emails') }}?resource=jetbrains", null, 'a JetBrains licence');
 </script>
 {% endif %}
 

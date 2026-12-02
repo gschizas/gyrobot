@@ -25,6 +25,7 @@ from backend.account_storage import LIVE_STATUSES, find_account_by_any_email, fi
 from backend.crowd_api import CrowdApi
 from backend.email_domains import allowed_email_domains, email_domain, is_allowed_email
 from backend.github_api import GitHubApi
+from backend.jetbrains_api import JetBrainsApi
 from backend.ldap_directory import LdapDirectory, verify_person
 from backend.slack_accounts import unlinked_members
 from backend.slack_directory import SlackDirectory
@@ -76,7 +77,7 @@ FORMS = {
         'title': 'Onboard: JetBrains IntelliJ IDEA',
         'fields': [
             {'name': 'email', 'label': 'Email address', 'required': True},
-            {'name': 'team_name', 'label': 'Team name', 'required': True},
+            {'name': 'team_name', 'label': 'JetBrains team', 'required': True, 'type': 'jetbrains_team'},
         ],
     },
     'slack': {
@@ -119,6 +120,16 @@ def _crowd_group_tree() -> tuple[Optional[dict], Optional[str]]:
     except Exception as ex:
         logger.warning(f"Failed to build the Crowd group tree: {ex!r}")
         return None, f"Could not load the Crowd group list ({ex}); enter the group name manually."
+
+
+def _jetbrains_teams() -> tuple[Optional[list], Optional[str]]:
+    """The JetBrains teams with their free licences for the dropdown, as ``(teams, error)`` like
+    :func:`_github_team_tree` (on failure the form falls back to a text field)."""
+    try:
+        return JetBrainsApi().get_teams(), None
+    except Exception as ex:
+        logger.warning(f"Failed to list the JetBrains teams: {ex!r}")
+        return None, f"Could not load the JetBrains teams ({ex}); enter the team name manually."
 
 
 def _github_email_placeholder() -> str:
@@ -277,6 +288,8 @@ def onboarding_form(request: Request, action: str):
         context['roles'] = [(r.key, r.display_name) for r in list_roles()]
     if action == 'crowd':
         context['team_tree'], context['team_tree_error'] = _crowd_group_tree()
+    if action == 'jetbrains':
+        context['jetbrains_teams'], context['jetbrains_teams_error'] = _jetbrains_teams()
     return templates.TemplateResponse(request, 'form.html', context)
 
 
