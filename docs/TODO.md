@@ -204,6 +204,11 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
        by default, `--apply` writes. Untested against the real Crowd.
 20. **Rename Crowd groups to match the canonical teams, and replace the special access groups** (e.g.
     `erb-ocp-dev-anonymous`): planned only, see `CROWD-RENAMING.md`.
+21. **Listen to `@botname` mentions in Slack**: besides the trigger words (`BOT_NAME`), the bot should react to a message
+    that starts with a mention of itself (`<@U...>`, whatever the application is called in Slack), e.g. `@gyrobot kudos`.
+    Needs the bot's own user id (`auth.test` at startup in `chat/slack.py`), handling of the `app_mention` event (or
+    the leading `<@id>` in `message` events, taking care not to handle the same message twice), and stripping the
+    mention before `handle_line()`.
 
 ## Per-instance configuration and data
 
