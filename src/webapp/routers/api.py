@@ -107,7 +107,9 @@ def onboard_crowd(payload: CrowdOnboardRequest, client_id: str = Depends(get_cur
 
 @router.post('/onboarding/jetbrains', response_model=CommandResult)
 def onboard_jetbrains(payload: JetbrainsOnboardRequest, client_id: str = Depends(get_current_client)):
-    return _run(['onboard', 'jetbrains', payload.email, payload.team_name], client_id)
+    return _run(['onboard', 'jetbrains', payload.email, payload.team_name,
+                 *(arg for option, value in (('--given-name', payload.given_name), ('--surname', payload.surname))
+                   if value for arg in (option, value))], client_id)
 
 
 @router.post('/onboarding/slack', response_model=CommandResult)

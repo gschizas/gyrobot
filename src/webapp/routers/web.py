@@ -756,7 +756,11 @@ def _build_args(action: str, form_data) -> list[str] | None:
                 args += [option, value]
         return args
     if action == 'jetbrains':
-        return ['onboard', 'jetbrains', form_data['email'], form_data['team_name']]
+        args = ['onboard', 'jetbrains', form_data['email'], form_data['team_name']]
+        for field, option in (('given_name', '--given-name'), ('surname', '--surname')):
+            if value := str(form_data.get(field) or '').strip():
+                args += [option, value]
+        return args
     if action == 'slack':
         member_ids = [m.strip() for value in form_data.getlist('member_ids') for m in str(value).split(',')
                       if m.strip()]

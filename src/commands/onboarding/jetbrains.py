@@ -1,3 +1,4 @@
+import logging
 import os
 
 import click
@@ -6,7 +7,9 @@ from backend.account_storage import LIVE_STATUSES, get_account_by_email, get_or_
     set_provision_status
 from backend.approval import requires_approval
 from backend.arguments import extract_email
+from backend.crowd_config import load_settings
 from backend.jetbrains_api import JetBrainsApi
+from backend.ldap_directory import LdapDirectory
 from backend.providers import ProvisionRequest, PROVIDERS, RESOURCE_LABELS
 from backend.team_mapping import resolve_team
 from commands.extended_context import ExtendedContext
@@ -46,26 +49,55 @@ def _jetbrains_validate(params: dict, ctx: ExtendedContext) -> str | None:
     if team.unassigned_licenses < 1:
         return f"JetBrains team {team.name} has no free licences left."
     params['team_name'] = team.name  # stored in the request, so the approver sees the real team
+    _fill_names(params)
     return None
+
+
+def _fill_names(params: dict) -> None:
+    """Set the first and last name from the directory unless given; the licence needs them, but a directory
+    problem must not block the onboarding (JetBrains accepts empty names)."""
+    given = (params.get('given_name') or '').strip()
+    surname = (params.get('surname') or '').strip()
+    if given and surname:
+        params.update(given_name=given, surname=surname)
+        return
+    person = None
+    directory = None
+    try:
+        directory = LdapDirectory(load_settings())
+        person = directory.find_person(params['email'])
+    except Exception as ex:
+        logging.getLogger(__name__).warning(f"Could not look up the name of {params['email']}: {ex!r}")
+    finally:
+        if directory:
+            directory.close()
+    params['given_name'] = given or (person.first_name if person else '')
+    params['surname'] = surname or (person.last_name if person else '')
 
 
 @click.command('jetbrains')
 @click.argument('email')
 @click.argument('team_name')
+@click.option('--given-name', default=None, help='Given name, if the directory has it wrong')
+@click.option('--surname', default=None, help='Surname, if the directory has it wrong')
 @click.pass_context
 @requires_approval(summarize=_jetbrains_summary, validate=_jetbrains_validate)
-def onboard_jetbrains(ctx: ExtendedContext, email: str, team_name: str):
+def onboard_jetbrains(ctx: ExtendedContext, email: str, team_name: str, given_name: str | None = None,
+                      surname: str | None = None):
     """Onboard a colleague for JetBrains IntelliJ IDEA.
 
     TEAM_NAME is a canonical team (mapped through config/team_mapping.yml) or a JetBrains team name, slug or id.
+    The name for the licence comes from the directory; the options override it.
 
-    USAGE: bot onboard jetbrains <email> <team_name>
+    USAGE: bot onboard jetbrains <email> <team_name> [--given-name <name>] [--surname <name>]
     """
-    account_obj = ProvisionRequest(name=email, email=email, userid=email, team=team_name)
+    display_name = f"{given_name} {surname}" if given_name and surname else email
+    account_obj = ProvisionRequest(name=display_name, email=email, userid=email, team=team_name,
+                                   provision_data={'given_name': given_name or '', 'surname': surname or ''})
     message = PROVIDERS['jetbrains'].provision(ctx, account_obj)
 
     provision_data = {'email': email, 'team_name': team_name, **account_obj.provision_data}
-    account = get_or_create_account(primary_email=email, name=email)
+    account = get_or_create_account(primary_email=email, name=display_name)
     set_provision_status(account.id, 'jetbrains', 'active', provision_data)
 
     result = [{'Resource': RESOURCE_LABELS['jetbrains'], 'Result': message}]

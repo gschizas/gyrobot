@@ -33,6 +33,8 @@ class CrowdOnboardRequest(BaseModel):
 class JetbrainsOnboardRequest(BaseModel):
     email: str
     team_name: str
+    given_name: Optional[str] = Field(None, description="Given name, overriding the directory's")
+    surname: Optional[str] = Field(None, description="Surname, overriding the directory's")
 
 
 class SlackOnboardRequest(BaseModel):
