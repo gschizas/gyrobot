@@ -16,6 +16,7 @@ from typing import List, Optional
 import click.testing
 
 import commands  # noqa: F401 - ensures commands.gyrobot exists
+from backend import bot_identity
 from chat.chat_wrapper import Message
 from webapp.bootstrap import ensure_commands_imported
 from webapp.chat_adapter import HeadlessConversation
@@ -35,7 +36,7 @@ class CommandRunResult:
 
 
 def run_bot_command(args: List[str], *, user_id: str, channel_name: str, team_name: str,
-                    bot_name: str = 'bot') -> CommandRunResult:
+                    bot_name: Optional[str] = None) -> CommandRunResult:
     """Invoke ``commands.gyrobot`` with ``args`` (e.g. ``['onboard', 'github', ...]``)
     as if it had been typed in chat by ``user_id`` in ``channel_name``.
 
@@ -46,7 +47,8 @@ def run_bot_command(args: List[str], *, user_id: str, channel_name: str, team_na
     ensure_commands_imported()
 
     conversation = HeadlessConversation(
-        bot_name=bot_name, user_id=user_id, channel_name=channel_name, team_name=team_name)
+        bot_name=bot_name or bot_identity.bot_name(), user_id=user_id, channel_name=channel_name,
+        team_name=team_name)
     message = Message(conversation=conversation, timestamp=datetime.datetime.now(datetime.timezone.utc),
                       permalink='', text=' '.join(args))
     context_obj = {

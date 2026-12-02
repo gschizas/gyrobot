@@ -46,8 +46,8 @@ def _register_notification_sender():
     from backend import notifications
     from chat import get_notification_sender
     try:
-        bot_name = os.environ.get('BOT_NAME', 'bot').split()[0]
-        notifications.set_sender(get_notification_sender(bot_name))
+        from backend import bot_identity
+        notifications.set_sender(get_notification_sender(bot_identity.bot_name()))
     except Exception as e:
         print(f"Chat notifications disabled for the web application: {e}")
 
