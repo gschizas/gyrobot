@@ -20,3 +20,6 @@ uv run pybabel compile -d locales
 ```
 
 A new language: `uv run pybabel init -i locales/messages.pot -d locales -l <code>`.
+
+`locales/cron_descriptor/el_GR.po`/`.mo` is a separate, flat catalog used by the `cron_descriptor` library (the Greek
+cron descriptions of `cronjob`, see `commands/openshift/cronjob.py`); it is not managed with the commands above.
