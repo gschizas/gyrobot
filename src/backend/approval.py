@@ -21,10 +21,14 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from backend import permissions
+from backend.account_storage import get_account_by_email
 from backend.configuration import user_allowed
 from backend.database import get_engine
-from backend.email_logging import send_email_log
+from backend.email_logging import send_email
+from backend.email_texts import system_names
 from backend.models.approval import ApprovalRequest
+from backend.onboard_text import email_context, request_context
+from backend.outcome_mail import ONBOARDING_KEY, send_outcome_notice
 from backend.requester import requester_email
 from commands.extended_context import ExtendedContext
 
@@ -170,7 +174,7 @@ def _requester_name(ctx) -> str:
 
 
 def requires_approval(func: Callable = None, *, summarize: Callable = None,
-                      validate: Callable = None):
+                      validate: Callable = None, request_notice: bool = False):
     """Decorator gating a click command behind the approval queue.
 
     Place *below* ``@click.pass_context`` so the wrapped callback receives ``ctx``.
@@ -182,9 +186,11 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
     build a human-readable one-line summary from the params dict, and ``validate`` to
     reject bad requests before they are queued (return an error string to abort);
     ``validate(params, ctx)`` may also normalise ``params`` in place (e.g. strip chat markup).
+    ``request_notice`` also emails the configured recipients (copying the requester) that an onboarding was requested.
     """
     if func is None:
-        return functools.partial(requires_approval, summarize=summarize, validate=validate)
+        return functools.partial(requires_approval, summarize=summarize, validate=validate,
+                                 request_notice=request_notice)
 
     permissions.register_known(permissions.function_full_name(func), ACCESS_REQUEST)
 
@@ -219,13 +225,26 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
                 f":inbox_tray: New approval request *#{request_id}*: {summary}\n"
                 f"Use `{ctx.chat.bot_name} approvals approve {request_id}` to approve.",
                 channel=notify_channel)
-            #TODO: make this generic, maybe with another function argument
-            send_email_log('onboarding', cc=requester, **params)
+            if request_notice:
+                _send_request_notice(ctx, params, requester)
         return None
 
     APPROVAL_COMMANDS[permissions.function_full_name(func)] = wrapper
     wrapper._approval_callback = func
     return wrapper
+
+
+def _send_request_notice(ctx: ExtendedContext, params: dict, requester: str | None) -> None:
+    """Email the configured recipients that an onboarding was requested, copying the requester. Best effort."""
+    try:
+        email = params.get('email') or params.get('user') or params.get('username') or '?'
+        team = params.get('team') or params.get('team_name')
+        context = request_context(email, team, _requester_name(ctx) or requester or ctx.chat.user_id)
+        recipients = configured_recipients()
+        if recipients:
+            send_email('onboard_request', to=recipients, cc=requester, **context)
+    except Exception as e:
+        ctx.logger.warning(f"Could not send the request notice: {e!r}")
 
 
 def _default_summary(command_name: str, params: dict) -> str:
@@ -246,7 +265,22 @@ def execute_approved(approver_ctx, row: dict) -> str:
 
     sub_ctx = click.Context(cmd, info_name=command_name, obj=obj)
     sub_ctx.params = dict(row['params'])
-    return cmd.invoke(sub_ctx)
+    result = cmd.invoke(sub_ctx)
+    _send_onboarding_notice(approver_ctx, obj.get(ONBOARDING_KEY), (row.get('meta') or {}).get('requester_email'))
+    return result
+
+
+def _send_onboarding_notice(approver_ctx, entry: dict | None, requester: str | None) -> None:
+    """Email what an approved onboarding did, if the command recorded it. Best effort."""
+    if not entry:
+        return
+    try:
+        context = email_context(entry['outcomes'], system_names(), entry['email'], entry['name'])
+        account = get_account_by_email(entry['email'])
+        if account is not None:
+            send_outcome_notice(approver_ctx, account, context, requester=requester)
+    except Exception as e:
+        approver_ctx.logger.warning(f"Could not send the onboarding notice for {entry['email']}: {e!r}")
 
 
 def _find_command(command_name: str):

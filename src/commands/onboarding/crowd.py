@@ -10,6 +10,7 @@ from backend.crowd_api import CrowdApi
 from backend.crowd_config import load_settings
 from backend.ldap_directory import LdapDirectory
 from backend.manager import refresh_manager
+from backend.outcome_mail import note_onboarding
 from backend.providers import ProvisionRequest, PROVIDERS, RESOURCE_LABELS
 from backend.team_mapping import resolve_teams
 from commands import DefaultCommandGroup
@@ -73,7 +74,7 @@ def crowd_group():
 @click.option('--given-name', default=None, help='Given name, if the directory has it wrong')
 @click.option('--surname', default=None, help='Surname, if the directory has it wrong')
 @click.pass_context
-@requires_approval(summarize=_crowd_summary, validate=_crowd_validate)
+@requires_approval(summarize=_crowd_summary, validate=_crowd_validate, request_notice=True)
 def onboard_crowd(ctx: ExtendedContext, user: str, team: str, group: tuple, given_name: str | None = None,
                   surname: str | None = None):
     """Onboard a colleague for Crowd (Atlassian): creates the user, adds the groups and emails the password.
@@ -95,6 +96,7 @@ def onboard_crowd(ctx: ExtendedContext, user: str, team: str, group: tuple, give
     refresh_manager(account)
     set_provision_status(account.id, 'crowd', 'active', data)
     set_membership(account.id, team, None)
+    note_onboarding(ctx, 'crowd', RESOURCE_LABELS['crowd'], message, data['email'], account.name)
 
     ctx.chat.send_table(title=f'Onboarded {display_name}', table=[{'Resource': RESOURCE_LABELS['crowd'], 'Result': message}])
     return f"{RESOURCE_LABELS['crowd']}: {message}"

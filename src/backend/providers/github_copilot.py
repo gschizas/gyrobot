@@ -15,7 +15,8 @@ def provision(ctx, account: ProvisionRequest) -> str:
     invitation = GitHubApi().invite_by_username(account.userid)
     account.provision_data['invitation_id'] = invitation['id']
     account.provision_data['invited_at'] = invitation['createdAt']
-    return f"Sent invitation {invitation['id']} at {invitation['createdAt']} to {account.userid}"
+    return Outcome(f"Sent invitation {invitation['id']} at {invitation['createdAt']} to {account.userid}", DONE,
+                   'invited', username=account.userid, email=account.email, team=account.team)
 
 
 def deprovision(ctx, provision: Provision) -> str:

@@ -6,6 +6,7 @@ import click
 from backend.account_storage import LIVE_STATUSES, get_account_by_email, get_or_create_account, get_provision, \
     set_provision_status
 from backend.approval import requires_approval
+from backend.outcome_mail import note_onboarding
 from backend.arguments import extract_email
 from backend.crowd_config import load_settings
 from backend.jetbrains_api import JetBrainsApi
@@ -81,7 +82,7 @@ def _fill_names(params: dict) -> None:
 @click.option('--given-name', default=None, help='Given name, if the directory has it wrong')
 @click.option('--surname', default=None, help='Surname, if the directory has it wrong')
 @click.pass_context
-@requires_approval(summarize=_jetbrains_summary, validate=_jetbrains_validate)
+@requires_approval(summarize=_jetbrains_summary, validate=_jetbrains_validate, request_notice=True)
 def onboard_jetbrains(ctx: ExtendedContext, email: str, team_name: str, given_name: str | None = None,
                       surname: str | None = None):
     """Onboard a colleague for JetBrains IntelliJ IDEA.
@@ -99,6 +100,7 @@ def onboard_jetbrains(ctx: ExtendedContext, email: str, team_name: str, given_na
     provision_data = {'email': email, 'team_name': team_name, **account_obj.provision_data}
     account = get_or_create_account(primary_email=email, name=display_name)
     set_provision_status(account.id, 'jetbrains', 'active', provision_data)
+    note_onboarding(ctx, 'jetbrains', RESOURCE_LABELS['jetbrains'], message, email, account.name)
 
     result = [{'Resource': RESOURCE_LABELS['jetbrains'], 'Result': message}]
     ctx.chat.send_table(title=f'Onboarded {email}', table=result)

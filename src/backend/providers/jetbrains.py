@@ -18,7 +18,8 @@ def provision(ctx, account: ProvisionRequest) -> str:
                                     last_name=account.provision_data.get('surname', ''))
     account.provision_data.update({'license_id': license_id, 'team_id': team.id, 'team_name': team.name})
     ctx.logger.info(f"Assigned JetBrains license {license_id} of team {team.name} to {account.email}")
-    return f"Assigned license {license_id} of team {team.name} to {account.email}"
+    message = f"Assigned license {license_id} of team {team.name} to {account.email}"
+    return Outcome(message, DONE, 'assigned', license_id=license_id, email=account.email, team=team.name)
 
 
 def deprovision(ctx, provision: Provision) -> str:

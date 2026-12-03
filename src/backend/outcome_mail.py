@@ -5,21 +5,48 @@ from backend.manager import refresh_manager, stored_manager_email
 from backend.requester import requester_email
 
 TEMPLATE = 'outcome_notice'
+ONBOARDING_KEY = '_onboarding'
+
+
+def notice_contacts(ctx) -> dict:
+    """The addresses to copy on later notices about a request, to store with the provision: the requester (kept
+    with the approval request) and the approver (the user running the command now). Empty ones are left out."""
+    requester = ((ctx.obj or {}).get('_approval_request') or {}).get('meta', {}).get('requester_email')
+    approver = requester_email(ctx)
+    return {key: value for key, value in (('requested_by_email', requester), ('approved_by_email', approver))
+            if value}
+
+
+def note_onboarding(ctx, resource: str, label: str, result, email: str, name: str | None = None) -> None:
+    """Remember the outcome of an onboarding command, for the notice sent once the approved request has run
+    (see ``approval.execute_approved``). ``result`` is an ``Outcome`` or any text."""
+    if ctx.obj is None:
+        return
+    entry = ctx.obj.setdefault(ONBOARDING_KEY, {'email': email, 'name': name or email, 'outcomes': []})
+    entry['outcomes'].append({
+        'resource': resource, 'label': label, 'message': str(result), 'status': getattr(result, 'status', 'done'),
+        'kind': getattr(result, 'kind', ''), 'details': dict(getattr(result, 'details', {}))})
+
+
+def send_notice(account, context: dict, cc=(), template: str = TEMPLATE) -> None:
+    """Email ``context`` (see ``offboard_text.email_context``) about ``account`` to the configured recipients and the
+    person's manager, copying ``cc`` (those already addressed are dropped). Raises on failure."""
+    account = refresh_manager(account)
+    recipients = [*configured_recipients(), stored_manager_email(account)]
+    recipients = list(dict.fromkeys(r for r in recipients if r))
+    if recipients:
+        send_email(template, to=recipients, cc=[a for a in dict.fromkeys(cc) if a and a not in recipients],
+                   **context)
 
 
 def send_outcome_notice(ctx, account, context: dict, template: str = TEMPLATE, requester: str | None = None) -> None:
-    """Email ``context`` (see ``offboard_text.email_context``) about ``account``. Best effort: never raises.
+    """Email ``context`` about ``account``, copying the requester and the approver. Best effort: never raises.
 
     ``requester`` overrides the requester's email, which is otherwise read from the approval request being
     executed (``ctx.obj['_approval_request']``); ``ctx`` is the approver's context.
     """
     try:
-        account = refresh_manager(account)
-        recipients = [*configured_recipients(), stored_manager_email(account)]
-        recipients = list(dict.fromkeys(r for r in recipients if r))
         requester = requester or ((ctx.obj or {}).get('_approval_request') or {}).get('meta', {}).get('requester_email')
-        cc = [a for a in dict.fromkeys([requester, requester_email(ctx)]) if a and a not in recipients]
-        if recipients:
-            send_email(template, to=recipients, cc=cc, **context)
+        send_notice(account, context, [requester, requester_email(ctx)], template)
     except Exception as e:
         ctx.logger.warning(f"Could not send the notice about {account.primary_email}: {e!r}")

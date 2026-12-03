@@ -124,6 +124,8 @@ def provision(ctx, account: ProvisionRequest, api: CrowdApi | None = None) -> st
                                    'team_groups': team_groups, 'extra_groups': extra_groups})
     verb = 'Created' if password else 'Updated existing'
     message = f"{verb} Crowd user {person.username}, groups: {', '.join(groups) or '(none)'}"
+    kind = 'created' if password else 'updated'
+    details = {'username': person.username, 'team': account.team or ', '.join(groups)}
     repos = _repositories(ctx, settings, api, groups)
     try:
         _send_welcome(settings, person, password, groups, is_new=bool(password), repos=repos)
@@ -133,9 +135,10 @@ def provision(ctx, account: ProvisionRequest, api: CrowdApi | None = None) -> st
             # Nobody knows the password now: the user has to use the password-reset link
             raise RuntimeError(f"{message}, but the welcome email to {person.mail} FAILED ({e}); "
                                f"ask the user to reset the password in Crowd") from e
-        return f"{message} (welcome email to {person.mail} FAILED: {e})"
+        return Outcome(f"{message} (welcome email to {person.mail} FAILED: {e})", DONE, kind, **details)
     ctx.logger.info(message)
-    return f"{message} (welcome email sent to {person.mail}){_notify_manager(ctx, settings, person, groups, bool(password), repos)}"
+    return Outcome(f"{message} (welcome email sent to {person.mail})"
+                   f"{_notify_manager(ctx, settings, person, groups, bool(password), repos)}", DONE, kind, **details)
 
 
 def _find_manager(settings: CrowdSettings, person: Person) -> Person | None:

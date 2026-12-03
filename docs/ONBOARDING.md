@@ -57,6 +57,18 @@ uv run python scripts/import_permission_slack_ids.py <env-name>
   (`permission_rules.extra`). A name without spaces is taken as the local part of an email and tried with every domain
   in `allowed_email_domains`; a name with spaces is compared with the account names. Unmatched ids are listed.
 
+## Onboarding emails
+
+Texts are translated (see [LOCALIZATION.md](LOCALIZATION.md)) and use the system names from `names:` in
+`config/email_texts.yml`.
+
+- **Request notice** (`onboard github|crowd|jetbrains|slack`): sent to the configured recipients when the request is
+  queued, with the requester in cc ("Submitted by: ...").
+- **Outcome notice**: sent when the request is approved and run, listing what was done and what failed. Cc: the
+  requester and the approver.
+- **GitHub, second email**: when the invitation is accepted and the user is added to the team, a further notice is
+  sent (cc requester and approver, stored in the provision data).
+
 ## `offboard <email>`
 
 Removes everything the account holds and deactivates Slack:

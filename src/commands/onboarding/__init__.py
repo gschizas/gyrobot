@@ -29,7 +29,7 @@ from backend.email_texts import system_names
 from backend.offboard_text import email_context
 from backend.outcomes import DONE, FAILED, NOTHING, Outcome
 from backend.manager import refresh_manager
-from backend.outcome_mail import send_outcome_notice
+from backend.outcome_mail import note_onboarding, send_outcome_notice
 from backend.providers import PROVIDERS, RESOURCE_LABELS
 from backend.providers import slack_provision
 from backend.providers.base import ProvisionRequest
@@ -75,7 +75,7 @@ def slack_group():
 @click.argument('email')
 @click.argument('member_ids', nargs=-1, required=True)
 @click.pass_context
-@requires_approval(summarize=_slack_summary, validate=_slack_validate)
+@requires_approval(summarize=_slack_summary, validate=_slack_validate, request_notice=True)
 def onboard_slack(ctx: ExtendedContext, email: str, member_ids: tuple):
     """Link Slack member IDs (or @mentions) to the account with this email.
 
@@ -96,6 +96,8 @@ def onboard_slack(ctx: ExtendedContext, email: str, member_ids: tuple):
         message += f"; sign-in emails: {', '.join(sorted(set(outcome['emails'])))}"
     if outcome['unresolved']:
         message += f"; email not found for {', '.join(outcome['unresolved'])}"
+    note_onboarding(ctx, 'slack', RESOURCE_LABELS['slack'], Outcome(message, DONE, 'linked', member_ids=ids),
+                    email)
     result = [{'Resource': RESOURCE_LABELS['slack'], 'Result': message}]
     ctx.chat.send_table(title=f'Slack accounts of {email}', table=result)
     return f"{RESOURCE_LABELS['slack']}: {message}"

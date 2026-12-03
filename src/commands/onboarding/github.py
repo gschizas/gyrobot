@@ -20,6 +20,7 @@ from backend.email_logging import send_email
 from backend.github_api import GitHubApi
 from backend.ldap_directory import verify_person
 from backend.manager import refresh_manager
+from backend.outcome_mail import note_onboarding, notice_contacts
 from backend.providers import ProvisionRequest, PROVIDERS, RESOURCE_LABELS
 from backend.team_mapping import normalize
 from commands import DefaultCommandGroup
@@ -269,7 +270,7 @@ def github_pending_invitations(ctx: ExtendedContext, team_prefix: str | None, as
 @click.option('--given-name', default=None, help='Given name, if the directory has it wrong')
 @click.option('--surname', default=None, help='Surname, if the directory has it wrong')
 @click.pass_context
-@requires_approval(summarize=_github_summary, validate=_github_validate)
+@requires_approval(summarize=_github_summary, validate=_github_validate, request_notice=True)
 def onboard_github(ctx: ExtendedContext, username: str, email: str, team: str, role: str | None,
                    given_name: str | None, surname: str | None):
     """Onboard a colleague for GitHub Copilot.
@@ -289,9 +290,11 @@ def onboard_github(ctx: ExtendedContext, username: str, email: str, team: str, r
     # For now, provision via the stub (using email for ProviderAccount)
     # In real integration, the provider will populate node_id, login, enterprise_user_id
     account_obj = ProvisionRequest(name=email.split('@')[0], userid=username, email=email, team=team, role=role)
-    message = PROVIDERS['github'].provision(ctx, account_obj)
+    outcome = PROVIDERS['github'].provision(ctx, account_obj)
+    message = str(outcome)
 
     provision_data.update(account_obj.provision_data)
+    provision_data.update(notice_contacts(ctx))
 
     # Store account and provision status
     display_name = _display_name(given_name, surname)
@@ -301,6 +304,7 @@ def onboard_github(ctx: ExtendedContext, username: str, email: str, team: str, r
         account = update_account(account.id, name=display_name) or account
     set_provision_status(account.id, 'github', 'invited', provision_data)
     set_membership(account.id, team, role)
+    note_onboarding(ctx, 'github', RESOURCE_LABELS['github'], outcome, email, account.name)
 
     message += _send_invitation_email(ctx, username, email, team)
 

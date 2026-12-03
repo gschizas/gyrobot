@@ -837,6 +837,24 @@ class GitHubApi():
         user_id = self.get_user_details(username)['node_id']
         self._graphql(self.ses_ent, mutation, {"input": {"enterpriseId": self.enterprise_id, "userId": user_id}})
 
+    @staticmethod
+    def _email_assigned(account, data: dict, username: str, team: str) -> None:
+        """Second onboarding email: the invitation was accepted and the user is in the team. Best effort.
+
+        Copies the requester and approver stored with the provision when the request was onboarded.
+        """
+        try:
+            from backend.email_texts import system_names
+            from backend.onboard_text import email_context
+            from backend.outcome_mail import send_notice
+            outcome = {'resource': 'github', 'label': 'GitHub', 'message': f"{username} added to {team}",
+                       'status': 'done', 'kind': 'assigned', 'details': {'username': username, 'team': team}}
+            email = data.get('email') or account.primary_email
+            context = email_context([outcome], system_names(), email, account.name or email)
+            send_notice(account, context, [data.get('requested_by_email'), data.get('approved_by_email')])
+        except Exception as e:
+            logger.warning(f"Could not send the assignment email for {username}: {e!r}")
+
     def check_github_invitations(self) -> Dict[str, Any]:
         """Check pending GitHub invitations and auto-assign accepted users.
 
@@ -925,6 +943,7 @@ class GitHubApi():
                         logger.info(f"Auto-assigned {username} to GitHub team {team}")
                         notify(f":white_check_mark: *{username}* accepted the GitHub invitation "
                                f"and was added to team {team}.")
+                        self._email_assigned(account, provision.data, username, team)
                     except Exception as e:
                         logger.exception(f"Failed to assign {username} to team {team}: {e}")
                         results['failed'].append({'username': username, 'error': str(e)})
