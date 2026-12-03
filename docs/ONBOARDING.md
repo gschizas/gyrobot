@@ -79,7 +79,8 @@ Removes everything the account holds and deactivates Slack:
   this is semi-automatic: every account found is reported with the workspace admin link, an administrator
   deactivates them by hand, and the notice email says so. The person's `slack` provision stays active, with the
   request time and requester recorded, until a later `offboard` (or `onboard slack pending`) finds every account
-  deactivated. Without a `slack` provision (no linked ids) nothing can be tracked;
+  deactivated. A person without a `slack` provision (no linked ids) gets one created at that moment, so they are
+  tracked too (this only applies to offboards done after that change);
 - `onboard slack pending [-x]` (and the web page `/onboarding/slack/pending`) lists the people whose Slack accounts
   still have to be deactivated, asking Slack again each time; those done are closed and dropped from the list;
 - only resources removed successfully are marked `deprovisioned`. A failure stays live, so the command can be re-run

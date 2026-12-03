@@ -213,6 +213,9 @@ def offboard(ctx: ExtendedContext, email: str):
         if result.kind in ('already_deactivated', 'none_found'):
             done.extend(slack_provisions)  # an administrator finished it (or there is nothing left): close it
         elif result.kind == 'manual':
+            if not slack_provisions:
+                # nothing links this person to Slack yet; record one so the pending list can follow it
+                slack_provisions = [set_provision_status(account.id, 'slack', 'active', {'emails': emails})]
             slack_accounts.mark_pending_deactivation(slack_provisions, ctx.chat.user_id)
     except Exception as e:
         ctx.logger.exception(f"Error deactivating Slack for {email}")
