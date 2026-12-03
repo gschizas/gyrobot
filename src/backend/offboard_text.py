@@ -26,7 +26,7 @@ MESSAGES = {
 
 def email_context(outcomes: list[dict], names: dict[str, str], email: str, person: str,
                   language: str | None = None, now=None) -> dict:
-    """Everything ``offboard_notice.html`` and the subject need, in one language."""
+    """Everything ``outcome_notice.html`` and the subject need, in one language."""
     from backend.email_texts import greeting
     from backend.i18n import translator
     gettext = translator(language)

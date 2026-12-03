@@ -28,7 +28,7 @@ class OffboardEmailTest(unittest.TestCase):
     def render(self, outcomes, language):
         context = email_context(outcomes, DEFAULT_NAMES, 't@example.com', 'Test User', language, AFTERNOON)
         env = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES), autoescape=True)
-        return env.get_template('offboard_notice.html').render(bot_name='bot', **context)
+        return env.get_template('outcome_notice.html').render(bot_name='bot', **context)
 
     def test_greek(self):
         html = self.render(self.OUTCOMES, 'el')

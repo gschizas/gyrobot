@@ -25,12 +25,11 @@ from backend.account_storage import (
 from backend.accounts import Provision
 from backend.approval import requires_approval
 from backend.arguments import extract_email
-from backend.email_logging import configured_recipients, send_email
 from backend.email_texts import system_names
 from backend.offboard_text import email_context
 from backend.outcomes import DONE, FAILED, NOTHING, Outcome
-from backend.requester import requester_email
-from backend.manager import refresh_manager, stored_manager_email
+from backend.manager import refresh_manager
+from backend.outcome_mail import send_outcome_notice
 from backend.providers import PROVIDERS, RESOURCE_LABELS
 from backend.providers import slack_provision
 from backend.providers.base import ProvisionRequest
@@ -232,16 +231,11 @@ def _notify_offboarding(ctx: ExtendedContext, account, email: str, outcomes: lis
     """Email the outcome to the configured recipients and the person's manager, copying the requester and the
     approver. Best effort."""
     try:
-        account = refresh_manager(account)
-        recipients = [*configured_recipients(), stored_manager_email(account)]
-        recipients = list(dict.fromkeys(r for r in recipients if r))
-        requester = ((ctx.obj or {}).get('_approval_request') or {}).get('meta', {}).get('requester_email')
-        cc = [a for a in dict.fromkeys([requester, requester_email(ctx)]) if a and a not in recipients]
-        if recipients:
-            context = email_context(outcomes, system_names(), email, account.name or email)
-            send_email('offboard_notice', to=recipients, cc=cc, **context)
+        context = email_context(outcomes, system_names(), email, account.name or email)
     except Exception as e:
-        ctx.logger.warning(f"Could not send the offboarding notice for {email}: {e!r}")
+        ctx.logger.warning(f"Could not build the offboarding notice for {email}: {e!r}")
+        return
+    send_outcome_notice(ctx, account, context)
 
 
 def _find_by_login(ctx: ExtendedContext, login: str):

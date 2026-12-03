@@ -53,13 +53,14 @@ class RefreshManagerTest(unittest.TestCase):
 
 class OffboardingNoticeTest(unittest.TestCase):
     def notify(self, recipients, stored):
+        from backend import outcome_mail
         from commands import onboarding
         acct = account({'manager_email': stored} if stored else {})
         ctx = mock.Mock(obj={'_approval_request': {'meta': {'requester_email': 'req@x.test'}}})
-        with mock.patch.object(onboarding, 'refresh_manager', return_value=acct), \
-                mock.patch.object(onboarding, 'configured_recipients', return_value=recipients), \
-                mock.patch.object(onboarding, 'requester_email', return_value='admin@x.test'), \
-                mock.patch.object(onboarding, 'send_email') as send:
+        with mock.patch.object(outcome_mail, 'refresh_manager', return_value=acct), \
+                mock.patch.object(outcome_mail, 'configured_recipients', return_value=recipients), \
+                mock.patch.object(outcome_mail, 'requester_email', return_value='admin@x.test'), \
+                mock.patch.object(outcome_mail, 'send_email') as send:
             onboarding._notify_offboarding(ctx, acct, 'alice@x.test', [
                 {'resource': 'crowd', 'label': 'Crowd', 'message': 'ok', 'status': 'done', 'kind': 'deactivated',
                  'details': {'username': 'alice'}}])
@@ -76,10 +77,12 @@ class OffboardingNoticeTest(unittest.TestCase):
     def test_does_not_copy_someone_already_addressed(self):
         send = self.notify(['hr@x.test', 'req@x.test'], None)
         self.assertEqual(send.call_args.kwargs['cc'], ['admin@x.test'])
+
     def test_nobody_to_tell_sends_nothing_and_errors_are_swallowed(self):
         self.notify([], None).assert_not_called()
+        from backend import outcome_mail
         from commands import onboarding
-        with mock.patch.object(onboarding, 'refresh_manager', side_effect=OSError('x')):
+        with mock.patch.object(outcome_mail, 'refresh_manager', side_effect=OSError('x')):
             onboarding._notify_offboarding(mock.Mock(), account(), 'a@x.test', [])
 
 
