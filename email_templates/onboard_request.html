@@ -1,0 +1,11 @@
+{% extends "_base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+
+{% block content %}
+<p style="color:#444;font-size:15px;line-height:1.6;margin:0 0 8px;">{{ greeting }}</p>
+<p style="color:#444;font-size:15px;line-height:1.6;margin:0 0 8px;">{{ request }}</p>
+<p style="color:#444;font-size:15px;line-height:1.6;margin:0 0 8px;">{{ submitted_by }}</p>
+<p style="color:#888;font-size:13px;margin:16px 0 0;">{{ follow_up }}</p>
+{% endblock %}

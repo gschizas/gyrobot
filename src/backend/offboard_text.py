@@ -44,17 +44,22 @@ def email_context(outcomes: list[dict], names: dict[str, str], email: str, perso
     }
 
 
-def describe(outcome: dict, names: dict[str, str], email: str, gettext: Callable[[str], str]) -> str:
-    """The translated sentence for one outcome of ``offboard``; unknown kinds keep the English message."""
+def describe(outcome: dict, names: dict[str, str], email: str, gettext: Callable[[str], str],
+             messages: dict[str, str] | None = None) -> str:
+    """The translated sentence for one outcome; unknown kinds keep the English message.
+
+    ``messages`` maps ``resource/kind`` to the sentence (default: the offboarding ones).
+    """
+    messages = MESSAGES if messages is None else messages
     details = outcome['details']
     key = f"{outcome['resource']}/{outcome['kind']}"
     if key == 'slack/manual' and not details.get('admin_url'):
         details = {**details, 'admin_url': names['slack']}
     if outcome['status'] == 'failed':
         key = 'failed'
-    if key not in MESSAGES:
+    if key not in messages:
         return outcome['message']
     params = {'email': email, 'error': '', 'label': outcome['label'], **names}
     for name, value in details.items():
         params[name] = ', '.join(map(str, value)) if isinstance(value, (list, tuple)) else value
-    return gettext(MESSAGES[key]) % params
+    return gettext(messages[key]) % params

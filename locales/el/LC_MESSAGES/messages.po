@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  gyrobot\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-02 20:21+0200\n"
+"POT-Creation-Date: 2026-12-03 11:19+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: el\n"
@@ -83,7 +83,8 @@ msgstr "Δεν είχε άδεια για IntelliJ IDEA."
 #, python-format
 msgid "Slack accounts to deactivate by hand in %(admin_url)s: %(accounts)s."
 msgstr ""
-"Οι παρακάτω λογαριασμοί Slack πρέπει να απενεργοποιηθούν χειροκίνητα στο %(admin_url)s: %(accounts)s."
+"Οι παρακάτω λογαριασμοί Slack πρέπει να απενεργοποιηθούν χειροκίνητα στο "
+"%(admin_url)s: %(accounts)s."
 
 #: src/backend/offboard_text.py:21
 #, python-format
@@ -108,13 +109,118 @@ msgstr "Αποχώρηση %(person)s"
 msgid "Offboarding"
 msgstr "Αποχώρηση"
 
-#: src/backend/offboard_text.py:40
+#: src/backend/offboard_text.py:40 src/backend/onboard_text.py:41
 msgid "The following actions were taken:"
 msgstr "Έχουν γίνει οι παρακάτω ενέργειες:"
 
-#: src/backend/offboard_text.py:41
+#: src/backend/offboard_text.py:41 src/backend/onboard_text.py:42
 msgid "No action was taken for the following:"
 msgstr "Δεν έχει γίνει ενέργεια για τα παρακάτω:"
+
+#: src/backend/onboard_text.py:7
+#, python-format
+msgid ""
+"An invitation to %(github)s, with the GitHub Copilot Business license, "
+"was sent to %(email)s. Once it is accepted, user %(username)s will be "
+"added to team %(team)s automatically."
+msgstr ""
+"Στάλθηκε πρόσκληση στο email %(email)s για το %(github)s και την άδεια "
+"GitHub Copilot Business. Μόλις γίνει αποδεκτή, ο χρήστης %(username)s θα "
+"προστεθεί αυτόματα στην ομάδα %(team)s."
+
+#: src/backend/onboard_text.py:10
+#, python-format
+msgid ""
+"User %(username)s accepted the invitation to %(github)s and was added to "
+"team %(team)s."
+msgstr ""
+"Ο χρήστης %(username)s αποδέχτηκε την πρόσκληση στο %(github)s και "
+"προστέθηκε στην ομάδα %(team)s."
+
+#: src/backend/onboard_text.py:11
+#, python-format
+msgid ""
+"User %(username)s accepted the invitation to %(github)s but could not be "
+"added to team %(team)s: %(error)s"
+msgstr ""
+"Ο χρήστης %(username)s αποδέχτηκε την πρόσκληση στο %(github)s αλλά δεν "
+"μπόρεσε να προστεθεί στην ομάδα %(team)s: %(error)s"
+
+#: src/backend/onboard_text.py:13
+#, python-format
+msgid "User %(username)s was created in %(crowd)s and added to %(team)s."
+msgstr "Δημιουργήθηκε ο χρήστης %(username)s στο %(crowd)s και προστέθηκε στην ομάδα %(team)s."
+
+#: src/backend/onboard_text.py:14
+#, python-format
+msgid ""
+"The existing user %(username)s in %(crowd)s was updated and added to "
+"%(team)s."
+msgstr ""
+"Ο υπάρχων χρήστης %(username)s στο %(crowd)s ενημερώθηκε και προστέθηκε "
+"στην ομάδα %(team)s."
+
+#: src/backend/onboard_text.py:15
+#, python-format
+msgid ""
+"IntelliJ IDEA license %(license_id)s was assigned to %(email)s in "
+"%(jetbrains)s (team %(team)s)."
+msgstr ""
+"Ανατέθηκε άδεια IntelliJ IDEA %(license_id)s στο email %(email)s από το "
+"%(jetbrains)s (ομάδα %(team)s)."
+
+#: src/backend/onboard_text.py:17
+#, python-format
+msgid ""
+"Slack account %(member_ids)s with email %(email)s was recorded for the "
+"user. No action is needed in %(slack)s: the user signs in with their "
+"email."
+msgstr ""
+"Καταγράφηκε ο λογαριασμός Slack %(member_ids)s με email %(email)s για τον "
+"χρήστη. Δεν απαιτείται ενέργεια στο %(slack)s, ο χρήστης μπαίνει μόνος "
+"του με το email του."
+
+#: src/backend/onboard_text.py:19
+#, python-format
+msgid "Failed: %(label)s. %(error)s"
+msgstr "Απέτυχε: %(label)s. %(error)s"
+
+#: src/backend/onboard_text.py:36
+#, python-format
+msgid "Onboarding %(person)s"
+msgstr "Onboarding %(person)s"
+
+#: src/backend/onboard_text.py:37
+msgid "Onboarding"
+msgstr "Onboarding"
+
+#: src/backend/onboard_text.py:54
+#, python-format
+msgid "Onboarding request for %(email)s"
+msgstr "Αίτημα onboarding για %(email)s"
+
+#: src/backend/onboard_text.py:56
+#, python-format
+msgid "Onboarding request for %(email)s (team %(team)s)."
+msgstr "Αίτημα onboarding για %(email)s (ομάδα %(team)s)."
+
+#: src/backend/onboard_text.py:58
+#, python-format
+msgid "Onboarding request for %(email)s."
+msgstr "Αίτημα onboarding για %(email)s."
+
+#: src/backend/onboard_text.py:61
+msgid "Onboarding request"
+msgstr "Αίτημα onboarding"
+
+#: src/backend/onboard_text.py:64
+#, python-format
+msgid "Submitted by: %(requester)s"
+msgstr "Υποβλήθηκε από: %(requester)s"
+
+#: src/backend/onboard_text.py:65
+msgid "You will be notified once it is approved and carried out."
+msgstr "Θα ενημερωθείτε μόλις εγκριθεί και εκτελεστεί."
 
 #~ msgid "Deactivation in %(slack)s is not automated yet."
 #~ msgstr "Η απενεργοποίηση στο %(slack)s δεν γίνεται ακόμη αυτόματα."

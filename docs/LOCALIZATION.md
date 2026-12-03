@@ -6,8 +6,8 @@ in `locales/<language>/LC_MESSAGES/messages.po`, compiled to `messages.mo`. Both
 
 Choosing the language: `language:` in `config/email_texts.yml` (default `el`). One language per email.
 
-Currently translated: the offboarding email (`backend/offboard_text.py`, `backend/email_texts.py`). The onboarding
-email is still English only. Mark new strings with `gettext(...)` or `N_(...)` (from `backend.i18n`) and list the file
+Currently translated: the offboarding and onboarding emails (`backend/offboard_text.py`,
+`backend/onboard_text.py`, `backend/email_texts.py`). Mark new strings with `gettext(...)` or `N_(...)` (from `backend.i18n`) and list the file
 in `babel.cfg`.
 
 ## Workflow
