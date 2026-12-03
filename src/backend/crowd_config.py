@@ -5,19 +5,14 @@ Example::
     crowd_url: https://crowd.example.com/crowd       # without /rest
     bitbucket_url: https://bitbucket.example.com     # optional: lists the repositories in the welcome email
     group_prefixes: [team-, ext-]                    # which groups can be assigned
-    ldap:
-      server: ldap://ad.example.com
-      search_base: DC=example,DC=com
-      mail_domain: example.com                       # login -> login@mail_domain when matching by mail
-      authentication: NTLM                           # or SIMPLE
-      username_attribute: samaccountname             # Crowd user name taken from this attribute (or: name)
-      greek_name_attribute: extensionAttribute10     # holds the Greek name, GIVEN|SURNAME (empty: no Greek name)
-      greek_name_separator: "|"
     welcome:                                         # optional, used by the welcome email
       portal_url: https://crowd.example.com/crowd/   # where users change their password
       hosts_note: If crowd.example.com does not resolve, use 10.0.0.1
       help_links:
         - {title: Common git push errors, url: https://wiki.example.com/push-errors}
+
+The directory (LDAP) settings live in ``config/ldap.yml`` (see ``backend/ldap_config.py``); the ``ldap:`` block of
+this file is only read when that file is missing.
 
 The credentials are secrets (``backend.secret_store``): ``CROWD_USERNAME``/``CROWD_PASSWORD``,
 ``LDAP_BIND_USERNAME``/``LDAP_BIND_PASSWORD`` and, for the repository list, ``BITBUCKET_USERNAME``/
@@ -26,21 +21,12 @@ The credentials are secrets (``backend.secret_store``): ``CROWD_USERNAME``/``CRO
 import pathlib
 from dataclasses import dataclass, field
 
+from backend.ldap_config import LdapSettings, load_ldap_settings
 from bot_framework.yaml_wrapper import yaml
 
+__all__ = ['CONFIG_PATH', 'CrowdSettings', 'LdapSettings', 'WelcomeSettings', 'load_settings']
+
 CONFIG_PATH = pathlib.Path('config/crowd.yml')
-USERNAME_ATTRIBUTES = ('samaccountname', 'name')
-
-
-@dataclass(frozen=True)
-class LdapSettings:
-    server: str
-    search_base: str
-    mail_domain: str
-    authentication: str = 'NTLM'
-    username_attribute: str = 'samaccountname'
-    greek_name_attribute: str = 'extensionAttribute10'
-    greek_name_separator: str = '|'
 
 
 @dataclass(frozen=True)
@@ -67,14 +53,8 @@ def load_settings(path: pathlib.Path = CONFIG_PATH) -> CrowdSettings:
             raw = dict(yaml.load(f) or {})
     except OSError as e:
         raise RuntimeError(f"Cannot read {path}: {e}") from e
+    ldap = load_ldap_settings(path.parent / 'ldap.yml', path)
     try:
-        ldap_raw = dict(raw['ldap'])
-        ldap = LdapSettings(
-            server=ldap_raw['server'], search_base=ldap_raw['search_base'], mail_domain=ldap_raw['mail_domain'],
-            authentication=str(ldap_raw.get('authentication', 'NTLM')).upper(),
-            username_attribute=str(ldap_raw.get('username_attribute', 'samaccountname')).lower(),
-            greek_name_attribute=str(ldap_raw.get('greek_name_attribute', 'extensionAttribute10') or ''),
-            greek_name_separator=str(ldap_raw.get('greek_name_separator', '|')))
         welcome_raw = dict(raw.get('welcome') or {})
         welcome = WelcomeSettings(
             portal_url=str(welcome_raw.get('portal_url', '')), hosts_note=str(welcome_raw.get('hosts_note', '')),
@@ -86,8 +66,4 @@ def load_settings(path: pathlib.Path = CONFIG_PATH) -> CrowdSettings:
             group_prefixes=tuple(raw.get('group_prefixes') or ()))
     except KeyError as e:
         raise RuntimeError(f"{path}: missing setting {e}") from e
-    if ldap.username_attribute not in USERNAME_ATTRIBUTES:
-        raise RuntimeError(f"{path}: ldap.username_attribute must be one of {', '.join(USERNAME_ATTRIBUTES)}")
-    if ldap.authentication not in ('NTLM', 'SIMPLE'):
-        raise RuntimeError(f"{path}: ldap.authentication must be NTLM or SIMPLE")
     return settings

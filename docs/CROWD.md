@@ -38,20 +38,18 @@ on Slack and routing approvals to them, which need a Slack lookup by email.
 crowd_url: https://crowd.example.com/crowd
 bitbucket_url: https://bitbucket.example.com    # optional: repositories listed in the email
 group_prefixes: [team-, ext-]                   # which groups can be assigned
-ldap:
-  server: ldap://ad.example.com
-  search_base: DC=example,DC=com
-  mail_domain: example.com
-  authentication: NTLM
-  username_attribute: samaccountname            # or: name (the CN)
-  greek_name_attribute: extensionAttribute10    # Greek name as GIVEN|SURNAME, upper case (empty: none)
-  greek_name_separator: "|"
 welcome:
   portal_url: https://crowd.example.com/crowd/
   hosts_note: ...
   help_links:
     - {title: Common git push errors, url: https://wiki.example.com/push-errors}
 ```
+
+`config/ldap.yml` (gitignored; example in `config-examples/ldap.example.yml`) holds the directory settings: `server`,
+`search_base`, `mail_domain`, `authentication`, `username_attribute` (`samaccountname` or `name`, the CN),
+`greek_name_attribute` (Greek name as `GIVEN|SURNAME`, upper case; empty: none), `greek_name_separator`, and for the
+email typeahead `email_prefixes` (e.g. `v-`, `a-`) and `suggest_min_chars`. If the file is missing, the old `ldap:`
+block of `config/crowd.yml` is still read.
 
 `config/team_mapping.yml`, section `crowd:`, maps a canonical team to one group or a list of groups:
 

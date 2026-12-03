@@ -1,0 +1,14 @@
+# Copy to config/ldap.yml (gitignored). Bind account: secrets LDAP_BIND_USERNAME / LDAP_BIND_PASSWORD.
+server: ldap://ad.example.com
+search_base: DC=example,DC=com
+mail_domain: example.com                    # login -> login@mail_domain when matching by mail
+authentication: NTLM                        # or SIMPLE
+username_attribute: samaccountname          # Crowd user name taken from this attribute (or: name, the CN)
+greek_name_attribute: extensionAttribute10  # Greek name as GIVEN|SURNAME, upper case (empty: no Greek name)
+greek_name_separator: "|"
+
+# The email typeahead of the web forms. A login that starts with one of these prefixes (a special account, e.g.
+# v-jdoe) is searched only after suggest_min_chars more characters; a "-" elsewhere (jdoe-dear) is not a prefix.
+# The unprefixed text also finds the prefixed accounts (jdoe finds v-jdoe).
+email_prefixes: [v-, a-, sql-]
+suggest_min_chars: 2
