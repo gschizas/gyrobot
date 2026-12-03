@@ -38,6 +38,13 @@ chat bot), and the result or traceback of an approved request is stored with it 
 
 Log in with your LDAP credentials at `/login`. End users: see the [user manual](WEB-UI-MANUAL.md).
 
+**Email typeahead.** Every email field (`input[name="email"]`, text) of the web UI suggests people from the directory
+as you type (`static/emailsuggest.js`, route `GET /onboarding/ldap/suggest?q=`): address, name and Greek name, with a
+warning when the Latin name disagrees with the Greek one. Picking one fills the address and runs the form's
+directory check. The search starts after `suggest_min_chars` characters, counted after an account prefix
+(`email_prefixes`, e.g. `v-`), so `v-j` waits but `jdoe-d` searches; plain `jd` also finds `v-jd`. Both settings are
+in `config/ldap.yml` (see `CROWD.md`).
+
 | Page | Description |
 |---|---|
 | `/onboarding` | Dashboard of the available actions. |

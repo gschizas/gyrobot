@@ -26,7 +26,7 @@ from backend.crowd_api import CrowdApi
 from backend.email_domains import allowed_email_domains, email_domain, is_allowed_email
 from backend.github_api import GitHubApi
 from backend.jetbrains_api import JetBrainsApi
-from backend.ldap_directory import LdapDirectory, verify_person
+from backend.ldap_directory import LdapDirectory, search_ready, verify_person
 from backend.slack_accounts import pending_deactivations, unlinked_members
 from backend.slack_directory import SlackDirectory
 from backend.team_mapping import normalize
@@ -40,6 +40,7 @@ from webapp.templating import templates
 logger = logging.getLogger('webapp.routers.web')
 
 MAX_VALIDATE_USERNAMES = 100
+SUGGEST_LIMIT = 10
 # Alphanumerics or single hyphens, not starting/ending with a hyphen, max 39 chars
 GITHUB_LOGIN_RE = re.compile(r'(?=.{1,39}$)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*')
 
@@ -398,6 +399,34 @@ async def ldap_verify_emails(request: Request, resource: str = 'crowd'):
         return JSONResponse({'error': f'At most {MAX_VALIDATE_USERNAMES} addresses per request'},
                             status_code=status.HTTP_400_BAD_REQUEST)
     return {'results': await run_in_threadpool(_check_directory_emails, unique, resource)}
+
+
+@json_router.get('/onboarding/ldap/suggest', include_in_schema=False)
+async def ldap_suggest(q: str = ''):
+    """Directory matches for the email typeahead: ``{"wait": bool, "people": [{mail, login, given_name, surname,
+    greek_name, expected_name, mismatch}]}``. ``wait`` is true while too little was typed (see ``search_ready``)."""
+    q = q.strip()[:100]
+
+    def search():
+        directory = LdapDirectory()
+        try:
+            if not search_ready(q, directory.settings.ldap):
+                return None
+            return directory.suggest_people(q, SUGGEST_LIMIT)
+        finally:
+            directory.close()
+    try:
+        people = await run_in_threadpool(search)
+    except Exception as ex:
+        logger.warning(f"Directory suggestion failed: {ex!r}")
+        return JSONResponse({'error': f'Could not search: {ex}'}, status_code=status.HTTP_502_BAD_GATEWAY)
+    if people is None:
+        return {'wait': True, 'people': []}
+    return {'wait': False, 'people': [
+        {'mail': p.mail, 'login': p.login, 'given_name': p.first_name, 'surname': p.last_name,
+         'greek_name': f'{p.greek_first_name} {p.greek_last_name}'.strip(),
+         'expected_name': f'{p.expected_first_name} {p.expected_last_name}'.strip(),
+         'mismatch': p.name_mismatch} for p in people]}
 
 
 VERIFY_RESOURCES = {  # resource -> (what the person already has, key of the provision data shown with it)
