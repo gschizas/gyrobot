@@ -54,7 +54,7 @@
             </select>
         {% else %}
             <label for="{{ f.name }}">{{ f.label }}</label>
-            <input type="text" id="{{ f.name }}" name="{{ f.name }}" placeholder="{{ f.placeholder or '' }}" {% if f.required %}required{% endif %}>
+            <input type="text" id="{{ f.name }}" name="{{ f.name }}" placeholder="{{ f.placeholder or '' }}" {% if f.email %}data-email-suggest autocomplete="off"{% endif %} {% if f.required %}required{% endif %}>
         {% endif %}
     {% endfor %}
     <button type="submit">Submit</button>

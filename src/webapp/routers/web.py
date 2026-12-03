@@ -69,7 +69,7 @@ FORMS = {
     'crowd': {
         'title': 'Onboard: Crowd',
         'fields': [
-            {'name': 'username', 'label': 'Email address (or login)', 'required': True},
+            {'name': 'username', 'label': 'Email address (or login)', 'required': True, 'email': True},
             {'name': 'team', 'label': 'Crowd group (or canonical team)', 'required': True, 'type': 'team_tree'},
             {'name': 'groups', 'label': 'Extra Crowd groups (optional, comma separated)', 'required': False},
         ],

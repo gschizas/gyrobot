@@ -4,7 +4,7 @@
 // Picking a suggestion fills the address and fires "change", so the directory verification of the form runs.
 (function () {
     const URL = document.currentScript.dataset.url;
-    const SELECTOR = 'input[name="email"][type="text"]';
+    const SELECTOR = 'input[name="email"][type="text"], input[data-email-suggest]';
     const DELAY_MS = 300;
     const box = document.createElement('ul');
     box.className = 'email-suggest';
@@ -87,13 +87,17 @@
         controller = new AbortController();
         try {
             const response = await fetch(URL + '?q=' + encodeURIComponent(text), { signal: controller.signal });
-            if (!response.ok) { hide(); return; }
+            if (!response.ok) { console.warn('Email suggestions failed: HTTP ' + response.status); hide(); return; }
             const data = await response.json();
             if (target === input && target.value.trim() === text) show(data.wait ? [] : data.people);
         } catch (err) {
             if (err.name !== 'AbortError') hide();
         }
     }
+
+    document.addEventListener('focusin', function (event) {
+        if (event.target.matches(SELECTOR)) event.target.setAttribute('autocomplete', 'off');
+    });
 
     document.addEventListener('input', function (event) {
         if (!event.target.matches(SELECTOR)) return;
