@@ -401,22 +401,36 @@ async def ldap_verify_emails(request: Request, resource: str = 'crowd'):
     return {'results': await run_in_threadpool(_check_directory_emails, unique, resource)}
 
 
+_suggest_lock = threading.Lock()
+_suggest_directory: LdapDirectory | None = None
+
+
+def _suggest_people(q: str):
+    """The matches for ``q``, or ``None`` while too little is typed. One bound connection is kept for the process
+    (an NTLM bind per keystroke is slow) and used by one request at a time; a stale one is replaced once."""
+    global _suggest_directory
+    with _suggest_lock:
+        for attempt in (1, 2):
+            if _suggest_directory is None:
+                _suggest_directory = LdapDirectory()
+            if not search_ready(q, _suggest_directory.settings.ldap):
+                return None
+            try:
+                return _suggest_directory.suggest_people(q, SUGGEST_LIMIT)
+            except Exception:
+                _suggest_directory.close()
+                _suggest_directory = None
+                if attempt == 2:
+                    raise
+
+
 @json_router.get('/onboarding/ldap/suggest', include_in_schema=False)
 async def ldap_suggest(q: str = ''):
     """Directory matches for the email typeahead: ``{"wait": bool, "people": [{mail, login, given_name, surname,
     greek_name, expected_name, mismatch}]}``. ``wait`` is true while too little was typed (see ``search_ready``)."""
     q = q.strip()[:100]
-
-    def search():
-        directory = LdapDirectory()
-        try:
-            if not search_ready(q, directory.settings.ldap):
-                return None
-            return directory.suggest_people(q, SUGGEST_LIMIT)
-        finally:
-            directory.close()
     try:
-        people = await run_in_threadpool(search)
+        people = await run_in_threadpool(_suggest_people, q)
     except Exception as ex:
         logger.warning(f"Directory suggestion failed: {ex!r}")
         return JSONResponse({'error': f'Could not search: {ex}'}, status_code=status.HTTP_502_BAD_GATEWAY)

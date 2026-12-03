@@ -4,6 +4,7 @@
 // Picking a suggestion fills the address and fires "change", so the directory verification of the form runs.
 (function () {
     const URL = document.currentScript.dataset.url;
+    const SPINNER = new window.URL('spinner.svg', document.currentScript.src).href;
     const SELECTOR = 'input[name="email"][type="text"], input[data-email-suggest]';
     const DELAY_MS = 300;
     const box = document.createElement('ul');
@@ -18,7 +19,8 @@
         .email-suggest li { padding: 0.3rem 0.6rem; cursor: pointer; }
         .email-suggest li.active, .email-suggest li:hover { background: #ddf4ff; }
         .email-suggest .sub { color: #57606a; font-size: 0.8rem; display: block; }
-        .email-suggest .warn { color: #9a6700; }`;
+        .email-suggest .warn { color: #9a6700; }
+        input.suggest-busy { background: url("${SPINNER}") no-repeat right 0.5rem center; }`;
     document.head.appendChild(style);
     document.body.appendChild(box);
 
@@ -84,14 +86,20 @@
         const text = target.value.trim();
         if (controller) controller.abort();
         if (!text) { hide(); return; }
-        controller = new AbortController();
+        const mine = new AbortController();
+        controller = mine;
+        target.classList.add('suggest-busy');
         try {
-            const response = await fetch(URL + '?q=' + encodeURIComponent(text), { signal: controller.signal });
+            const response = await fetch(URL + '?q=' + encodeURIComponent(text), { signal: mine.signal });
             if (!response.ok) { console.warn('Email suggestions failed: HTTP ' + response.status); hide(); return; }
             const data = await response.json();
-            if (target === input && target.value.trim() === text) show(data.wait ? [] : data.people);
+            if (target === input && target.value.trim() === text && document.activeElement === target) {
+                show(data.wait ? [] : data.people);
+            }
         } catch (err) {
             if (err.name !== 'AbortError') hide();
+        } finally {
+            if (controller === mine) target.classList.remove('suggest-busy');
         }
     }
 
@@ -115,6 +123,6 @@
     });
 
     document.addEventListener('focusout', function (event) {
-        if (event.target.matches(SELECTOR)) { clearTimeout(timer); if (controller) controller.abort(); hide(); }
+        if (event.target.matches(SELECTOR)) { clearTimeout(timer); hide(); }
     });
 })();
