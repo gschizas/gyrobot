@@ -55,12 +55,17 @@ channels accept <code>*</code> or a display name (the web UI is <code>$webui</co
 <p><a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a></p>
 <script>
 const ruleFilter = document.getElementById('rule-filter');
+const ruleColumns = TableFilter.columns(document.getElementById('rules-table'), {
+    skip: [5],
+    text: (row, col) => row.cells[col] ? row.cells[col].textContent.toLowerCase() : '',
+    onChange: () => applyRuleFilter()
+});
 function applyRuleFilter() {
     const q = ruleFilter.value.trim().toLowerCase();
     document.querySelectorAll('#rules-table tbody tr').forEach(function (tr) {
         const cells = tr.querySelectorAll('td');
         const text = Array.from(cells).slice(0, 3).map(function (c) { return c.textContent; }).join(' ').toLowerCase();
-        tr.style.display = text.includes(q) ? '' : 'none';
+        tr.style.display = text.includes(q) && ruleColumns.matches(tr) ? '' : 'none';
     });
     const url = new URL(window.location);
     if (q) { url.searchParams.set('q', ruleFilter.value.trim()); } else { url.searchParams.delete('q'); }

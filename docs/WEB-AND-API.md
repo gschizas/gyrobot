@@ -55,6 +55,10 @@ Log in with your LDAP credentials at `/login`. End users: see the [user manual](
 | `/admin/permissions` | Permission rule management: list and filter, create, edit, delete, and a change history. A function name ending in `*` (e.g. `commands.onboarding.*`) is a wildcard that covers every function with that prefix, for the same access level and environment; the longest wildcard wins and an exact name overrides it. Gated by the rule `webapp.routers.permissions:manage`. A save that would remove your own access is refused, and the page's own rule cannot be deleted or renamed. The list also shows, below the stored rules, every function that looks up a rule but has none yet (denied until added), each with an "Add" link that pre-fills the form. In the form, users can be picked from Slack members, LDAP users (typeahead on login, name or email; the login is stored) or API client ids, and channels from `$webui`, `$api` and the Slack channels the bot is a member of (the Slack lists need the `users:read`, `channels:read` and `groups:read` bot scopes; if a source is unavailable you can still type the values). |
 | Reload permissions | Dashboard action that invalidates the web process's cache. Run `permissions reload` in chat for the bot. |
 
+Table filters are kept in the URL query, so a refresh or a shared link keeps them. The users, reinvite, missing-emails
+and permissions pages also have a filter input under each column header (`c<column>` parameters, shared helper
+`static/tablefilter.js`); reinvite and missing-emails also keep the page and sort order.
+
 Every route of the web routers requires a login by default: `webapp/auth.py` provides the `current_user` dependency
 (anonymous users are redirected to `/login`; JSON endpoints answer 401), applied to whole routers, so only
 `web.public_router` (`/`, `/login`, `/logout`) is open. `tests/test_web_auth.py` checks that no web route answers an

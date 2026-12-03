@@ -48,6 +48,10 @@
     const filter = document.getElementById('filter');
     const resource = document.getElementById('resource');
     const status = document.getElementById('status');
+    TableFilter.bind(filter, 'q');
+    TableFilter.bind(resource, 'resource');
+    TableFilter.bind(status, 'status');
+    const columns = TableFilter.columns(document.getElementById('people'), {onChange: () => render()});
     function render() {
         const q = filter.value.trim().toLowerCase();
         let shown = 0;
@@ -56,7 +60,7 @@
             const match = (!resource.value && !status.value) || provs.some(p =>
                 (!resource.value || p.dataset.resource === resource.value) &&
                 (!status.value || p.dataset.status === status.value));
-            const ok = match && (!q || r.textContent.toLowerCase().includes(q));
+            const ok = match && columns.matches(r) && (!q || r.textContent.toLowerCase().includes(q));
             r.style.display = ok ? '' : 'none';
             if (ok) shown++;
         });

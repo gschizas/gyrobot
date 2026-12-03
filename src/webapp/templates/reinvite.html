@@ -65,20 +65,33 @@ The role and team stay as they are.</p>
     const statusSelect = document.getElementById('status');
     let page = 1, sortCol = 8, sortDir = -1;
 
+    TableFilter.bind(filter, 'q');
+    TableFilter.bind(statusSelect, 'status');
+    const columns = TableFilter.columns(document.getElementById('people'),
+        {skip: [0], onChange: () => { page = 1; render(); }});
+    page = parseInt(TableFilter.read('page'), 10) || 1;
+    if (TableFilter.read('sort')) {
+        sortCol = parseInt(TableFilter.read('sort'), 10) || sortCol;
+        sortDir = TableFilter.read('dir') === 'asc' ? 1 : -1;
+    }
+
     const text = (row, col) => row.cells[col].textContent.trim().toLowerCase();
     const checked = () => rows.filter(r => r.querySelector('input[name=email]').checked).length;
 
     function render() {
         const q = filter.value.trim().toLowerCase();
         const st = statusSelect.value;
-        const shown = rows.filter(r => (!st || text(r, 6) === st) &&
+        const shown = rows.filter(r => (!st || text(r, 6) === st) && columns.matches(r) &&
             (!q || [1, 2, 3, 4, 6].some(c => text(r, c).includes(q))));
         shown.sort((a, b) => {
             const x = text(a, sortCol), y = text(b, sortCol);
             return (x < y ? -1 : x > y ? 1 : 0) * sortDir;
         });
         const pages = Math.max(1, Math.ceil(shown.length / PAGE));
-        page = Math.min(page, pages);
+        page = Math.max(1, Math.min(page, pages));
+        TableFilter.save('page', page > 1 ? String(page) : '');
+        TableFilter.save('sort', sortCol === 8 && sortDir === -1 ? '' : String(sortCol));
+        TableFilter.save('dir', sortCol === 8 && sortDir === -1 ? '' : (sortDir === 1 ? 'asc' : 'desc'));
         rows.forEach(r => r.style.display = 'none');
         shown.slice((page - 1) * PAGE, page * PAGE).forEach(r => { r.style.display = ''; body.appendChild(r); });
         document.getElementById('count').textContent = shown.length + ' of ' + rows.length + ' shown';
