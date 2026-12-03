@@ -99,8 +99,9 @@ PREFIXED = CrowdSettings(crowd_url='u', ldap=LdapSettings('s', 'b', 'd', email_p
 
 class SuggestTest(unittest.TestCase):
     def test_waits_for_characters_after_a_prefix_only(self):
+        def ready(text):
+            return search_ready(text, ldap)
         ldap = PREFIXED.ldap
-        ready = lambda text: search_ready(text, ldap)
         self.assertFalse(ready('j'))
         self.assertTrue(ready('jd'))
         self.assertFalse(ready('v-'))
@@ -122,6 +123,25 @@ class SuggestTest(unittest.TestCase):
         connection = mock.MagicMock(entries=[])
         self.assertEqual([], LdapDirectory(PREFIXED, connection=connection).suggest_people('v-j'))
         connection.search.assert_not_called()
+
+    def test_only_the_configured_kinds_are_searched(self):
+        settings = CrowdSettings(crowd_url='u', ldap=LdapSettings('s', 'b', 'd', suggest_search=('mail',)))
+        ldap = LdapDirectory(settings, connection=mock.MagicMock(entries=[]))
+        ldap.suggest_people('jd')
+        flt = ldap.connection.search.call_args.args[1]
+        self.assertIn('(mail=jd*)', flt)
+        self.assertNotIn('samaccountname', flt)
+        self.assertNotIn('extensionAttribute10', flt)
+
+    def test_separate_mode_runs_one_query_per_kind_and_merges(self):
+        settings = CrowdSettings(crowd_url='u', ldap=LdapSettings(
+            's', 'b', 'd', suggest_search=('login', 'mail', 'greek'), suggest_separate=True))
+        connection = mock.MagicMock()
+        results = [[ALICE], [ALICE], []]
+        connection.search.side_effect = lambda *a, **k: setattr(connection, 'entries', results.pop(0))
+        people = LdapDirectory(settings, connection=connection).suggest_people('al')
+        self.assertEqual(3, connection.search.call_count)
+        self.assertEqual(['asmith'], [p.login for p in people])
 
     def test_input_is_escaped(self):
         ldap = LdapDirectory(PREFIXED, connection=mock.MagicMock(entries=[]))

@@ -12,3 +12,9 @@ greek_name_separator: "|"
 # The unprefixed text also finds the prefixed accounts (jdoe finds v-jdoe).
 email_prefixes: [v-, a-, sql-]
 suggest_min_chars: 2
+
+# Which kinds of search the typeahead runs: login, mail, given_name, surname, name (CN), prefixed (jd finds v-jd),
+# greek (Greek given name or surname; its surname part is a substring match, which is slow). Each query's time is
+# logged ("Typeahead search [...] took N ms"); suggest_separate: true runs one query per kind to see each one's time.
+suggest_search: [login, mail, prefixed]
+suggest_separate: false

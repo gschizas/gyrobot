@@ -48,7 +48,10 @@ welcome:
 `config/ldap.yml` (gitignored; example in `config-examples/ldap.example.yml`) holds the directory settings: `server`,
 `search_base`, `mail_domain`, `authentication`, `username_attribute` (`samaccountname` or `name`, the CN),
 `greek_name_attribute` (Greek name as `GIVEN|SURNAME`, upper case; empty: none), `greek_name_separator`, and for the
-email typeahead `email_prefixes` (e.g. `v-`, `a-`) and `suggest_min_chars`. If the file is missing, the old `ldap:`
+email typeahead `email_prefixes` (e.g. `v-`, `a-`) and `suggest_min_chars`. The typeahead's `suggest_search` lists the
+kinds of search it runs (`login`, `mail`, `given_name`, `surname`, `name`, `prefixed`, `greek`; default `login`,
+`mail`, `prefixed`: the Greek search is slow because the surname part is a substring match). Every query's time is
+logged (`Typeahead search [...] took N ms`); `suggest_separate: true` runs one query per kind so each is timed. If the file is missing, the old `ldap:`
 block of `config/crowd.yml` is still read.
 
 `config/team_mapping.yml`, section `crowd:`, maps a canonical team to one group or a list of groups:

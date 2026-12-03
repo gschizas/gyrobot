@@ -10,6 +10,8 @@ site details). See ``config-examples/ldap.example.yml``. Example::
     greek_name_separator: "|"
     email_prefixes: [v-, a-, sql-]                   # login prefixes of special accounts (none by default)
     suggest_min_chars: 2                             # characters typed (after a prefix) before the typeahead searches
+    suggest_search: [login, mail, prefixed]          # kinds searched: login mail given_name surname name prefixed greek
+    suggest_separate: false                          # true: one query per kind (each timed in the log)
 
 Older installations kept this as the ``ldap:`` block of ``config/crowd.yml``; that block is still read when
 ``config/ldap.yml`` does not exist. The bind account is a secret (``backend.secret_store``): ``LDAP_BIND_USERNAME``
@@ -23,6 +25,10 @@ from bot_framework.yaml_wrapper import yaml
 CONFIG_PATH = pathlib.Path('config/ldap.yml')
 LEGACY_PATH = pathlib.Path('config/crowd.yml')
 USERNAME_ATTRIBUTES = ('samaccountname', 'name')
+# The kinds of typeahead search: login, mail, given name, surname and CN starting with the text; the same with an
+# account prefix added (jd finds v-jd); the Greek name attribute (given name starting, or surname starting).
+SUGGEST_KINDS = ('login', 'mail', 'given_name', 'surname', 'name', 'prefixed', 'greek')
+DEFAULT_SUGGEST_SEARCH = ('login', 'mail', 'prefixed')
 
 
 @dataclass(frozen=True)
@@ -36,6 +42,8 @@ class LdapSettings:
     greek_name_separator: str = '|'
     email_prefixes: tuple[str, ...] = ()
     suggest_min_chars: int = 2
+    suggest_search: tuple[str, ...] = DEFAULT_SUGGEST_SEARCH
+    suggest_separate: bool = False
 
 
 def _read(path: pathlib.Path) -> dict:
@@ -52,9 +60,14 @@ def parse_settings(raw: dict, source: pathlib.Path) -> LdapSettings:
             greek_name_attribute=str(raw.get('greek_name_attribute', 'extensionAttribute10') or ''),
             greek_name_separator=str(raw.get('greek_name_separator', '|')),
             email_prefixes=tuple(str(p).lower() for p in raw.get('email_prefixes') or ()),
-            suggest_min_chars=int(raw.get('suggest_min_chars', 2)))
+            suggest_min_chars=int(raw.get('suggest_min_chars', 2)),
+            suggest_search=tuple(str(k).lower() for k in raw.get('suggest_search') or DEFAULT_SUGGEST_SEARCH),
+            suggest_separate=bool(raw.get('suggest_separate', False)))
     except KeyError as e:
         raise RuntimeError(f"{source}: missing setting {e}") from e
+    if unknown := [k for k in settings.suggest_search if k not in SUGGEST_KINDS]:
+        raise RuntimeError(f"{source}: unknown suggest_search kind(s) {', '.join(unknown)}; "
+                           f"use any of {', '.join(SUGGEST_KINDS)}")
     if settings.username_attribute not in USERNAME_ATTRIBUTES:
         raise RuntimeError(f"{source}: username_attribute must be one of {', '.join(USERNAME_ATTRIBUTES)}")
     if settings.authentication not in ('NTLM', 'SIMPLE'):

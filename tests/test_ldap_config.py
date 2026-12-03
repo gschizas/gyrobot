@@ -29,6 +29,11 @@ class LdapConfigTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             load_ldap_settings(self.dir / 'ldap.yml', self.dir / 'crowd.yml')
 
+    def test_unknown_suggest_kind(self):
+        (self.dir / 'ldap.yml').write_text(LDAP + "suggest_search: [mail, phone]\n")
+        with self.assertRaises(RuntimeError):
+            load_ldap_settings(self.dir / 'ldap.yml', self.dir / 'crowd.yml')
+
     def test_invalid_authentication(self):
         (self.dir / 'ldap.yml').write_text(LDAP + "authentication: KERBEROS\n")
         with self.assertRaises(RuntimeError):

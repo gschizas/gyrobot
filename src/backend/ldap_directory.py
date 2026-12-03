@@ -1,4 +1,6 @@
 """Active Directory lookups (people by login or email) used by the Crowd onboarding."""
+import logging
+import time
 from dataclasses import dataclass
 
 import ldap3
@@ -7,6 +9,8 @@ from ldap3.utils.conv import escape_filter_chars
 from backend.crowd_config import CrowdSettings, load_settings
 from backend.names import names_agree, romanize_greek, split_greek_name, title_case
 from backend.secret_store import get_secret
+
+logger = logging.getLogger('backend.ldap_directory')
 
 ATTRIBUTES = ['name', 'sAMAccountName', 'mail', 'givenName', 'sn', 'manager']
 
@@ -149,23 +153,47 @@ class LdapDirectory:
         found = self._search(f"(&(objectclass=person)(|(samaccountname={text}*)(name={text}*)(mail={text}*)))")
         return found[:limit]
 
-    def suggest_people(self, query: str, limit: int = 10) -> list[Person]:
-        """People matching the typed ``query`` for the email typeahead (empty until ``search_ready``)."""
-        if not search_ready(query, self.settings.ldap):
-            return []
+    def _suggest_clauses(self, text: str, query: str) -> dict[str, list[str]]:
+        """The filter clauses of each kind of typeahead search (see ``SUGGEST_KINDS``), keyed by kind."""
         ldap = self.settings.ldap
-        text = escape_filter_chars(query.strip().lower())
-        clauses = [f"(samaccountname={text}*)", f"(mail={text}*)", f"(givenname={text}*)", f"(sn={text}*)",
-                   f"(name={text}*)"]
+        clauses = {
+            'login': [f"(samaccountname={text}*)"], 'mail': [f"(mail={text}*)"],
+            'given_name': [f"(givenname={text}*)"], 'surname': [f"(sn={text}*)"], 'name': [f"(name={text}*)"],
+            'prefixed': [], 'greek': []}
         if not has_prefix(query, ldap):
             for prefix in ldap.email_prefixes:
-                clauses += [f"(samaccountname={escape_filter_chars(prefix)}{text}*)",
-                            f"(mail={escape_filter_chars(prefix)}{text}*)"]
+                clauses['prefixed'] += [f"(samaccountname={escape_filter_chars(prefix)}{text}*)",
+                                        f"(mail={escape_filter_chars(prefix)}{text}*)"]
         if ldap.greek_name_attribute:
             separator = escape_filter_chars(ldap.greek_name_separator)
-            clauses += [f"({ldap.greek_name_attribute}={text}*)", f"({ldap.greek_name_attribute}=*{separator}{text}*)"]
-        found = self._search(f"(&(objectclass=person)(mail=*)(|{''.join(clauses)}))")
-        return sorted(found, key=lambda p: p.login.lower())[:limit]
+            clauses['greek'] = [f"({ldap.greek_name_attribute}={text}*)",
+                                f"({ldap.greek_name_attribute}=*{separator}{text}*)"]
+        return clauses
+
+    def suggest_people(self, query: str, limit: int = 10) -> list[Person]:
+        """People matching the typed ``query`` for the email typeahead (empty until ``search_ready``).
+
+        Only the kinds listed in ``suggest_search`` are searched, in one query or (``suggest_separate``) one query per
+        kind. The time of each query is logged, to find the slow kinds.
+        """
+        ldap = self.settings.ldap
+        if not search_ready(query, ldap):
+            return []
+        clauses = self._suggest_clauses(escape_filter_chars(query.strip().lower()), query)
+        kinds = [k for k in ldap.suggest_search if clauses[k]]
+        groups = [[k] for k in kinds] if ldap.suggest_separate else [kinds]
+        found: dict[str, Person] = {}
+        for group in groups:
+            if not group:
+                continue
+            ldap_filter = f"(&(objectclass=person)(mail=*)(|{''.join(c for k in group for c in clauses[k])}))"
+            started = time.perf_counter()
+            people = self._search(ldap_filter)
+            logger.info(f"Typeahead search [{'+'.join(group)}] took {(time.perf_counter() - started) * 1000:.0f} ms "
+                        f"and found {len(people)} (query of {len(query.strip())} characters)")
+            for person in people:
+                found.setdefault(person.mail or person.login, person)
+        return sorted(found.values(), key=lambda p: p.login.lower())[:limit]
 
     def find_person(self, query: str) -> Person | None:
         """The single match for ``query``; ``None`` if there is none. Raises ``ValueError`` if ambiguous."""
