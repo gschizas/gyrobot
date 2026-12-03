@@ -5,7 +5,7 @@ from unittest import mock
 os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
 
 from backend.crowd_config import CrowdSettings, LdapSettings
-from backend.ldap_directory import LdapDirectory
+from backend.ldap_directory import LdapDirectory, search_ready
 
 SETTINGS = CrowdSettings(
     crowd_url='https://crowd.test/crowd',
@@ -92,6 +92,41 @@ class LdapDirectoryTest(unittest.TestCase):
             ldap.find_person('a@x.test')
         ldap, _ = directory([])
         self.assertIsNone(ldap.find_person('a@x.test'))
+
+
+PREFIXED = CrowdSettings(crowd_url='u', ldap=LdapSettings('s', 'b', 'd', email_prefixes=('v-', 'a-')))
+
+
+class SuggestTest(unittest.TestCase):
+    def test_waits_for_characters_after_a_prefix_only(self):
+        ldap = PREFIXED.ldap
+        ready = lambda text: search_ready(text, ldap)
+        self.assertFalse(ready('j'))
+        self.assertTrue(ready('jd'))
+        self.assertFalse(ready('v-'))
+        self.assertFalse(ready('v-j'))
+        self.assertTrue(ready('v-jd'))
+        self.assertTrue(ready('jdoe-d'))
+        self.assertTrue(ready('jdoe-dear@example.com'))
+
+    def test_unprefixed_text_also_searches_prefixed_logins(self):
+        ldap = LdapDirectory(PREFIXED, connection=mock.MagicMock(entries=[]))
+        ldap.suggest_people('jd')
+        flt = ldap.connection.search.call_args.args[1]
+        self.assertIn('(samaccountname=v-jd*)', flt)
+        self.assertIn('(mail=a-jd*)', flt)
+        ldap.suggest_people('v-jd')
+        self.assertNotIn('(samaccountname=v-v-jd*)', ldap.connection.search.call_args.args[1])
+
+    def test_too_short_does_not_query(self):
+        connection = mock.MagicMock(entries=[])
+        self.assertEqual([], LdapDirectory(PREFIXED, connection=connection).suggest_people('v-j'))
+        connection.search.assert_not_called()
+
+    def test_input_is_escaped(self):
+        ldap = LdapDirectory(PREFIXED, connection=mock.MagicMock(entries=[]))
+        ldap.suggest_people('a)(uid=*')
+        self.assertNotIn(')(uid=*', ldap.connection.search.call_args.args[1])
 
 
 if __name__ == '__main__':

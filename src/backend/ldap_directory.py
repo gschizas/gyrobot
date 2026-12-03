@@ -55,6 +55,28 @@ def _first(value) -> str:
     return str(value or '').strip()
 
 
+def _local_part(text: str) -> str:
+    return text.strip().lower().split('@', 1)[0]
+
+
+def has_prefix(text: str, ldap) -> bool:
+    """Whether ``text`` starts with one of the configured account prefixes (``v-`` in ``v-jdoe``)."""
+    local = _local_part(text)
+    return any(local.startswith(prefix) for prefix in ldap.email_prefixes)
+
+
+def search_ready(text: str, ldap) -> bool:
+    """Whether enough was typed to search: ``suggest_min_chars`` characters, counted after a known prefix.
+
+    A ``-`` that does not belong to a configured prefix (``jdoe-dear``) is an ordinary character.
+    """
+    local = _local_part(text)
+    for prefix in ldap.email_prefixes:
+        if local.startswith(prefix):
+            return len(local) - len(prefix) >= ldap.suggest_min_chars
+    return len(local) >= ldap.suggest_min_chars
+
+
 class LdapDirectory:
     def __init__(self, settings: CrowdSettings | None = None, connection=None):
         self.settings = settings or load_settings()
@@ -126,6 +148,24 @@ class LdapDirectory:
             return []
         found = self._search(f"(&(objectclass=person)(|(samaccountname={text}*)(name={text}*)(mail={text}*)))")
         return found[:limit]
+
+    def suggest_people(self, query: str, limit: int = 10) -> list[Person]:
+        """People matching the typed ``query`` for the email typeahead (empty until ``search_ready``)."""
+        if not search_ready(query, self.settings.ldap):
+            return []
+        ldap = self.settings.ldap
+        text = escape_filter_chars(query.strip().lower())
+        clauses = [f"(samaccountname={text}*)", f"(mail={text}*)", f"(givenname={text}*)", f"(sn={text}*)",
+                   f"(name={text}*)"]
+        if not has_prefix(query, ldap):
+            for prefix in ldap.email_prefixes:
+                clauses += [f"(samaccountname={escape_filter_chars(prefix)}{text}*)",
+                            f"(mail={escape_filter_chars(prefix)}{text}*)"]
+        if ldap.greek_name_attribute:
+            separator = escape_filter_chars(ldap.greek_name_separator)
+            clauses += [f"({ldap.greek_name_attribute}={text}*)", f"({ldap.greek_name_attribute}=*{separator}{text}*)"]
+        found = self._search(f"(&(objectclass=person)(mail=*)(|{''.join(clauses)}))")
+        return sorted(found, key=lambda p: p.login.lower())[:limit]
 
     def find_person(self, query: str) -> Person | None:
         """The single match for ``query``; ``None`` if there is none. Raises ``ValueError`` if ambiguous."""
