@@ -10,22 +10,73 @@
 Canonical teams are dash-separated hierarchies. A lookup tries the team itself, then each parent
 (``payments-backend-api`` -> ``payments-backend`` -> ``payments``), so a resource with coarser teams
 needs only one entry. ``github`` needs no entry: the canonical team is already its team.
-"""
-import pathlib
 
+The mapping lives in the ``team_mappings`` table (edited on the web UI's canonical teams page); while the table is
+empty the file is used instead. Changes reach other processes within ``CACHE_SECONDS``.
+"""
+import logging
+import os
+import pathlib
+import threading
+import time
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from backend.database import get_engine
+from backend.models.team_mapping import TeamMapping
 from bot_framework.yaml_wrapper import yaml
 
+logger = logging.getLogger(__name__)
+
 MAPPING_FILE = pathlib.Path('config') / 'team_mapping.yml'
+CACHE_SECONDS = 30  # how long another process may keep using a mapping edited through the web UI
 
 # Resources whose team is the canonical team itself unless the mapping says otherwise
 IDENTITY_RESOURCES = ('github',)
 
+_cache: tuple[float, dict] | None = None
+_cache_lock = threading.Lock()
 
-def _load() -> dict:
+
+def _load_file() -> dict:
     if not MAPPING_FILE.exists():
         return {}
     with MAPPING_FILE.open(encoding='utf-8') as f:
         return yaml.load(f) or {}
+
+
+def load_database() -> dict | None:
+    """The mapping stored in ``team_mappings`` as ``{resource: {canonical team: value}}``, or ``None`` when the
+    table is empty or unavailable (the file is used then). A single name is stored as a plain string."""
+    if not os.environ.get('DATABASE_URL'):
+        return None
+    try:
+        with Session(get_engine()) as session:
+            rows = session.scalars(select(TeamMapping).order_by(TeamMapping.resource, TeamMapping.canonical_team)).all()
+    except Exception as ex:
+        logger.warning(f"Could not read the team mapping from the database, using the file: {ex!r}")
+        return None
+    mapping: dict = {}
+    for row in rows:
+        teams = list(row.teams or [])
+        mapping.setdefault(row.resource, {})[row.canonical_team] = teams[0] if len(teams) == 1 else teams
+    return mapping or None
+
+
+def _load() -> dict:
+    global _cache
+    with _cache_lock:
+        if _cache is None or time.monotonic() - _cache[0] > CACHE_SECONDS:
+            database = load_database()
+            _cache = (time.monotonic(), database if database is not None else _load_file())
+        return _cache[1]
+
+
+def invalidate_cache() -> None:
+    global _cache
+    with _cache_lock:
+        _cache = None
 
 
 def normalize(team: str) -> str:
