@@ -29,6 +29,34 @@ class DatabaseMappingTest(unittest.TestCase):
             self.assertEqual(2, load.call_count)
 
 
+class OverviewTest(unittest.TestCase):
+    ENTRIES = [{'resource': 'crowd', 'canonical_team': 'payments', 'teams': ['dev-payments']},
+               {'resource': 'crowd', 'canonical_team': 'old-team', 'teams': ['x']},
+               {'resource': 'jetbrains', 'canonical_team': 'payments-backend', 'teams': ['pb']}]
+    TEAMS = [{'value': 'payments', 'depth': 1}, {'value': 'payments-backend', 'depth': 2},
+             {'value': 'platform', 'depth': 1}]
+
+    def test_direct_inherited_and_unmapped(self):
+        overview = team_mapping_admin.build_overview(self.TEAMS, self.ENTRIES)
+        self.assertEqual(['crowd', 'jetbrains'], overview['resources'])
+        rows = {r['team']: r['cells'] for r in overview['rows']}
+        self.assertEqual('direct', rows['payments']['crowd']['source'])
+        self.assertEqual('none', rows['payments']['jetbrains']['source'])
+        self.assertEqual(('inherited', 'payments', ['dev-payments']),
+                         tuple(rows['payments-backend']['crowd'][k] for k in ('source', 'from_team', 'teams')))
+        self.assertEqual('direct', rows['payments-backend']['jetbrains']['source'])
+        self.assertEqual('none', rows['platform']['crowd']['source'])
+
+    def test_entries_for_unknown_teams_are_stale(self):
+        overview = team_mapping_admin.build_overview(self.TEAMS, self.ENTRIES)
+        self.assertEqual(['old-team'], [e['canonical_team'] for e in overview['stale']])
+
+    def test_without_the_team_list_only_mapped_teams_are_shown(self):
+        overview = team_mapping_admin.build_overview([], self.ENTRIES)
+        self.assertEqual(['old-team', 'payments', 'payments-backend'], [r['team'] for r in overview['rows']])
+        self.assertEqual([], overview['stale'])
+
+
 class CleanTest(unittest.TestCase):
     def test_normalizes_and_deduplicates(self):
         self.assertEqual(('crowd', 'payments', ['a', 'b']),

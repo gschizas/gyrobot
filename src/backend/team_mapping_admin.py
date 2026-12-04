@@ -87,6 +87,41 @@ def list_history(limit: int = 200) -> list[dict]:
                     select(TeamMappingHistory).order_by(TeamMappingHistory.id.desc()).limit(limit))]
 
 
+def build_overview(teams: list[dict], entries: list[dict]) -> dict:
+    """What every canonical team resolves to, for the overview page.
+
+    ``teams`` are ``{'value', 'depth'}`` dicts in tree order (empty when the team list is unavailable, then only the
+    teams named by mappings are shown); ``entries`` come from :func:`list_entries`. Returns ``{'resources': [...],
+    'rows': [{'team', 'depth', 'cells': {resource: {'teams', 'source', 'from_team'}}}], 'stale': [...]}``, where
+    ``source`` is ``direct``, ``inherited`` (from the parent ``from_team``) or ``none``, and ``stale`` lists entries
+    for a canonical team that is not in ``teams``. The lookup is the one of :mod:`backend.team_mapping`.
+    """
+    by_resource: dict[str, dict[str, list[str]]] = {}
+    for e in entries:
+        by_resource.setdefault(e['resource'], {})[e['canonical_team']] = e['teams']
+    resources = sorted(by_resource) or ['crowd', 'jetbrains']
+    known = {team_mapping.normalize(t['value']) for t in teams}
+    rows_source = teams or [{'value': t, 'depth': t.count('-')}
+                            for t in sorted({e['canonical_team'] for e in entries})]
+    rows = []
+    for t in rows_source:
+        team = team_mapping.normalize(t['value'])
+        parts = team.split('-')
+        cells = {}
+        for resource in resources:
+            cell = {'teams': [], 'source': 'none', 'from_team': None}
+            for length in range(len(parts), 0, -1):
+                candidate = '-'.join(parts[:length])
+                if candidate in by_resource.get(resource, {}):
+                    cell = {'teams': by_resource[resource][candidate], 'from_team': candidate,
+                            'source': 'direct' if length == len(parts) else 'inherited'}
+                    break
+            cells[resource] = cell
+        rows.append({'team': team, 'depth': t['depth'], 'cells': cells})
+    stale = [e for e in entries if teams and e['canonical_team'] not in known]
+    return {'resources': resources, 'rows': rows, 'stale': stale}
+
+
 def import_file(changed_by: str) -> tuple[int, int]:
     """Loads ``config/team_mapping.yml`` into the table, returning ``(created, updated)`` counts."""
     created = updated = 0
@@ -97,3 +132,4 @@ def import_file(changed_by: str) -> tuple[int, int]:
             created += action == 'create'
             updated += action == 'update'
     return created, updated
+
