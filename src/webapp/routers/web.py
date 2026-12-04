@@ -290,9 +290,10 @@ def onboarding_form(request: Request, action: str):
     if not form:
         raise HTTPException(status.HTTP_404_NOT_FOUND)
     context = {'user': _current_user(request), 'action': action, **form}
+    placeholder = _github_email_placeholder()
+    context['fields'] = [{**f, 'placeholder': placeholder} if f.get('email') or f.get('type') is None
+                         and f['name'] == 'email' else f for f in form['fields']]
     if action == 'github':
-        context['fields'] = [{**f, 'placeholder': _github_email_placeholder()} if f['name'] == 'email' else f
-                             for f in form['fields']]
         context['team_tree'], context['team_tree_error'] = _github_team_tree()
         context['roles'] = [(r.key, r.display_name) for r in list_roles()]
     if action == 'crowd':
@@ -605,7 +606,8 @@ async def slack_unlinked_submit(request: Request):
 def crowd_bulk_form(request: Request):
     team_tree, team_tree_error = _crowd_group_tree()
     return templates.TemplateResponse(request, 'bulk_crowd.html', {
-        'user': _current_user(request), 'team_tree': team_tree, 'team_tree_error': team_tree_error})
+        'user': _current_user(request), 'team_tree': team_tree, 'team_tree_error': team_tree_error,
+        'email_placeholder': _github_email_placeholder()})
 
 
 @router.post('/onboarding/crowd/bulk', include_in_schema=False)
