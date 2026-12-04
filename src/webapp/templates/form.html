@@ -68,6 +68,12 @@ attachGithubUserValidation(document.getElementById('onboarding-form'),
                            "{{ request.url_for('github_validate_users') }}",
                            function () { return typeof teamsSelected !== 'function' || teamsSelected(); });
 </script>
+{% include "_ldap_verify.html" %}
+<script>
+attachLdapVerification(document.getElementById('onboarding-form'),
+                       "{{ request.url_for('ldap_verify_emails') }}?resource=github", null, undefined,
+                       {blocking: false, names: false, selector: 'input[name="email"]'});
+</script>
 {% endif %}
 
 {% if action == 'slack' %}

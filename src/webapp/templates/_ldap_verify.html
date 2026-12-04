@@ -4,7 +4,8 @@
     .crowd-status.ok { color: #1a7f37; }
     .crowd-status.not_found { color: #cf222e; }
     .crowd-status.already_onboarded { color: #8250df; }
-    .crowd-status.error { color: #9a6700; }
+    .crowd-status.error, .crowd-status.warning { color: #9a6700; }
+    .email-status { margin-left: 0.5rem; }
     .crowd-status.pending { color: #57606a; }
     .crowd-name { display: block; font-size: 0.85rem; margin-top: 0.15rem; }
     .crowd-name.editable { color: #9a6700; cursor: pointer; text-decoration: underline dotted; }
@@ -15,19 +16,33 @@
 // each one. When the Latin name does not agree with the romanized Greek one (the directory has mistakes), the
 // label can be clicked to edit the name; the edited name travels in the given_name/surname inputs of the row,
 // which are always submitted (empty = use the directory's name).
-//   attachLdapVerification(form, url[, beforeSubmit[, alreadyHas]])
+//   attachLdapVerification(form, url[, beforeSubmit[, alreadyHas[, options]]])
 // ``alreadyHas`` completes "person(s) already have ..." in the message (default: a Crowd user).
 // Rows may contain a .status-cell (compact status icon) and a .name-cell (where the name goes) and the
 // given_name/surname inputs; otherwise they are created under the email input.
-function attachLdapVerification(form, url, beforeSubmit, alreadyHas) {
-    const SELECTOR = 'input[name="email"], input[name="username"]';
+// ``options`` {blocking, names, selector}: blocking: false only advises (a status and the name after the email
+// input, "not found" is a warning, nothing is checked or blocked on submit, no name editing); selector replaces
+// the checked inputs (default: email and username).
+function attachLdapVerification(form, url, beforeSubmit, alreadyHas, options) {
+    const opts = Object.assign({ blocking: true, names: true,
+                                 selector: 'input[name="email"], input[name="username"]' }, options || {});
+    const SELECTOR = opts.selector;
     const TIMEOUT_MS = 30000;
-    const ICONS = { ok: '✔ ', not_found: '✖ ', already_onboarded: '🚫 ', error: '⚠ ' };
+    const ICONS = { ok: '✔ ', not_found: '✖ ', already_onboarded: '🚫 ', error: '⚠ ', warning: '⚠ ' };
     const state = new WeakMap(); // input -> {value, status}
 
     function scope(input) { return input.closest('tr') || form; }
 
     function parts(input) {
+        if (!opts.names) {
+            let status = input.nextElementSibling;
+            if (!status || !status.classList.contains('email-status')) {
+                status = document.createElement('span');
+                status.className = 'email-status';
+                input.insertAdjacentElement('afterend', status);
+            }
+            return { status: status, compact: false };
+        }
         const root = scope(input);
         const compact = !!root.querySelector('.status-cell');
         let status = root.querySelector('.status-cell');
@@ -67,8 +82,9 @@ function attachLdapVerification(form, url, beforeSubmit, alreadyHas) {
 
     function showStatus(input, kind, text) {
         const p = parts(input);
+        if (!opts.blocking && kind === 'not_found') kind = 'warning';
         const label = kind === 'pending' ? 'Checking...' : ICONS[kind] + text;
-        p.status.className = (p.compact ? 'status-cell ' : '') + 'crowd-status ' + kind;
+        p.status.className = (p.compact ? 'status-cell ' : '') + 'crowd-status ' + kind + (opts.names ? '' : ' email-status');
         p.status.textContent = p.compact ? (kind === 'pending' ? '⏳' : ICONS[kind].trim()) : label;
         p.status.title = label;
     }
@@ -77,6 +93,8 @@ function attachLdapVerification(form, url, beforeSubmit, alreadyHas) {
         const p = parts(input);
         p.status.textContent = '';
         p.status.title = '';
+        state.delete(input);
+        if (!opts.names) { p.status.className = 'email-status'; return; }
         p.label.textContent = '';
         p.label.className = 'crowd-name';
         p.label.hidden = false;
@@ -84,7 +102,6 @@ function attachLdapVerification(form, url, beforeSubmit, alreadyHas) {
         p.given.value = '';
         p.surname.value = '';
         p.edit.hidden = true;
-        state.delete(input);
     }
 
     function showName(input, result) {
@@ -145,8 +162,17 @@ function attachLdapVerification(form, url, beforeSubmit, alreadyHas) {
             if (!result) { clear(input); return; }
             if (result.mail) input.value = result.mail;
             state.set(input, { value: input.value.trim(), status: result.status });
+            if (!opts.names && result.status === 'ok' && result.mail) {
+                let text = (result.given_name + ' ' + result.surname).trim();
+                if (result.mismatch) {
+                    text += ' (the Greek name suggests ' +
+                            ((result.expected_given_name || '') + ' ' + (result.expected_surname || '')).trim() + ')';
+                }
+                showStatus(input, result.mismatch ? 'warning' : 'ok', text);
+                return;
+            }
             showStatus(input, result.status, result.status === 'ok' ? 'Found in the directory' : result.message);
-            if (result.mail) showName(input, result);
+            if (opts.names && result.mail) showName(input, result);
         });
     }
 
@@ -165,6 +191,8 @@ function attachLdapVerification(form, url, beforeSubmit, alreadyHas) {
     form.addEventListener('input', function (event) {
         if (event.target.matches(SELECTOR)) clear(event.target);
     });
+
+    if (!opts.blocking) return;
 
     form.addEventListener('submit', async function (event) {
         event.preventDefault();

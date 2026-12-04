@@ -125,6 +125,12 @@ poll();
     render();
 })();
 </script>
+{% include "_ldap_verify.html" %}
+<script>
+attachLdapVerification(document.querySelector('form'),
+                       "{{ request.url_for('ldap_verify_emails') }}?resource=any", null, undefined,
+                       {blocking: false, names: false, selector: 'input[name="email"]'});
+</script>
 {% elif job.status == 'done' %}
 <p>Every member has an email.</p>
 {% endif %}

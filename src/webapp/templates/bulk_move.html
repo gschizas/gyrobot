@@ -70,4 +70,10 @@ adding rows as needed.</p>
     attachTeamPicker(tbody);
 })();
 </script>
+{% include "_ldap_verify.html" %}
+<script>
+attachLdapVerification(document.getElementById('bulk-form'),
+                       "{{ request.url_for('ldap_verify_emails') }}?resource=any", null, undefined,
+                       {blocking: false, names: false, selector: 'input[name="email"]'});
+</script>
 {% endblock %}

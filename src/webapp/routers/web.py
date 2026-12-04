@@ -383,7 +383,7 @@ async def ldap_verify_emails(request: Request, resource: str = 'crowd'):
     """Check email addresses (or logins) in the LDAP directory, for the onboarding forms.
 
     Body: ``{"emails": [...]}``. ``resource`` (``crowd`` or ``jetbrains``) is the provision that makes a person
-    "already onboarded". Returns ``{"results": {<input>: {"status": "ok"|"not_found"|"already_onboarded"|
+    "already onboarded"; ``github`` and ``any`` only check the directory. Returns ``{"results": {<input>: {"status": "ok"|"not_found"|"already_onboarded"|
     "error", "mail", "given_name", "surname", "expected_given_name", "expected_surname", "mismatch", "message"}}}``.
     The expected names are the romanized Greek name; ``mismatch`` tells the form to offer editing the name.
     """
@@ -447,11 +447,13 @@ async def ldap_suggest(q: str = ''):
 VERIFY_RESOURCES = {  # resource -> (what the person already has, key of the provision data shown with it)
     'crowd': ('a Crowd user', 'username'),
     'jetbrains': ('a JetBrains license', 'team_name'),
+    'github': None,  # directory check only: never "already onboarded" (non-blocking forms)
+    'any': None,
 }
 
 
 def _check_directory_emails(emails: list[str], resource: str = 'crowd') -> dict[str, dict]:
-    already, data_key = VERIFY_RESOURCES[resource]
+    already, data_key = VERIFY_RESOURCES[resource] or (None, None)
     results: dict[str, dict] = {}
     try:
         directory = LdapDirectory()
@@ -473,7 +475,7 @@ def _check_directory_emails(emails: list[str], resource: str = 'crowd') -> dict[
                       'surname': person.last_name, 'expected_given_name': person.expected_first_name,
                       'expected_surname': person.expected_last_name, 'mismatch': person.name_mismatch}
             try:
-                account = get_account_by_email(person.mail)
+                account = get_account_by_email(person.mail) if already else None
                 existing = get_provision(account.id, resource) if account else None
                 if existing and existing.status in LIVE_STATUSES:
                     result.update(status='already_onboarded',

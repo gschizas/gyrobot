@@ -45,6 +45,10 @@ directory check. The search starts after `suggest_min_chars` characters, counted
 (`email_prefixes`, e.g. `v-`), so `v-j` waits but `jdoe-d` searches; plain `jd` also finds `v-jd`. Both settings are
 in `config/ldap.yml` (see `CROWD.md`).
 
+**Directory check on the other email fields.** The GitHub forms, the bulk move and the missing-emails page also check
+each address in the directory (`POST /onboarding/ldap/verify?resource=github|any`), but without blocking: an unknown
+address shows a warning, a found one shows the person's name, and the form can be submitted either way.
+
 | Page | Description |
 |---|---|
 | `/onboarding` | Dashboard of the available actions. |
