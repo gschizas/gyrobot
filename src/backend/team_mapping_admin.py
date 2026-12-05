@@ -87,14 +87,37 @@ def list_history(limit: int = 200) -> list[dict]:
                     select(TeamMappingHistory).order_by(TeamMappingHistory.id.desc()).limit(limit))]
 
 
+def flatten_tree(tree: dict) -> list[dict]:
+    """The team tree (``GitHubApi.build_team_tree``) in display order as ``{'value', 'depth', 'virtual'}`` dicts.
+
+    Unlike ``GitHubApi.flatten_team_tree`` this keeps the intermediate nodes that are not teams of their own
+    (``virtual``), so each team sits visibly under its real parent path. The synthetic ``GitHub`` node that
+    groups several top-level nodes is left out.
+    """
+    rows: list[dict] = []
+
+    def visit(node: dict, depth: int) -> None:
+        rows.append({'value': node['label'], 'depth': depth, 'virtual': not node.get('value')})
+        for child in node.get('children', []):
+            visit(child, depth + 1)
+
+    if not tree.get('value') and tree.get('label') == 'GitHub':
+        for child in tree.get('children', []):
+            visit(child, 0)
+    else:
+        visit(tree, 0)
+    return rows
+
+
 def build_overview(teams: list[dict], entries: list[dict]) -> dict:
     """What every canonical team resolves to, for the overview page.
 
-    ``teams`` are ``{'value', 'depth'}`` dicts in tree order (empty when the team list is unavailable, then only the
-    teams named by mappings are shown); ``entries`` come from :func:`list_entries`. Returns ``{'resources': [...],
-    'rows': [{'team', 'depth', 'cells': {resource: {'teams', 'source', 'from_team'}}}], 'stale': [...]}``, where
-    ``source`` is ``direct``, ``inherited`` (from the parent ``from_team``) or ``none``, and ``stale`` lists entries
-    for a canonical team that is not in ``teams``. The lookup is the one of :mod:`backend.team_mapping`.
+    ``teams`` are ``{'value', 'depth', 'virtual'}`` dicts in tree order (see :func:`flatten_tree`; empty when the team
+    list is unavailable, then only the teams named by mappings are shown); ``entries`` come from
+    :func:`list_entries`. Returns ``{'resources': [...], 'rows': [{'team', 'depth', 'virtual', 'cells': {resource:
+    {'teams', 'source', 'from_team'}}}], 'stale': [...]}``, where ``source`` is ``direct``, ``inherited`` (from the
+    parent ``from_team``) or ``none``, and ``stale`` lists entries for a canonical team that is not in ``teams``.
+    The lookup is the one of :mod:`backend.team_mapping`.
     """
     by_resource: dict[str, dict[str, list[str]]] = {}
     for e in entries:
@@ -117,7 +140,7 @@ def build_overview(teams: list[dict], entries: list[dict]) -> dict:
                             'source': 'direct' if length == len(parts) else 'inherited'}
                     break
             cells[resource] = cell
-        rows.append({'team': team, 'depth': t['depth'], 'cells': cells})
+        rows.append({'team': team, 'depth': t['depth'], 'virtual': t.get('virtual', False), 'cells': cells})
     stale = [e for e in entries if teams and e['canonical_team'] not in known]
     return {'resources': resources, 'rows': rows, 'stale': stale}
 

@@ -36,6 +36,16 @@ class OverviewTest(unittest.TestCase):
     TEAMS = [{'value': 'payments', 'depth': 1}, {'value': 'payments-backend', 'depth': 2},
              {'value': 'platform', 'depth': 1}]
 
+    def test_flatten_keeps_virtual_parents_and_drops_the_synthetic_root(self):
+        tree = {'label': 'GitHub', 'value': None, 'children': [
+            {'label': 'a', 'value': None, 'children': [{'label': 'a-b', 'value': 'a-b', 'children': []}]},
+            {'label': 'c', 'value': 'c', 'children': []}]}
+        self.assertEqual([('a', 0, True), ('a-b', 1, False), ('c', 0, False)],
+                         [(r['value'], r['depth'], r['virtual']) for r in team_mapping_admin.flatten_tree(tree)])
+        single = {'label': 'a', 'value': 'a', 'children': []}
+        self.assertEqual([('a', 0, False)],
+                         [(r['value'], r['depth'], r['virtual']) for r in team_mapping_admin.flatten_tree(single)])
+
     def test_direct_inherited_and_unmapped(self):
         overview = team_mapping_admin.build_overview(self.TEAMS, self.ENTRIES)
         self.assertEqual(['crowd', 'jetbrains'], overview['resources'])

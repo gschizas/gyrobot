@@ -24,11 +24,13 @@ GitHub needs no mapping, since the canonical team is already its team.</p>
     <tbody>
         {% for row in overview.rows %}
         <tr data-team="{{ row.team }}">
-            <td style="padding-left: {{ 0.6 + row.depth * 1.2 }}rem">{{ row.team }}</td>
+            <td style="padding-left: {{ 0.6 + row.depth * 1.2 }}rem">{{ row.team }}{% if row.virtual %} <span class="hint" title="Not a GitHub team of its own, only the parent of the teams below it">(virtual)</span>{% endif %}</td>
             {% for resource in overview.resources %}
             {% set cell = row.cells[resource] %}
-            <td data-unmapped="{{ '1' if cell.source == 'none' else '' }}">
-                {% if cell.source == 'none' %}
+            <td data-unmapped="{{ '1' if cell.source == 'none' and not row.virtual else '' }}">
+                {% if cell.source == 'none' and row.virtual %}
+                    <span class="hint">&mdash;</span>
+                {% elif cell.source == 'none' %}
                     <span class="warn" title="No {{ resource }} team is mapped to this canonical team or to a parent">&#9888; unmapped</span>
                 {% else %}
                     <span class="{{ 'hint' if cell.source == 'inherited' else '' }}"

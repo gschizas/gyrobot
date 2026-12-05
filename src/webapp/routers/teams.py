@@ -11,7 +11,6 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 
 from backend import permissions, team_mapping_admin
-from backend.github_api import GitHubApi
 from webapp.auth import current_user
 from webapp.capabilities import can_user
 from webapp.routers.web import _github_team_tree
@@ -50,7 +49,7 @@ def _lines(value: str) -> list[str]:
 async def teams_overview(request: Request, user: str = Depends(current_user)):
     flash = request.session.pop('flash', None)
     tree, tree_error = await run_in_threadpool(_github_team_tree)
-    teams = GitHubApi.flatten_team_tree(tree) if tree else []
+    teams = team_mapping_admin.flatten_tree(tree) if tree else []
     entries = await run_in_threadpool(team_mapping_admin.list_entries)
     return templates.TemplateResponse(request, 'teams.html', {
         'user': user, 'flash': flash, 'team_tree_error': tree_error, 'entries': entries,
