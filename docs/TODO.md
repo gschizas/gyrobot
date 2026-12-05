@@ -2,15 +2,15 @@
 
 ## Notifications for the Web UI / REST API
 
-`backend.notifications.notify()` currently only reaches the chat platform
+`backend.messaging.notifications.notify()` currently only reaches the chat platform
 (Slack/Mattermost), through the sender registered in `__main__.py`
 (`chat.get_notification_sender`). Background events such as GitHub invitation
 accepted/expired are not visible in the web UI or API. Options:
 
 - Persist notifications in a table (e.g. `notifications`: id, created_at, text, read)
   from `notify()`, and show them on the web dashboard (and a `GET /api/notifications` endpoint).
-- Support multiple senders in `backend.notifications` (chat, webhook, email via
-  `backend.email_logging`) instead of a single one.
+- Support multiple senders in `backend.messaging.notifications` (chat, webhook, email via
+  `backend.messaging.email_logging`) instead of a single one.
 - Add a webhook callback URL per OAuth2 client in `config/oauth2_clients.yml` so API
   consumers get pushed events.
 - Note: the web app can run in a separate process from the bot, so an in-memory
@@ -42,7 +42,7 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
    bad team / email domain raise `RuntimeError`. Return strings for all.
 5. **No tests**: add pytest coverage for `_parse_id_spec`, `convert_slack_emoji`,
    `flatten_team_tree` and the invitation expiry decision.
-6. **Single notification sender**: `backend.notifications.set_sender` supports only one sender
+6. **Single notification sender**: `backend.messaging.notifications.set_sender` supports only one sender
    and the web process has none (see the notifications section above).
 
 ## Planned features and design notes
@@ -183,7 +183,7 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
     `check_entra_credentials.py`, `compare_credentials.py` and `migrate_permissions.py` stay as they are).
 19. **Display names from the directory** (decided: `accounts.name` becomes the person's display name, see item 3).
     Work, in order:
-    1. Done: `backend/names.py` (Title Case with dashes and apostrophes, ISO 843 romanization with `romanize`) and the
+    1. Done: `backend/teams/names.py` (Title Case with dashes and apostrophes, ISO 843 romanization with `romanize`) and the
        Greek name read from `extensionAttribute10` (`GIVEN|SURNAME`, all caps) in `LdapDirectory`; `Person.name_mismatch`
        compares the Latin name with the romanized Greek one, since the AD names have mistakes.
     2. `onboard crowd`: new options `--given-name`/`--surname` (or `--display-name`) to override the directory
@@ -229,8 +229,8 @@ and `data/` files are told apart with `-<LOG_NAME>` suffixes. Decided, not start
 Scope:
 
 - One helper (e.g. `config_path(name)` / `data_path(name)`) replacing the hard-coded paths in `plugins.py`
-  (`plugins.yml` and the `requires_files` check), `backend/github_api.py`, `backend/email_domains.py`,
-  `backend/email_logging.py`, `backend/team_mapping.py`, `backend/configuration.py` (`read_config`,
+  (`plugins.yml` and the `requires_files` check), `backend/integrations/github_api.py`, `backend/people/email_domains.py`,
+  `backend/messaging/email_logging.py`, `backend/teams/team_mapping.py`, `backend/configuration.py` (`read_config`,
   `kubernetes_servers.yml`, `crowd_users.yml`), `backend/secret_store`, `webapp/config.py`,
   `commands/reddit/__init__.py` (`enhanced_crowd_control.yml`, which is also written at runtime),
   `commands/openshift/*` (cert files, cronjob stack, `docker_deploy.py`), `__main__.py` (`SHORTCUT_WORDS`),

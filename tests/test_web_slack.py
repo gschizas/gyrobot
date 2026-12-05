@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from starlette.datastructures import FormData
 
 from backend.accounts import Account, Provision
-from backend.slack_directory import SlackUser
+from backend.people.slack_directory import SlackUser
 from webapp import favicons, main
 from webapp.routers import web
 

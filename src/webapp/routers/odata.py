@@ -17,7 +17,8 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import and_, or_
 
-from backend import github_directory, github_history, permissions
+from backend import permissions
+from backend.integrations import github_history, github_directory
 from backend.configuration import user_allowed
 from webapp import config, odata
 from webapp.auth_oauth2 import decode_access_token, validate_client_credentials

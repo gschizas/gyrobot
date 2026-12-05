@@ -22,7 +22,7 @@ from backend.cli import gyrobot_env  # noqa: E402
 @click.command(help=__doc__.split('\n\n', 1)[0])
 @gyrobot_env
 def main() -> None:
-    from backend import team_mapping_admin
+    from backend.teams import team_mapping_admin
     created, updated = team_mapping_admin.import_file('import')
     print(f"{created} created, {updated} updated")
 

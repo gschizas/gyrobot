@@ -18,8 +18,8 @@ from tqdm import tqdm
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'src'))
 
 from backend.cli import gyrobot_env  # noqa: E402
-from backend.crowd_api import CrowdApi  # noqa: E402
-from backend.ldap_directory import LdapDirectory  # noqa: E402
+from backend.integrations.crowd_api import CrowdApi  # noqa: E402
+from backend.people.ldap_directory import LdapDirectory  # noqa: E402
 
 NO_MATCH, AMBIGUOUS, DIFFER, OK = 'no AD match', 'ambiguous AD match', 'CN and sAMAccountName differ', 'ok'
 INACTIVE, EXTERNAL = 'skipped: inactive in Crowd', 'skipped: email outside the mail domain'

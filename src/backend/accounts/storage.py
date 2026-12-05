@@ -16,7 +16,7 @@ from backend.accounts import Account, Provision
 from backend.database import get_engine
 from backend.models.accounts import AccountHistoryRow, AccountRow, MembershipRow, ProvisionHistoryRow, ProvisionRow, \
     RoleRow
-from backend.team_mapping import is_under
+from backend.teams.team_mapping import is_under
 
 if 'DATABASE_URL' not in os.environ:
     raise ImportError('DATABASE_URL not found in environment')
@@ -377,7 +377,7 @@ def list_team_members(team_prefix: Optional[str] = None) -> List[dict]:
     """People with their role per team, for the team ``team_prefix`` and the teams below it (all when empty).
 
     A person without a membership row appears under their main team (``accounts.team``) with no role, as in
-    ``backend.github_directory``. Ordered by team, then name.
+    ``backend.integrations.github_directory``. Ordered by team, then name.
     """
     with _session() as session:
         members = [{'account_id': account.id, 'name': account.name or '', 'email': account.primary_email,

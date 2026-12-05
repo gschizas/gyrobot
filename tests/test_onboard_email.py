@@ -1,9 +1,9 @@
 import datetime
 import unittest
 
-from backend.email_texts import DEFAULT_NAMES
-from backend.onboard_text import email_context, request_context
-from backend.outcomes import DONE, FAILED
+from backend.messaging.email_texts import DEFAULT_NAMES
+from backend.messaging.onboard_text import email_context, request_context
+from backend.messaging.outcomes import DONE, FAILED
 
 AFTERNOON = datetime.datetime(2025, 1, 1, 15)
 

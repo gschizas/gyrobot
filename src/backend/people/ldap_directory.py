@@ -6,11 +6,11 @@ from dataclasses import dataclass
 import ldap3
 from ldap3.utils.conv import escape_filter_chars
 
-from backend.crowd_config import CrowdSettings, load_settings
-from backend.names import names_agree, romanize_greek, split_greek_name, title_case
+from backend.integrations.crowd_config import CrowdSettings, load_settings
+from backend.teams.names import names_agree, romanize_greek, split_greek_name, title_case
 from backend.secret_store import get_secret
 
-logger = logging.getLogger('backend.ldap_directory')
+logger = logging.getLogger('backend.people.ldap_directory')
 
 ATTRIBUTES = ['name', 'sAMAccountName', 'mail', 'givenName', 'sn', 'manager']
 

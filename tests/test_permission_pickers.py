@@ -8,8 +8,9 @@ os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
 
 from fastapi.testclient import TestClient
 
-from backend import permission_admin, permissions
-from backend.ldap_directory import Person
+from backend import permissions
+from backend.permissions import admin
+from backend.people.ldap_directory import Person
 from webapp import main
 from webapp.routers import permissions as page
 
@@ -18,7 +19,7 @@ class MissingRulesTest(unittest.TestCase):
     def test_only_pairs_without_any_rule_are_missing(self):
         rules = [{'function_name': 'a:one', 'access': 'run'}, {'function_name': 'a:two', 'access': 'run'}]
         known = {('a:one', 'run'), ('a:two', 'approve'), ('b:three', 'run')}
-        self.assertEqual(permission_admin.missing_rules(rules, known),
+        self.assertEqual(admin.missing_rules(rules, known),
                          [{'function_name': 'a:two', 'access': 'approve'},
                           {'function_name': 'b:three', 'access': 'run'}])
 
@@ -37,7 +38,7 @@ class PickersTest(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def test_list_shows_missing_rules_with_an_add_link(self):
-        with mock.patch.object(permission_admin, 'list_rules', return_value=[]), \
+        with mock.patch.object(admin, 'list_rules', return_value=[]), \
                 mock.patch.object(page, '_known_rules', return_value={('x.y:z', 'default')}):
             text = self.client.get('/admin/permissions').text
         self.assertIn('x.y:z', text)
@@ -85,19 +86,19 @@ if __name__ == '__main__':
 
 class GroupsPageTest(PickersTest):
     def test_page_lists_groups(self):
-        with mock.patch.object(permission_admin, 'list_groups', return_value=[{'id': 1, 'name': 'devs', 'members': ['u1']}]):
+        with mock.patch.object(admin, 'list_groups', return_value=[{'id': 1, 'name': 'devs', 'members': ['u1']}]):
             text = self.client.get('/admin/permissions/groups').text
         self.assertIn('@devs', text)
         self.assertIn('u1', text)
 
     def test_save_normalises_name_and_members(self):
-        with mock.patch.object(permission_admin, 'save_group') as save:
+        with mock.patch.object(admin, 'save_group') as save:
             response = self.client.post('/admin/permissions/groups', data={'name': '@devs', 'members': 'U1\n\nJDoe\nU1'})
         self.assertEqual(response.status_code, 303)
         save.assert_called_once_with('devs', ['u1', 'jdoe'])
 
     def test_invalid_name_is_rejected(self):
-        with mock.patch.object(permission_admin, 'save_group') as save:
+        with mock.patch.object(admin, 'save_group') as save:
             self.client.post('/admin/permissions/groups', data={'name': 'bad name', 'members': 'u1'})
         save.assert_not_called()
 

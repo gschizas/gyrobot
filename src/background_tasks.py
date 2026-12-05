@@ -31,7 +31,7 @@ class BackgroundTaskManager:
         logger.info(f"Starting GitHub background check thread (interval: {interval_seconds}s)")
         
         def _github_check_loop():
-            from backend.github_api import GitHubApi
+            from backend.integrations.github_api import GitHubApi
 
             while self.running:
                 try:

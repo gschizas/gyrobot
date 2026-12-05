@@ -5,8 +5,8 @@ from unittest import mock
 os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
 
 from backend.accounts import Provision
-from backend.crowd_config import CrowdSettings, LdapSettings
-from backend.ldap_directory import Person
+from backend.integrations.crowd_config import CrowdSettings, LdapSettings
+from backend.people.ldap_directory import Person
 from backend.providers import crowd
 from backend.providers.base import ProvisionRequest
 

@@ -1,7 +1,7 @@
 """The email address of the person behind a chat, web or API request (to copy them on notification emails)."""
 import logging
 
-from backend.identities import slack_aliases
+from backend.accounts.identities import slack_aliases
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +29,8 @@ def requester_email(ctx) -> str | None:
 
 
 def _directory_email(login: str) -> str | None:
-    from backend.crowd_config import load_settings
-    from backend.ldap_directory import LdapDirectory
+    from backend.integrations.crowd_config import load_settings
+    from backend.people.ldap_directory import LdapDirectory
     directory = LdapDirectory(load_settings())
     try:
         person = directory.find_person(login)

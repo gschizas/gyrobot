@@ -36,15 +36,15 @@ from backend.cli import gyrobot_env  # noqa: E402
 
 
 def collect_domains(include_slack: bool) -> set[str]:
-    from backend.account_storage import get_all_accounts
-    from backend.email_domains import email_domain
+    from backend.accounts.storage import get_all_accounts
+    from backend.people.email_domains import email_domain
 
     emails: list[str] = []
     for account in get_all_accounts():
         emails.append(account.primary_email)
         emails.extend((account.metadata or {}).get('additional_emails') or [])
     if include_slack:
-        from backend.slack_directory import SlackDirectory
+        from backend.people.slack_directory import SlackDirectory
         emails.extend(user.email for user in SlackDirectory().list_users() if user.email)
     return {email_domain(email).lower() for email in emails if email and '@' in email}
 

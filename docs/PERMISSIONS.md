@@ -47,4 +47,4 @@ Both are themselves permission-checked.
   is removed from the rule or group.
   It previews by default, records rule changes in the history, and can be run
   again; run `permissions reload` in the chat bot afterwards. Chat users with a linked Slack account match a
-  login rule anyway (see `backend/identities.py`), so converting is optional.
+  login rule anyway (see `backend/accounts/identities.py`), so converting is optional.

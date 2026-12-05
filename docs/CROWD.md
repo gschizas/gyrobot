@@ -32,7 +32,7 @@ on Slack and routing approvals to them, which need a Slack lookup by email.
 
 ## Configuration
 
-`config/crowd.yml` (gitignored; see the docstring of `backend/crowd_config.py`):
+`config/crowd.yml` (gitignored; see the docstring of `backend/integrations/crowd_config.py`):
 
 ```yaml
 crowd_url: https://crowd.example.com/crowd

@@ -96,7 +96,7 @@ recipients in `config/email.yml` and to the person's manager (see the manager no
 requester and the approver in copy. The text is localized (see [LOCALIZATION.md](LOCALIZATION.md)).
 
 The "request queued" email of every gated command copies the requester. The requester's email is stored with the
-request in `approval_requests.meta` (migration 0010; `backend/requester.py`): Slack users through the account whose
+request in `approval_requests.meta` (migration 0010; `backend/accounts/requester.py`): Slack users through the account whose
 `slack` provision lists their member id (else their Slack profile), web users through the directory. API clients have
 no email, so nobody is copied for them.
 

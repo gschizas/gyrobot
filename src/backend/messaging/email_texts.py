@@ -6,7 +6,7 @@
       crowd: Example Crowd
       slack: Example Slack workspace
       jetbrains: the JetBrains license console
-    language: el        # language of the emails (default el); see backend.i18n
+    language: el        # language of the emails (default el); see backend.messaging.i18n
 """
 import datetime
 import pathlib

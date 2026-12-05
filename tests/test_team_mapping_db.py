@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from backend import team_mapping, team_mapping_admin
+from backend.teams import team_mapping, team_mapping_admin
 
 
 class DatabaseMappingTest(unittest.TestCase):

@@ -3,11 +3,11 @@ import re
 
 import click
 
-from backend.account_storage import get_account_by_email, list_roles, resolve_role, role_offered, save_role, \
+from backend.accounts.storage import get_account_by_email, list_roles, resolve_role, role_offered, save_role, \
     set_membership_role
 from backend.approval import requires_approval
 from backend.arguments import extract_email
-from backend.team_mapping import normalize
+from backend.teams.team_mapping import normalize
 from commands.extended_context import ExtendedContext
 
 if 'DATABASE_URL' not in os.environ:

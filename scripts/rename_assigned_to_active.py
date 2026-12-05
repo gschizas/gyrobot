@@ -25,7 +25,7 @@ from backend.cli import gyrobot_env  # noqa: E402
 @gyrobot_env
 def main(apply: bool) -> None:
     from sqlalchemy import func, select, update
-    from backend import account_storage as storage
+    from backend.accounts import storage as storage
     from backend.models.accounts import ProvisionHistoryRow, ProvisionRow
 
     with storage._session() as session, session.begin():

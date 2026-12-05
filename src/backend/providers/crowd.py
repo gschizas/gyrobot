@@ -11,14 +11,14 @@ import secrets
 
 from backend import bot_identity
 from backend.accounts import Provision
-from backend.bitbucket_api import BitbucketApi
-from backend.crowd_api import CrowdApi
-from backend.crowd_config import CrowdSettings, load_settings
-from backend.email_logging import send_email
-from backend.ldap_directory import LdapDirectory, Person
-from backend.outcomes import DONE, NOTHING, Outcome
+from backend.integrations.bitbucket_api import BitbucketApi
+from backend.integrations.crowd_api import CrowdApi
+from backend.integrations.crowd_config import CrowdSettings, load_settings
+from backend.messaging.email_logging import send_email
+from backend.people.ldap_directory import LdapDirectory, Person
+from backend.messaging.outcomes import DONE, NOTHING, Outcome
 from backend.providers.base import ProvisionRequest
-from backend.team_mapping import resolve_teams
+from backend.teams.team_mapping import resolve_teams
 
 EMAIL_SUBJECT = 'Your Atlassian account / Ο λογαριασμός σου στην Atlassian'
 

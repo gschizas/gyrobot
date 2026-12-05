@@ -10,7 +10,7 @@ import threading
 import time
 from typing import Optional
 
-from backend import account_storage
+from backend.accounts import storage as account_storage
 
 logger = logging.getLogger(__name__)
 

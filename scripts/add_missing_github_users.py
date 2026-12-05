@@ -44,7 +44,7 @@ def read_email_map(path: pathlib.Path) -> dict[str, str]:
 def diagnose_user(github, ses, login: str) -> None:
     """Print the raw GraphQL answer for one user's verified emails, org by org, errors included."""
     import json
-    from backend.github_api import GRAPHQL_URL
+    from backend.integrations.github_api import GRAPHQL_URL
 
     orgs = github.get_org_logins(ses)
     print(f"\nEnterprise organizations ({len(orgs)}): {', '.join(orgs)}")
@@ -113,8 +113,8 @@ def main(emails_file: pathlib.Path | None, apply: bool, user: str | None, user_e
         raise click.UsageError('--email is not an email address')
 
     env_name = os.environ['GYROBOT_ENV']
-    from backend import account_storage as storage
-    from backend.github_api import GitHubApi
+    from backend.accounts import storage as storage
+    from backend.integrations.github_api import GitHubApi
 
     manual = read_email_map(emails_file) if emails_file else {}
     if user_email:

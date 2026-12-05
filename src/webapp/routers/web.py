@@ -7,7 +7,6 @@ same ``onboard``/``offboard`` Click commands used by chat, via
 requesting identity (see ``backend.approval``/``backend.configuration``
 permission checks, matched against the ``$webui`` pseudo-channel).
 """
-import json
 import logging
 import re
 import threading
@@ -19,17 +18,17 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
-from backend.account_storage import LIVE_STATUSES, find_account_by_any_email, find_provisions_by_username, \
+from backend.accounts.storage import LIVE_STATUSES, find_account_by_any_email, find_provisions_by_username, \
     get_account_by_email, get_provision, list_accounts_with_provisions, list_reinvitable_github, list_roles, \
     list_team_members, role_offered, search_accounts
-from backend.crowd_api import CrowdApi
-from backend.email_domains import allowed_email_domains, email_domain, is_allowed_email
-from backend.github_api import GitHubApi
-from backend.jetbrains_api import JetBrainsApi
-from backend.ldap_directory import LdapDirectory, search_ready, verify_person
-from backend.slack_accounts import pending_deactivations, unlinked_members
-from backend.slack_directory import SlackDirectory
-from backend.team_mapping import normalize
+from backend.integrations.crowd_api import CrowdApi
+from backend.people.email_domains import allowed_email_domains, email_domain, is_allowed_email
+from backend.integrations.github_api import GitHubApi
+from backend.integrations.jetbrains_api import JetBrainsApi
+from backend.people.ldap_directory import LdapDirectory, search_ready, verify_person
+from backend.people.slack_accounts import pending_deactivations, unlinked_members
+from backend.people.slack_directory import SlackDirectory
+from backend.teams.team_mapping import normalize
 from webapp import config
 from webapp.auth import current_user, current_user_json, session_user
 from webapp.auth_ldap import ldap_authenticate

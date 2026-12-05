@@ -3,16 +3,16 @@ import os
 import click
 from treelib import Tree
 
-from backend.account_storage import LIVE_STATUSES, get_account_by_email, get_or_create_account, get_provision, \
+from backend.accounts.storage import LIVE_STATUSES, get_account_by_email, get_or_create_account, get_provision, \
     set_membership, set_provision_status
 from backend.approval import requires_approval
-from backend.crowd_api import CrowdApi
-from backend.crowd_config import load_settings
-from backend.ldap_directory import LdapDirectory
-from backend.manager import refresh_manager
-from backend.outcome_mail import note_onboarding
+from backend.integrations.crowd_api import CrowdApi
+from backend.integrations.crowd_config import load_settings
+from backend.people.ldap_directory import LdapDirectory
+from backend.accounts.manager import refresh_manager
+from backend.messaging.outcome_mail import note_onboarding
 from backend.providers import ProvisionRequest, PROVIDERS, RESOURCE_LABELS
-from backend.team_mapping import resolve_teams
+from backend.teams.team_mapping import resolve_teams
 from commands import DefaultCommandGroup
 from commands.extended_context import ExtendedContext
 

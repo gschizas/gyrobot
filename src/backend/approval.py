@@ -21,15 +21,15 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from backend import permissions
-from backend.account_storage import get_account_by_email
+from backend.accounts.storage import get_account_by_email
 from backend.configuration import user_allowed
 from backend.database import get_engine
-from backend.email_logging import send_email
-from backend.email_texts import system_names
+from backend.messaging.email_logging import send_email
+from backend.messaging.email_texts import system_names
 from backend.models.approval import ApprovalRequest
-from backend.onboard_text import email_context, request_context
-from backend.outcome_mail import ONBOARDING_KEY, send_outcome_notice
-from backend.requester import requester_email
+from backend.messaging.onboard_text import email_context, request_context
+from backend.messaging.outcome_mail import ONBOARDING_KEY, send_outcome_notice
+from backend.accounts.requester import requester_email
 from commands.extended_context import ExtendedContext
 
 if 'DATABASE_URL' not in os.environ:

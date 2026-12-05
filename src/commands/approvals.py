@@ -20,7 +20,7 @@ import click
 from backend.approval import (ACCESS_APPROVE, check_approval_security, execute_approved,
                               get, list_pending, set_decision, set_result,
                               _allow_self_approval, _notify_channel)
-from backend.email_logging import send_email_log
+from backend.messaging.email_logging import send_email_log
 from commands import gyrobot, ClickAliasedGroup
 from commands.extended_context import ExtendedContext
 

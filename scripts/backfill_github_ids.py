@@ -29,8 +29,8 @@ from backend.cli import gyrobot_env  # noqa: E402
 @click.option('--apply', is_flag=True, help='write to the database (default: preview only)')
 @gyrobot_env
 def main(apply: bool) -> None:
-    from backend import account_storage as storage
-    from backend.github_api import GitHubApi
+    from backend.accounts import storage as storage
+    from backend.integrations.github_api import GitHubApi
 
     github = GitHubApi()
     counts = {'updated': 0, 'already': 0, 'no_username': 0, 'not_found': 0, 'mismatch': 0, 'error': 0}

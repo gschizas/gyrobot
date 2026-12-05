@@ -8,9 +8,9 @@ from typing import Dict, Any, Iterable, Optional
 import jwt
 import requests
 
-from backend import email_domains
-from backend.account_storage import find_provisions_by_username, get_pending_provisions, get_account, set_provision_status
-from backend.notifications import notify
+from backend.people import email_domains
+from backend.accounts.storage import find_provisions_by_username, get_pending_provisions, get_account, set_provision_status
+from backend.messaging.notifications import notify
 from bot_framework.yaml_wrapper import yaml
 
 GITHUB_API_URL = "https://api.github.com"
@@ -844,9 +844,9 @@ class GitHubApi():
         Copies the requester and approver stored with the provision when the request was onboarded.
         """
         try:
-            from backend.email_texts import system_names
-            from backend.onboard_text import email_context
-            from backend.outcome_mail import send_notice
+            from backend.messaging.email_texts import system_names
+            from backend.messaging.onboard_text import email_context
+            from backend.messaging.outcome_mail import send_notice
             outcome = {'resource': 'github', 'label': 'GitHub', 'message': f"{username} added to {team}",
                        'status': 'done', 'kind': 'assigned', 'details': {'username': username, 'team': team}}
             email = data.get('email') or account.primary_email

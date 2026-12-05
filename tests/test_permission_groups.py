@@ -72,7 +72,7 @@ class ImpliedChannelTests(unittest.TestCase):
 
 class SlackAccountAliasTests(unittest.TestCase):
     def setUp(self):
-        from backend import identities
+        from backend.accounts import identities
         patcher = mock.patch.object(identities, '_cache', {'U75GJ52G1': frozenset({'jdoe@example.test', 'jdoe'})})
         patcher.start()
         self.addCleanup(patcher.stop)

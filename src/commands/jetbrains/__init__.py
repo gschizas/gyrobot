@@ -5,7 +5,7 @@ import os
 import click
 
 from backend.constants import TableFormat
-from backend.jetbrains_api import JetBrainsApi
+from backend.integrations.jetbrains_api import JetBrainsApi
 from commands import gyrobot, DefaultCommandGroup
 from commands.extended_context import ExtendedContext
 

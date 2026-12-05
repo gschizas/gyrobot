@@ -3,16 +3,16 @@ import os
 
 import click
 
-from backend.account_storage import LIVE_STATUSES, get_account_by_email, get_or_create_account, get_provision, \
+from backend.accounts.storage import LIVE_STATUSES, get_account_by_email, get_or_create_account, get_provision, \
     set_provision_status
 from backend.approval import requires_approval
-from backend.outcome_mail import note_onboarding
+from backend.messaging.outcome_mail import note_onboarding
 from backend.arguments import extract_email
-from backend.crowd_config import load_settings
-from backend.jetbrains_api import JetBrainsApi
-from backend.ldap_directory import LdapDirectory
+from backend.integrations.crowd_config import load_settings
+from backend.integrations.jetbrains_api import JetBrainsApi
+from backend.people.ldap_directory import LdapDirectory
 from backend.providers import ProvisionRequest, PROVIDERS, RESOURCE_LABELS
-from backend.team_mapping import resolve_team
+from backend.teams.team_mapping import resolve_team
 from commands.extended_context import ExtendedContext
 
 if 'DATABASE_URL' not in os.environ:

@@ -4,7 +4,8 @@ import pathlib
 
 from ruamel.yaml import YAML
 
-from backend import identities, permissions
+from backend import permissions
+from backend.accounts import identities
 
 # Cache for data/crowd_users.yml used by user_allowed() when resolving '@group'
 # permissions. Initialised here so the global lookup in user_allowed never hits an
@@ -64,7 +65,7 @@ def _read_config_core(env_var) -> tuple[dict, pathlib.Path]:
 
 def user_allowed(chat_team_name, chat_user_id, allowed_users):
     """Whether ``chat_user_id`` matches ``allowed_users`` (ids, ``*``, ``@group``); a Slack member id also matches
-    through the email or login of the account it is linked to (see :mod:`backend.identities`)."""
+    through the email or login of the account it is linked to (see :mod:`backend.accounts.identities`)."""
     if _id_allowed(chat_team_name, chat_user_id, allowed_users):
         return True
     return any(_id_allowed(chat_team_name, alias, allowed_users) for alias in identities.slack_aliases(chat_user_id))

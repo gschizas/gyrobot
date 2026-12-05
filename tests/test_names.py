@@ -1,6 +1,6 @@
 import unittest
 
-from backend.names import names_agree, romanize_greek, split_greek_name, title_case
+from backend.teams.names import names_agree, romanize_greek, split_greek_name, title_case
 
 
 class NamesTest(unittest.TestCase):

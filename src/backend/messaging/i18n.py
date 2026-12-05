@@ -9,7 +9,7 @@ from collections.abc import Callable
 
 from bot_framework.yaml_wrapper import yaml
 
-LOCALES_DIR = pathlib.Path(__file__).resolve().parent.parent.parent / 'locales'
+LOCALES_DIR = pathlib.Path(__file__).resolve().parents[3] / 'locales'
 CONFIG_FILE = pathlib.Path('config/email_texts.yml')
 DEFAULT_LANGUAGE = 'el'
 

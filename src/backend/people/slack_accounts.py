@@ -8,11 +8,11 @@ import datetime
 import logging
 import re
 
-from backend.account_storage import (
+from backend.accounts.storage import (
     add_additional_email, find_account_by_any_email, get_all_accounts, get_or_create_account, get_provision,
     get_provisions, set_provision_status
 )
-from backend.slack_directory import MEMBER_ID, SlackDirectory
+from backend.people.slack_directory import MEMBER_ID, SlackDirectory
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +99,7 @@ def pending_deactivations(directory: SlackDirectory | None = None) -> list[dict]
     ``id (email)`` text) and ``checked`` (False when Slack could not be asked, so the stored data is shown).
     A person whose accounts are all deactivated by now is closed (the provision becomes ``deprovisioned``).
     """
-    from backend.account_storage import get_account
+    from backend.accounts.storage import get_account
     from backend.providers.slack_provision import describe_accounts, find_accounts
     rows = []
     for provision in get_provisions('slack'):

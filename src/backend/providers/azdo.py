@@ -1,11 +1,11 @@
 """Azure DevOps provisioning (nothing to do).
 
 Users reach Azure DevOps through Entra ID, which is synchronised with Active Directory, so there is nothing to
-provision or remove here. The ``azdo`` provision is only a snapshot kept by ``backend.azdo_sync`` for reporting;
+provision or remove here. The ``azdo`` provision is only a snapshot kept by ``backend.integrations.azdo_sync`` for reporting;
 this module exists so that ``offboard`` knows the resource.
 """
 from backend.accounts import Provision
-from backend.outcomes import NOTHING, Outcome
+from backend.messaging.outcomes import NOTHING, Outcome
 from backend.providers.base import ProvisionRequest
 
 

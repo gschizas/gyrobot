@@ -1,6 +1,6 @@
 """Editing of the ``team_mappings`` table (used by the web UI's canonical teams page).
 
-Runtime lookups stay in :mod:`backend.team_mapping`. Every change is recorded in ``team_mappings_history`` in the
+Runtime lookups stay in :mod:`backend.teams.team_mapping`. Every change is recorded in ``team_mappings_history`` in the
 same transaction and invalidates this process's mapping cache (other processes catch up within
 ``team_mapping.CACHE_SECONDS``).
 """
@@ -9,7 +9,7 @@ import re
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend import team_mapping
+from backend.teams import team_mapping
 from backend.database import get_engine
 from backend.models.team_mapping import TeamMapping, TeamMappingHistory, TeamMappingHistoryTarget, TeamMappingTarget
 
@@ -134,7 +134,7 @@ def build_overview(teams: list[dict], entries: list[dict]) -> dict:
     :func:`list_entries`. Returns ``{'resources': [...], 'rows': [{'team', 'depth', 'virtual', 'cells': {resource:
     {'teams', 'source', 'from_team'}}}], 'stale': [...]}``, where ``source`` is ``direct``, ``inherited`` (from the
     parent ``from_team``) or ``none``, and ``stale`` lists entries for a canonical team that is not in ``teams``.
-    The lookup is the one of :mod:`backend.team_mapping`.
+    The lookup is the one of :mod:`backend.teams.team_mapping`.
     """
     by_resource: dict[str, dict[str, list[str]]] = {}
     for e in entries:

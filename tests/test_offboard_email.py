@@ -4,10 +4,10 @@ import unittest
 
 import jinja2
 
-from backend.email_texts import DEFAULT_NAMES, greeting
-from backend.i18n import translator
-from backend.offboard_text import email_context
-from backend.outcomes import DONE, FAILED, NOTHING, Outcome
+from backend.messaging.email_texts import DEFAULT_NAMES, greeting
+from backend.messaging.i18n import translator
+from backend.messaging.offboard_text import email_context
+from backend.messaging.outcomes import DONE, FAILED, NOTHING, Outcome
 
 TEMPLATES = pathlib.Path(__file__).parent.parent / 'email_templates'
 AFTERNOON = datetime.datetime(2025, 1, 1, 15)

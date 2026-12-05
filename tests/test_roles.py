@@ -9,7 +9,7 @@ os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
 from fastapi.testclient import TestClient
 
 from backend.models.accounts import RoleRow
-from backend.team_mapping import is_under
+from backend.teams.team_mapping import is_under
 from webapp import main
 from webapp.routers import web
 

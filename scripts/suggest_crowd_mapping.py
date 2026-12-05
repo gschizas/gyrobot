@@ -19,7 +19,7 @@ from tqdm import tqdm
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'src'))
 
 from backend.cli import gyrobot_env  # noqa: E402
-from backend.crowd_api import CrowdApi  # noqa: E402
+from backend.integrations.crowd_api import CrowdApi  # noqa: E402
 
 
 def tokens(name: str) -> list[str]:
@@ -50,7 +50,7 @@ def main(output, cutoff, limit):
     path = pathlib.Path(output)
     if path.exists():
         raise click.ClickException(f"{path} exists; refusing to overwrite it.")
-    from backend.github_api import GitHubApi  # needs DATABASE_URL, which the environment provides
+    from backend.integrations.github_api import GitHubApi  # needs DATABASE_URL, which the environment provides
     teams = [o['value'] for o in GitHubApi.flatten_team_tree(GitHubApi().build_team_tree())]
     groups = sorted(CrowdApi().get_groups())
     lines, matched = ['crowd:'], 0

@@ -1,8 +1,8 @@
 """Sending the onboarding/offboarding notices: to the configured recipients and the person's manager, copying the
 requester (kept with the approval request) and whoever approved it."""
-from backend.email_logging import configured_recipients, send_email
-from backend.manager import refresh_manager, stored_manager_email
-from backend.requester import requester_email
+from backend.messaging.email_logging import configured_recipients, send_email
+from backend.accounts.manager import refresh_manager, stored_manager_email
+from backend.accounts.requester import requester_email
 
 TEMPLATE = 'outcome_notice'
 ONBOARDING_KEY = '_onboarding'

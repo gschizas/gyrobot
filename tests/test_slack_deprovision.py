@@ -3,9 +3,9 @@ import types
 import unittest
 from unittest import mock
 
-from backend import slack_accounts
+from backend.people import slack_accounts
 from backend.providers import slack_provision
-from backend.slack_directory import SlackUser
+from backend.people.slack_directory import SlackUser
 
 CTX = types.SimpleNamespace(logger=logging.getLogger('test'))
 
@@ -62,7 +62,7 @@ class PendingTest(unittest.TestCase):
     def run_pending(self, directory, provision):
         account = types.SimpleNamespace(primary_email='a@x.com', name='A')
         with mock.patch.object(slack_accounts, 'get_provisions', return_value=[provision]), \
-                mock.patch('backend.account_storage.get_account', return_value=account), \
+                mock.patch('backend.accounts.storage.get_account', return_value=account), \
                 mock.patch.object(slack_accounts, 'set_provision_status') as set_status:
             return slack_accounts.pending_deactivations(directory), set_status
 

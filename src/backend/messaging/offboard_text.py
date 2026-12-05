@@ -1,7 +1,7 @@
-"""The sentences of the offboarding email, one per resource and outcome kind (see ``backend.outcomes``)."""
+"""The sentences of the offboarding email, one per resource and outcome kind (see ``backend.messaging.outcomes``)."""
 from collections.abc import Callable
 
-from backend.i18n import N_
+from backend.messaging.i18n import N_
 
 MESSAGES = {
     'github/removed': N_("User %(username)s was removed from %(github)s, so the GitHub Copilot license was revoked "
@@ -27,8 +27,8 @@ MESSAGES = {
 def email_context(outcomes: list[dict], names: dict[str, str], email: str, person: str,
                   language: str | None = None, now=None) -> dict:
     """Everything ``outcome_notice.html`` and the subject need, in one language."""
-    from backend.email_texts import greeting
-    from backend.i18n import translator
+    from backend.messaging.email_texts import greeting
+    from backend.messaging.i18n import translator
     gettext = translator(language)
     sentences = [(o['status'] == 'done', describe(o, names, email, gettext)) for o in outcomes]
     return {

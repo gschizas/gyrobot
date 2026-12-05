@@ -20,7 +20,7 @@ from tqdm import tqdm
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'src'))
 
 from backend.cli import gyrobot_env  # noqa: E402
-from backend.crowd_api import CrowdApi  # noqa: E402
+from backend.integrations.crowd_api import CrowdApi  # noqa: E402
 
 ATTRIBUTE = 'slack-user-id'
 
@@ -35,10 +35,10 @@ class _NoLookup:
 @click.option('--resolve', is_flag=True, help="Also look each id up in Slack to record its sign-in email.")
 @gyrobot_env
 def main(apply, resolve):
-    from backend import account_storage as storage
-    from backend import slack_accounts
-    from backend.slack_accounts import parse_member_id
-    from backend.slack_directory import SlackDirectory
+    from backend.accounts import storage as storage
+    from backend.people import slack_accounts
+    from backend.people.slack_accounts import parse_member_id
+    from backend.people.slack_directory import SlackDirectory
 
     crowd = CrowdApi()
     directory = SlackDirectory() if resolve else _NoLookup()

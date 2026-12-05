@@ -25,7 +25,7 @@ from backend.cli import gyrobot_env  # noqa: E402
 @click.option('--include-org-only', is_flag=True, help='also list members that are in an organization but in no team')
 @gyrobot_env
 def main(output: pathlib.Path | None, include_org_only: bool) -> None:
-    from backend.github_api import GitHubApi
+    from backend.integrations.github_api import GitHubApi
 
     github = GitHubApi()
     print('Reading the enterprise teams and members from GitHub...')

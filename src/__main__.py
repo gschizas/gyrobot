@@ -17,7 +17,7 @@ from backend.secret_store import environment_name, load_environment
 
 import chat.chat_wrapper
 import commands
-from backend.email_logging import send_email_log
+from backend.messaging.email_logging import send_email_log
 from background_tasks import init_background_tasks, shutdown_background_tasks
 from bot_framework.common import normalize_text
 from bot_framework.common import setup_logging
@@ -65,7 +65,7 @@ def init():
         shortcut_words = {}
 
     chat_obj = get_chat_wrapper(logger, trigger_words[0], handle_message)
-    from backend import notifications
+    from backend.messaging import notifications
     notifications.set_sender(get_notification_sender(bot_name))
     _init_reddit()
 

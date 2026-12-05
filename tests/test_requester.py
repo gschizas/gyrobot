@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from backend import requester
+from backend.accounts import requester
 
 
 def ctx(user_id, channel_name=None, profile_email=None):

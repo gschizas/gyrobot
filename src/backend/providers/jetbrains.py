@@ -4,8 +4,8 @@ A license belongs to a JetBrains *team* (a pool of seats). Provisioning takes a 
 deprovisioning revokes the user's licenses (JetBrains refuses while a license is under 30 days old).
 """
 from backend.accounts import Provision
-from backend.jetbrains_api import JetBrainsApi
-from backend.outcomes import DONE, NOTHING, Outcome
+from backend.integrations.jetbrains_api import JetBrainsApi
+from backend.messaging.outcomes import DONE, NOTHING, Outcome
 from backend.providers.base import ProvisionRequest
 
 

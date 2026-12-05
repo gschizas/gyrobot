@@ -68,7 +68,7 @@ def read_logins(path: pathlib.Path) -> list[str]:
 @click.option('--force', is_flag=True, help='Replace the output file if it exists.')
 @gyrobot_env
 def main(logins, logins_file, ldap_filter, limit, with_managers, output, force):
-    from backend.ldap_directory import LdapDirectory
+    from backend.people.ldap_directory import LdapDirectory
 
     logins = [*logins, *(read_logins(logins_file) if logins_file else [])]
     if not logins and not ldap_filter:

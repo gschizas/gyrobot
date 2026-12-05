@@ -5,8 +5,8 @@ from unittest import mock
 
 os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
 
-from backend import manager
-from backend.ldap_directory import Person
+from backend.accounts import manager
+from backend.people.ldap_directory import Person
 
 
 def person(mail, first='A', last='B', manager_dn=''):
@@ -53,7 +53,7 @@ class RefreshManagerTest(unittest.TestCase):
 
 class OffboardingNoticeTest(unittest.TestCase):
     def notify(self, recipients, stored):
-        from backend import outcome_mail
+        from backend.messaging import outcome_mail
         from commands import onboarding
         acct = account({'manager_email': stored} if stored else {})
         ctx = mock.Mock(obj={'_approval_request': {'meta': {'requester_email': 'req@x.test'}}})
@@ -80,7 +80,7 @@ class OffboardingNoticeTest(unittest.TestCase):
 
     def test_nobody_to_tell_sends_nothing_and_errors_are_swallowed(self):
         self.notify([], None).assert_not_called()
-        from backend import outcome_mail
+        from backend.messaging import outcome_mail
         from commands import onboarding
         with mock.patch.object(outcome_mail, 'refresh_manager', side_effect=OSError('x')):
             onboarding._notify_offboarding(mock.Mock(), account(), 'a@x.test', [])

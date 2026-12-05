@@ -5,8 +5,8 @@ so this finds every Slack account of the person (by member id and by each known 
 link to the workspace's admin page, for an administrator to finish by hand. The provision stays active until a
 later ``offboard`` finds every account deactivated, so the same command confirms the manual step.
 """
-from backend.outcomes import NOTHING, Outcome
-from backend.slack_directory import SlackDirectory, SlackUser
+from backend.messaging.outcomes import NOTHING, Outcome
+from backend.people.slack_directory import SlackDirectory, SlackUser
 
 
 def find_accounts(directory: SlackDirectory, emails: list[str], member_ids: list[str]) -> list[SlackUser]:

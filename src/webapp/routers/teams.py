@@ -12,9 +12,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from backend import permissions, team_mapping_admin
-from backend.crowd_api import CrowdApi
-from backend.jetbrains_api import JetBrainsApi
+from backend import permissions
+from backend.teams import team_mapping_admin
+from backend.integrations.crowd_api import CrowdApi
+from backend.integrations.jetbrains_api import JetBrainsApi
 from webapp.auth import current_user
 from webapp.capabilities import can_user
 from webapp.routers.web import _crowd_group_tree, _github_team_tree, _team_picker_context

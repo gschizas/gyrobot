@@ -43,7 +43,7 @@ ensure_commands_imported()
 
 def _register_notification_sender():
     """Let commands run from the web/API post to the chat platform (e.g. the approvals notify channel)."""
-    from backend import notifications
+    from backend.messaging import notifications
     from chat import get_notification_sender
     try:
         from backend import bot_identity

@@ -17,24 +17,23 @@ import pathlib
 
 import click
 
-from backend.account_storage import (
+from backend.accounts.storage import (
     find_account_by_any_email, find_accounts_by_login, find_provisions_by_username, get_account,
     get_account_provisions, get_provision_history,
-    get_or_create_account, get_account_by_email, set_provision_status, get_active_provisions
+    get_account_by_email, set_provision_status, get_active_provisions
 )
 from backend.accounts import Provision
 from backend.approval import requires_approval
 from backend.arguments import extract_email
-from backend.email_texts import system_names
-from backend.offboard_text import email_context
-from backend.outcomes import DONE, FAILED, NOTHING, Outcome
-from backend.manager import refresh_manager
-from backend.outcome_mail import note_onboarding, send_outcome_notice
+from backend.messaging.email_texts import system_names
+from backend.messaging.offboard_text import email_context
+from backend.messaging.outcomes import DONE, FAILED, NOTHING, Outcome
+from backend.accounts.manager import refresh_manager
+from backend.messaging.outcome_mail import note_onboarding, send_outcome_notice
 from backend.providers import PROVIDERS, RESOURCE_LABELS
 from backend.providers import slack_provision
-from backend.providers.base import ProvisionRequest
-from backend.slack_accounts import parse_member_id
-from backend import slack_accounts
+from backend.people.slack_accounts import parse_member_id
+from backend.people import slack_accounts
 from commands import DefaultCommandGroup, gyrobot
 from commands.extended_context import ExtendedContext
 

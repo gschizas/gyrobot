@@ -4,8 +4,8 @@ from unittest import mock
 
 os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
 
-from backend import crowd_api
-from backend.crowd_config import CrowdSettings
+from backend.integrations import crowd_api
+from backend.integrations.crowd_config import CrowdSettings
 
 
 class GroupTreeTest(unittest.TestCase):

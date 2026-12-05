@@ -10,7 +10,7 @@ from typing import Any, Optional
 
 import requests
 
-from backend.crowd_config import CrowdSettings, load_settings
+from backend.integrations.crowd_config import CrowdSettings, load_settings
 from backend.secret_store import get_secret
 
 USER_PAGE_SIZE = 500

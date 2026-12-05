@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Editing of the ``permission_rules`` table (used by the web UI's management page).
 
-Runtime resolution stays in :mod:`backend.permissions`. Every change made here is
+Runtime resolution stays in :mod:`backend.permissions.__iinit__`. Every change made here is
 recorded in ``permission_rules_history`` in the same transaction, and invalidates the
 in-process permission cache afterwards (other processes still need ``permissions reload``).
 """

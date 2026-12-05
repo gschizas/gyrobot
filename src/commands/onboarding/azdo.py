@@ -1,8 +1,8 @@
 """Azure DevOps reporting: how many users each canonical team has, and at which access level.
 
 Users come from Entra ID, so there is nothing to onboard or offboard; the commands only read Azure DevOps
-(see ``backend.azdo_api``), match people to accounts by email and keep a snapshot of each person's access level
-(``backend.azdo_sync``). See docs/AZURE_DEVOPS.md.
+(see ``backend.integrations.azdo_api``), match people to accounts by email and keep a snapshot of each person's access level
+(``backend.integrations.azdo_sync``). See docs/AZURE_DEVOPS.md.
 
 ``commands.onboarding`` attaches ``azdo_group`` and ``ado`` to ``onboard`` only if ``config/azdo.yml`` exists.
 """
@@ -11,13 +11,13 @@ from collections import Counter
 
 import click
 
-from backend.account_storage import add_additional_email, find_account_by_any_email, get_provision_history
+from backend.accounts.storage import add_additional_email, find_account_by_any_email, get_provision_history
 from backend.approval import requires_approval
 from backend.arguments import extract_email
-from backend.azdo_api import AzdoApi
-from backend.azdo_sync import NO_TEAM, UNKNOWN_TEAM, sync_members
+from backend.integrations.azdo_api import AzdoApi
+from backend.integrations.azdo_sync import NO_TEAM, UNKNOWN_TEAM, sync_members
 from backend.constants import TableFormat
-from backend.team_mapping import normalize
+from backend.teams.team_mapping import normalize
 from commands import ClickAliasedGroup
 from commands.extended_context import ExtendedContext
 

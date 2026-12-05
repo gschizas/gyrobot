@@ -24,9 +24,9 @@ from tqdm import tqdm
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'src'))
 
 from backend.cli import gyrobot_env  # noqa: E402
-from backend.crowd_api import CrowdApi, epoch_ms_to_iso  # noqa: E402
-from backend.ldap_directory import LdapDirectory  # noqa: E402
-from backend.names import title_case  # noqa: E402
+from backend.integrations.crowd_api import CrowdApi, epoch_ms_to_iso  # noqa: E402
+from backend.people.ldap_directory import LdapDirectory  # noqa: E402
+from backend.teams.names import title_case  # noqa: E402
 
 
 def account_name(person, crowd_user: dict) -> str:
@@ -43,7 +43,7 @@ def account_name(person, crowd_user: dict) -> str:
 @click.option('--include-external', is_flag=True, help='Also import users whose email is outside the mail domain.')
 @gyrobot_env
 def main(apply, include_external):
-    from backend import account_storage as storage
+    from backend.accounts import storage as storage
 
     crowd, ldap = CrowdApi(), LdapDirectory()
     suffix = '@' + ldap.settings.ldap.mail_domain.lower()

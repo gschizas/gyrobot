@@ -2,13 +2,13 @@ import os
 
 import click
 
-from backend.account_storage import LIVE_STATUSES, get_account_by_email, get_active_provisions, \
+from backend.accounts.storage import LIVE_STATUSES, get_account_by_email, get_active_provisions, \
     set_provision_status, update_account
 from backend.approval import requires_approval
 from backend.arguments import extract_email
-from backend.github_api import GitHubApi
+from backend.integrations.github_api import GitHubApi
 from backend.providers import PROVIDERS, RESOURCE_LABELS
-from backend.team_mapping import normalize, resolve_team, resolve_teams
+from backend.teams.team_mapping import normalize, resolve_team, resolve_teams
 from commands.extended_context import ExtendedContext
 
 if 'DATABASE_URL' not in os.environ:

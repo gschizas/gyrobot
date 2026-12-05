@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from backend.bitbucket_api import BitbucketApi
+from backend.integrations.bitbucket_api import BitbucketApi
 
 
 def page(values):

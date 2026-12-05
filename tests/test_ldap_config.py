@@ -2,7 +2,7 @@ import pathlib
 import tempfile
 import unittest
 
-from backend.ldap_config import load_ldap_settings
+from backend.people.ldap_config import load_ldap_settings
 
 LDAP = "server: ldap://ad\nsearch_base: DC=x\nmail_domain: x.com\nemail_prefixes: [V-, a-]\n"
 

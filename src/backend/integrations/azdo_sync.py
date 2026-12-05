@@ -5,9 +5,9 @@ once they are gone. Its history therefore shows when somebody's access level cha
 """
 import datetime
 
-from backend.account_storage import LIVE_STATUSES, get_all_accounts, get_provisions, set_provision_status
+from backend.accounts.storage import LIVE_STATUSES, get_all_accounts, get_provisions, set_provision_status
 from backend.accounts import Account
-from backend.azdo_api import AzdoApi
+from backend.integrations.azdo_api import AzdoApi
 
 UNKNOWN_TEAM = 'unknown'  # no account has the user's email
 NO_TEAM = '(no team)'  # the account has no canonical team

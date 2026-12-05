@@ -1,8 +1,8 @@
 import unittest
 from unittest import mock
 
-from backend import slack_accounts
-from backend.slack_directory import SlackUser
+from backend.people import slack_accounts
+from backend.people.slack_directory import SlackUser
 
 
 class ParseMemberIdTest(unittest.TestCase):

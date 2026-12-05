@@ -89,7 +89,7 @@ def validate(row: dict, default_status: str) -> tuple[dict | None, str | None]:
 @gyrobot_env
 @click.argument('file', type=click.Path(exists=True, dir_okay=False, path_type=pathlib.Path))
 def main(file: pathlib.Path, default_status: str, overwrite: bool, apply: bool) -> None:
-    from backend import account_storage as storage
+    from backend.accounts import storage as storage
 
     rows, errors = [], []
     for number, raw in enumerate(read_rows(file), start=2):

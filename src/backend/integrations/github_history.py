@@ -16,7 +16,7 @@ from sqlalchemy import BigInteger, ColumnElement, DateTime, String, cast, func, 
 from sqlalchemy.orm import Session
 
 from backend.database import get_engine
-from backend.github_directory import node_id
+from backend.integrations.github_directory import node_id
 from backend.models.accounts import AccountHistoryRow, AccountRow, MembershipRow, ProvisionHistoryRow, RoleRow
 
 FIELD_TYPES = {'Event': 'string', 'Login': 'string', 'GithubId': 'int', 'GlobalId': 'string', 'Email': 'string',

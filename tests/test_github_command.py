@@ -4,7 +4,7 @@ from unittest import mock
 
 os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
 
-from backend.ldap_directory import Person
+from backend.people.ldap_directory import Person
 from commands.onboarding import github as command
 
 PERSON = Person(cn='Alice Smith', login='asmith', mail='alice@x.test', first_name='Alice', last_name='Smith')

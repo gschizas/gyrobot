@@ -11,7 +11,7 @@ Example::
       help_links:
         - {title: Common git push errors, url: https://wiki.example.com/push-errors}
 
-The directory (LDAP) settings live in ``config/ldap.yml`` (see ``backend/ldap_config.py``); the ``ldap:`` block of
+The directory (LDAP) settings live in ``config/ldap.yml`` (see ``backend/people/ldap_config.py``); the ``ldap:`` block of
 this file is only read when that file is missing.
 
 The credentials are secrets (``backend.secret_store``): ``CROWD_USERNAME``/``CROWD_PASSWORD``,
@@ -21,7 +21,7 @@ The credentials are secrets (``backend.secret_store``): ``CROWD_USERNAME``/``CRO
 import pathlib
 from dataclasses import dataclass, field
 
-from backend.ldap_config import LdapSettings, load_ldap_settings
+from backend.people.ldap_config import LdapSettings, load_ldap_settings
 from bot_framework.yaml_wrapper import yaml
 
 __all__ = ['CONFIG_PATH', 'CrowdSettings', 'LdapSettings', 'WelcomeSettings', 'load_settings']

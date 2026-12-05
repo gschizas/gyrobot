@@ -6,7 +6,7 @@ import requests
 from treelib import Tree
 
 from backend import bot_identity
-from backend.account_storage import (find_account_by_any_email, find_provisions_by_any_username, find_provisions_by_github_id, get_account, get_account_by_email,
+from backend.accounts.storage import (find_account_by_any_email, find_provisions_by_any_username, find_provisions_by_github_id, get_account, get_account_by_email,
                                      get_provision, LIVE_STATUSES, REINVITABLE_STATUSES,
                                      find_provisions_by_username, get_last_status_times, get_or_create_account, get_pending_provisions,
                                      get_provisions, list_roles, rename_github_team, resolve_role, set_membership,
@@ -15,14 +15,14 @@ from backend.accounts import Provision
 from backend.approval import requires_approval
 from backend.arguments import extract_email
 from backend.constants import TableFormat
-from backend.email_domains import domain_in, is_allowed_email
-from backend.email_logging import send_email
-from backend.github_api import GitHubApi
-from backend.ldap_directory import verify_person
-from backend.manager import refresh_manager
-from backend.outcome_mail import note_onboarding, notice_contacts
+from backend.people.email_domains import domain_in, is_allowed_email
+from backend.messaging.email_logging import send_email
+from backend.integrations.github_api import GitHubApi
+from backend.people.ldap_directory import verify_person
+from backend.accounts.manager import refresh_manager
+from backend.messaging.outcome_mail import note_onboarding, notice_contacts
 from backend.providers import ProvisionRequest, PROVIDERS, RESOURCE_LABELS
-from backend.team_mapping import normalize
+from backend.teams.team_mapping import normalize
 from commands import DefaultCommandGroup
 from commands.extended_context import ExtendedContext
 from commands.team_columns import team_level_columns

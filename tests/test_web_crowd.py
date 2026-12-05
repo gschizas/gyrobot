@@ -8,8 +8,8 @@ os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
 
 from fastapi.testclient import TestClient
 
-from backend.jetbrains_api import JetBrainsTeam
-from backend.ldap_directory import Person
+from backend.integrations.jetbrains_api import JetBrainsTeam
+from backend.people.ldap_directory import Person
 from webapp import main
 from webapp.routers import web
 

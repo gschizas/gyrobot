@@ -4,7 +4,7 @@ from unittest import mock
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 
-from backend import team_mapping, team_mapping_admin
+from backend.teams import team_mapping, team_mapping_admin
 from backend.database import Base
 from backend.models import team_mapping as models
 

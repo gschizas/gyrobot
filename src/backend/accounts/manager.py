@@ -6,9 +6,9 @@ directory cannot be reached.
 """
 import logging
 
-from backend.account_storage import update_account
+from backend.accounts.storage import update_account
 from backend.accounts import Account
-from backend.ldap_directory import LdapDirectory, Person
+from backend.people.ldap_directory import LdapDirectory, Person
 
 logger = logging.getLogger(__name__)
 

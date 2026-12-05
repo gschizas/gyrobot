@@ -1,7 +1,7 @@
 """The sentences of the onboarding emails: the request notice and the outcome of each resource (see
-``backend.outcomes``). Same mechanism as ``offboard_text``."""
-from backend.i18n import N_
-from backend.offboard_text import describe
+``backend.messaging.outcomes``). Same mechanism as ``offboard_text``."""
+from backend.messaging.i18n import N_
+from backend.messaging.offboard_text import describe
 
 MESSAGES = {
     'github/invited': N_("An invitation to %(github)s, with the GitHub Copilot Business license, was sent to "
@@ -21,8 +21,8 @@ MESSAGES = {
 
 
 def _base(language, now):
-    from backend.email_texts import greeting
-    from backend.i18n import translator
+    from backend.messaging.email_texts import greeting
+    from backend.messaging.i18n import translator
     gettext = translator(language)
     return gettext, greeting(gettext, now)
 

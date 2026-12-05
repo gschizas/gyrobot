@@ -4,9 +4,9 @@ from unittest import mock
 
 os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
 
-from backend import crowd_api
-from backend.crowd_api import CrowdApi, CrowdError
-from backend.crowd_config import CrowdSettings, LdapSettings
+from backend.integrations import crowd_api
+from backend.integrations.crowd_api import CrowdApi, CrowdError
+from backend.integrations.crowd_config import CrowdSettings, LdapSettings
 
 SETTINGS = CrowdSettings(
     crowd_url='https://crowd.test/crowd', directory_id=7, group_prefixes=('team-', 'ext-'),

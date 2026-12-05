@@ -109,7 +109,7 @@ class Resolver:
 
 def provision_owners() -> dict[str, list[tuple[str, str]]]:
     """``{slack id: [(account email, provision status)]}`` from the ``member_ids`` of the Slack provisions."""
-    from backend import account_storage
+    from backend.accounts import storage as account_storage
     emails = {a.id: a.primary_email for a in account_storage.get_all_accounts() if a.primary_email}
     owners: dict[str, list[tuple[str, str]]] = {}
     for provision in account_storage.get_provisions('slack'):
@@ -123,9 +123,9 @@ def provision_owners() -> dict[str, list[tuple[str, str]]]:
 
 def rule_names() -> dict[str, str]:
     """``{slack id: name}`` from the ``extra.meta.user_info`` that ``migrate_permissions.py`` recorded."""
-    from backend import permission_admin
+    from backend.permissions import admin
     names = {}
-    for rule in permission_admin.list_rules():
+    for rule in admin.list_rules():
         for user_id, info in ((rule['extra'] or {}).get('meta') or {}).get('user_info', {}).items():
             if name := (info or {}).get('name'):
                 names.setdefault(user_id, name)
@@ -136,26 +136,26 @@ def rule_names() -> dict[str, str]:
 @click.option('--apply', is_flag=True, help='Write to the database (default: preview only).')
 @gyrobot_env
 def main(apply):
-    from backend import permission_admin
-    from backend.ldap_directory import LdapDirectory
-    from backend.slack_directory import SlackDirectory
+    from backend.permissions import admin
+    from backend.people.ldap_directory import LdapDirectory
+    from backend.people.slack_directory import SlackDirectory
 
     resolver = Resolver(SlackDirectory(), LdapDirectory(), rule_names(), provision_owners())
     places: Counter = Counter()
 
-    for rule in tqdm(permission_admin.list_rules(), desc='Rules', unit='rule'):
+    for rule in tqdm(admin.list_rules(), desc='Rules', unit='rule'):
         users, found = convert_entries(rule['users'], resolver)
         places.update(found.keys())
         if apply and users != rule['users']:
-            permission_admin.update_rule(
+            admin.update_rule(
                 rule['id'], rule['function_name'], rule['environment'], rule['access'], users, rule['channels'],
                 rule['extra'], CHANGED_BY)
 
-    for group in permission_admin.list_groups():
+    for group in admin.list_groups():
         members, found = convert_entries(group['members'], resolver)
         places.update(found.keys())
         if apply and members != group['members']:
-            permission_admin.save_group(group['name'], members)
+            admin.save_group(group['name'], members)
 
     converted = removed = unresolved = 0
     for member_id, count in sorted(places.items()):

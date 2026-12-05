@@ -14,7 +14,7 @@ license/team id. A person with a deprovisioned (or otherwise not live) provision
 and so is a person holding several licenses (the first is recorded). JetBrains does not say when a license was
 assigned, so the import date is used.
 
-Emails outside ``allowed_email_domains`` (see ``backend/email_domains.py``) never get an account of their own.
+Emails outside ``allowed_email_domains`` (see ``backend/people/email_domains.py``) never get an account of their own.
 Such a license is attached to an existing account when its email is already one of that account's
 ``additional_emails``, or when --map names the account:
 
@@ -126,10 +126,10 @@ def main(apply: bool, map_file: str | None, email_map_file: str | None, team_map
         if target and pathlib.Path(target).exists():
             sys.exit(f"{target} already exists; delete it first so a filled-in file is never overwritten")
 
-    from backend import account_storage as storage
-    from backend.email_domains import allowed_email_domains, is_allowed_email
-    from backend.jetbrains_api import JetBrainsApi
-    from backend.team_mapping import mapped_teams, resolve_team
+    from backend.accounts import storage as storage
+    from backend.people.email_domains import allowed_email_domains, is_allowed_email
+    from backend.integrations.jetbrains_api import JetBrainsApi
+    from backend.teams.team_mapping import mapped_teams, resolve_team
 
     mapping = read_mapping(map_file) if map_file else {}
     domains = allowed_email_domains()

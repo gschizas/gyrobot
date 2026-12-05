@@ -6,8 +6,8 @@ See backend/github_sdk.py for an authenticated requests.Session pattern.
 """
 from backend.accounts import Provision
 from backend.providers.base import ProvisionRequest
-from backend.github_api import GitHubApi
-from backend.outcomes import DONE, NOTHING, Outcome
+from backend.integrations.github_api import GitHubApi
+from backend.messaging.outcomes import DONE, NOTHING, Outcome
 
 def provision(ctx, account: ProvisionRequest) -> str:
     # TODO: assign a Copilot seat via the GitHub Copilot billing API.

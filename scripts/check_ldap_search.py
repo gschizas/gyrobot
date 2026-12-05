@@ -19,7 +19,7 @@ from ldap3.utils.conv import escape_filter_chars
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'src'))
 
 from backend.cli import gyrobot_env  # noqa: E402
-from backend.ldap_directory import LdapDirectory  # noqa: E402
+from backend.people.ldap_directory import LdapDirectory  # noqa: E402
 
 PERSON = '(objectclass=person)'
 

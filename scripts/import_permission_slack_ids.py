@@ -50,12 +50,12 @@ def permission_user_info() -> dict[str, str]:
 @click.option('--resolve', is_flag=True, help="Also look each id up in Slack to record its sign-in email.")
 @gyrobot_env
 def main(apply, resolve):
-    from backend import account_storage as storage
-    from backend import slack_accounts
-    from backend.email_domains import allowed_email_domains
-    from backend.names import names_agree
-    from backend.slack_accounts import parse_member_id
-    from backend.slack_directory import SlackDirectory
+    from backend.accounts import storage as storage
+    from backend.people import slack_accounts
+    from backend.people.email_domains import allowed_email_domains
+    from backend.teams.names import names_agree
+    from backend.people.slack_accounts import parse_member_id
+    from backend.people.slack_directory import SlackDirectory
 
     directory = SlackDirectory() if resolve else _NoLookup()
     domains = allowed_email_domains()
