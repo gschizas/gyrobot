@@ -17,6 +17,7 @@ Greyed-out entries are not available to you.</p>
     <li>{{ action_link('github_reinvite', request.url_for('reinvite_form'), 'Reinvite GitHub users whose invitation expired') }}</li>
     <li>{{ action_link('onboard_role', request.url_for('roles_page'), 'Roles of team members (filter by canonical team)') }}</li>
     <li>{{ action_link('onboard_role_save', request.url_for('role_definitions_page'), 'Role definitions') }}</li>
+    <li><a href="{{ request.url_for('teams_overview') }}">Canonical teams and their Crowd/JetBrains mapping</a></li>
 </ul>
 {% set manage = can(request, 'webapp.routers.permissions:manage') %}
 <p><a href="{{ request.url_for('users_page') }}">All users and their provisions</a></p>

@@ -30,7 +30,7 @@ from webapp.auth import LoginRequired, login_redirect
 from webapp.bootstrap import ensure_commands_imported
 from webapp.config import session_secret
 from webapp.logging_setup import setup_logging
-from webapp.routers import api, odata, permissions, web
+from webapp.routers import api, odata, permissions, teams, web
 
 setup_logging()
 
@@ -99,6 +99,7 @@ def static_file(path: str):
 
 app.add_exception_handler(LoginRequired, login_redirect)
 app.include_router(web.public_router)
+app.include_router(teams.router)  # before web.router, whose /onboarding/{action} would match /onboarding/teams
 app.include_router(web.router)
 app.include_router(web.json_router)
 app.include_router(permissions.router)

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Canonical teams - GyroBot{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Canonical teams</h1>
+{% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
+{% if team_tree_error %}<div class="error">{{ team_tree_error }}</div>{% endif %}
+<p>The canonical team is the GitHub team slug. Each resource below shows the team a canonical team maps to there.
+A value in grey is inherited from a parent canonical team (<code>payments-backend</code> uses the entry of
+<code>payments</code> when it has none of its own); a warning means nothing maps at all.
+GitHub needs no mapping, since the canonical team is already its team.</p>
+<p>
+    <input type="search" id="filter" placeholder="Filter by team" size="30">
+    <label class="inline-check"><input type="checkbox" id="only-unmapped"> only teams missing a mapping</label>
+    <span id="count" class="hint"></span>
+</p>
+<table id="overview">
+    <thead>
+        <tr>
+            <th>Canonical team</th>
+            {% for resource in overview.resources %}<th>{{ resource }}</th>{% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in overview.rows %}
+        <tr data-team="{{ row.team }}">
+            <td style="padding-left: {{ 0.6 + row.depth * 1.2 }}rem">{{ row.team }}</td>
+            {% for resource in overview.resources %}
+            {% set cell = row.cells[resource] %}
+            <td data-unmapped="{{ '1' if cell.source == 'none' else '' }}">
+                {% if cell.source == 'none' %}
+                    <span class="warn" title="No {{ resource }} team is mapped to this canonical team or to a parent">&#9888; unmapped</span>
+                {% else %}
+                    <span class="{{ 'hint' if cell.source == 'inherited' else '' }}"
+                          {% if cell.source == 'inherited' %}title="Inherited from {{ cell.from_team }}"{% endif %}>{{ cell.teams | join(', ') }}</span>
+                {% endif %}
+                {% if can_edit and cell.source != 'direct' %}
+                <a href="{{ request.url_for('teams_edit_form') }}?resource={{ resource | urlencode }}&amp;team={{ row.team | urlencode }}">{{ 'override' if cell.source == 'inherited' else 'add' }}</a>
+                {% endif %}
+            </td>
+            {% endfor %}
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ overview.resources | length + 1 }}">No canonical teams to show.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% if overview.stale %}
+<h2>Mappings for teams that no longer exist</h2>
+<p class="hint">These canonical teams are not in the GitHub team list any more (renamed or deleted); check them.</p>
+<ul>
+    {% for e in overview.stale %}
+    <li><code>{{ e.resource }}</code>: {{ e.canonical_team }} &rarr; {{ e.teams | join(', ') }}</li>
+    {% endfor %}
+</ul>
+{% endif %}
+
+<h2>Mapping entries</h2>
+<table>
+    <thead><tr><th>Resource</th><th>Canonical team</th><th>Maps to</th><th>Changed</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+        {% for e in entries %}
+        <tr>
+            <td>{{ e.resource }}</td>
+            <td>{{ e.canonical_team }}</td>
+            <td>{{ e.teams | join(', ') }}</td>
+            <td class="nowrap">{{ e.updated_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            {% if can_edit %}
+            <td class="nowrap">
+                <a href="{{ request.url_for('teams_edit_form') }}?resource={{ e.resource | urlencode }}&amp;team={{ e.canonical_team | urlencode }}">Edit</a>
+                <form method="post" action="{{ request.url_for('teams_delete') }}" class="inline"
+                      onsubmit="return confirm('Delete this mapping?');">
+                    <input type="hidden" name="resource" value="{{ e.resource }}">
+                    <input type="hidden" name="team" value="{{ e.canonical_team }}">
+                    <button type="submit" class="remove-row">Delete</button>
+                </form>
+            </td>
+            {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ 5 if can_edit else 4 }}">The table is empty, so <code>config/team_mapping.yml</code> is still in use.
+            Load it with <code>scripts/import_team_mapping.py</code>.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% if can_edit %}<p><a href="{{ request.url_for('teams_edit_form') }}">Add a mapping</a> &middot;
+{% else %}<p class="hint">Changing the mapping needs the permission rule <code>webapp.routers.teams:manage</code>. &middot;
+{% endif %}<a href="{{ request.url_for('teams_history') }}">Change history</a></p>
+<p><a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a></p>
+<style>
+    .warn { color: #9a6700; }
+    .inline-check { display: inline; font-weight: normal; margin-left: 1rem; }
+</style>
+<script>
+(function () {
+    const rows = Array.from(document.querySelectorAll('#overview tbody tr[data-team]'));
+    const filter = document.getElementById('filter');
+    const onlyUnmapped = document.getElementById('only-unmapped');
+    function render() {
+        const q = filter.value.trim().toLowerCase();
+        let shown = 0;
+        rows.forEach(function (row) {
+            const visible = (!q || row.dataset.team.includes(q)) &&
+                (!onlyUnmapped.checked || row.querySelector('td[data-unmapped="1"]'));
+            row.style.display = visible ? '' : 'none';
+            if (visible) shown++;
+        });
+        document.getElementById('count').textContent = shown + ' of ' + rows.length + ' shown';
+    }
+    filter.addEventListener('input', render);
+    onlyUnmapped.addEventListener('change', render);
+    render();
+})();
+</script>
+{% endblock %}

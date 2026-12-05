@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Team mapping history - GyroBot{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Team mapping history</h1>
+<table>
+    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Resource / canonical team</th><th>Before</th><th>After</th></tr></thead>
+    <tbody>
+    {% for e in entries %}
+    <tr>
+        <td class="nowrap">{{ e.changed_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+        <td>{{ e.changed_by }}</td>
+        <td>{{ e.action }}</td>
+        <td><code>{{ e.resource }}</code> / {{ e.canonical_team }}</td>
+        <td><pre>{{ e.before | tojson if e.before is not none else '' }}</pre></td>
+        <td><pre>{{ e.after | tojson if e.after is not none else '' }}</pre></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6">No changes recorded yet.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+<p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
+{% endblock %}

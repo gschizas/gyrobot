@@ -1,0 +1,57 @@
+import os
+import unittest
+from datetime import datetime
+from unittest import mock
+
+os.environ.setdefault('WEBAPP_SESSION_SECRET', 'test-secret')
+
+from fastapi.testclient import TestClient
+
+import webapp.auth
+from webapp import main
+from webapp.routers import teams
+
+TREE = {'label': 'root', 'value': None, 'children': [
+    {'label': 'payments', 'value': 'payments', 'children': [
+        {'label': 'payments-backend', 'value': 'payments-backend', 'children': []}]},
+    {'label': 'platform', 'value': 'platform', 'children': []}]}
+ENTRIES = [{'id': 1, 'resource': 'crowd', 'canonical_team': 'payments', 'teams': ['dev-payments'],
+            'updated_at': datetime(2026, 12, 4, 22, 0)}]
+
+
+class TeamsPageTest(unittest.TestCase):
+    def setUp(self):
+        main.app.dependency_overrides[webapp.auth.current_user] = lambda: 'bob'
+        self.addCleanup(main.app.dependency_overrides.clear)
+        self.client = TestClient(main.app, base_url='http://localhost')
+        patches = [mock.patch.object(teams, '_github_team_tree', return_value=(TREE, None)),
+                   mock.patch.object(teams.team_mapping_admin, 'list_entries', return_value=ENTRIES)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def get(self, can_edit):
+        with mock.patch.object(teams, 'can_user', return_value=can_edit), \
+                mock.patch('webapp.capabilities.can_user', return_value=can_edit):
+            return self.client.get('/onboarding/teams')
+
+    def test_everyone_sees_the_overview_and_the_inherited_value(self):
+        response = self.get(False)
+        self.assertEqual(200, response.status_code)
+        self.assertIn('payments-backend', response.text)
+        self.assertIn('Inherited from payments', response.text)
+        self.assertIn('unmapped', response.text)
+        self.assertNotIn('Add a mapping', response.text)
+
+    def test_editors_get_the_edit_links(self):
+        self.assertIn('Add a mapping', self.get(True).text)
+
+    def test_editing_is_denied_without_the_rule(self):
+        with mock.patch.object(teams, 'can_user', return_value=False):
+            response = self.client.post('/onboarding/teams/edit',
+                                       data={'resource': 'crowd', 'team': 'x', 'teams': 'a'})
+        self.assertEqual(403, response.status_code)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ 'New' if is_new else 'Edit' }} team mapping - GyroBot{% endblock %}
+{% block content %}
+<h1>{{ 'New' if is_new else 'Edit' }} team mapping</h1>
+{% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
+<form method="post" action="{{ request.url_for('teams_edit_submit') }}">
+    <label for="resource">Resource <span class="hint">(e.g. crowd, jetbrains)</span></label>
+    <input type="text" id="resource" name="resource" value="{{ resource }}" required list="resources">
+    <datalist id="resources"><option value="crowd"></option><option value="jetbrains"></option></datalist>
+    <label for="team">Canonical team <span class="hint">(applies to this team and everything below it)</span></label>
+    <input type="text" id="team" name="team" value="{{ team }}" required>
+    <label for="teams">Maps to <span class="hint">(one name per line; several Crowd groups are allowed)</span></label>
+    <textarea id="teams" name="teams" rows="4" required>{{ teams }}</textarea>
+    <button type="submit">Save</button>
+</form>
+<p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
+{% endblock %}
