@@ -59,7 +59,7 @@ def load_database() -> dict | None:
         return None
     mapping: dict = {}
     for row in rows:
-        teams = list(row.teams or [])
+        teams = row.teams
         mapping.setdefault(row.resource, {})[row.canonical_team] = teams[0] if len(teams) == 1 else teams
     return mapping or None
 

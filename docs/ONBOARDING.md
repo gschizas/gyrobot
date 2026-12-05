@@ -16,7 +16,8 @@ Core concepts:
 - **Team mapping** (the `team_mappings` table, edited on `/onboarding/teams`): maps a canonical team to each resource's
   own team. A mapping also covers the sub-teams under it, and several canonical teams may point at one JetBrains team.
   While the table is empty the old `config/team_mapping.yml` is read; load it once with
-  `uv run python scripts/import_team_mapping.py <env-name>` (after `alembic upgrade head`, migration 0011). Other
+  `uv run python scripts/import_team_mapping.py <env-name>` (after `alembic upgrade head`, migrations 0011 and 0012). The
+  names a mapping points to are one row each in `team_mapping_targets` (history in `team_mappings_history_targets`). Other
   processes pick up edits within 30 seconds.
 - **Allowed email domains** (`allowed_email_domains` in `config/github.yml`): the domains accepted for onboarding.
   Comparison ignores case. Empty means no restriction.

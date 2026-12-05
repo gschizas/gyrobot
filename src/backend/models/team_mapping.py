@@ -1,15 +1,22 @@
 from datetime import datetime
-from typing import Any
 
-from sqlalchemy import DateTime, Integer, PrimaryKeyConstraint, Text, UniqueConstraint, func, text
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    PrimaryKeyConstraint,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.database import Base
 
 
 class TeamMapping(Base):
-    """What a canonical team (or everything below it) maps to in a resource; ``teams`` is a list of names."""
+    """What a canonical team (or everything below it) maps to in a resource; the names are in ``targets``."""
     __tablename__ = 'team_mappings'
     __table_args__ = (
         PrimaryKeyConstraint('id', name='team_mappings_pkey'),
@@ -19,12 +26,31 @@ class TeamMapping(Base):
     id: Mapped[int] = mapped_column(Integer)
     resource: Mapped[str] = mapped_column(Text)
     canonical_team: Mapped[str] = mapped_column(Text)
-    teams: Mapped[Any] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    targets: Mapped[list['TeamMappingTarget']] = relationship(
+        order_by='TeamMappingTarget.position', cascade='all, delete-orphan', lazy='selectin')
+
+    @property
+    def teams(self) -> list[str]:
+        return [t.team for t in self.targets]
+
+
+class TeamMappingTarget(Base):
+    """One resource team a mapping points to; ``position`` keeps the order they were entered in."""
+    __tablename__ = 'team_mapping_targets'
+    __table_args__ = (
+        PrimaryKeyConstraint('mapping_id', 'team', name='team_mapping_targets_pkey'),
+    )
+
+    mapping_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey('team_mappings.id', name='team_mapping_targets_mapping_id_fkey', ondelete='CASCADE'))
+    team: Mapped[str] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(Integer)
 
 
 class TeamMappingHistory(Base):
-    """Audit trail of edits made through the web UI (``before``/``after`` are NULL for create/delete respectively)."""
+    """Audit trail of edits made through the web UI. The teams before and after are in ``targets`` (none before
+    for a create, none after for a delete)."""
     __tablename__ = 'team_mappings_history'
     __table_args__ = (
         PrimaryKeyConstraint('id', name='team_mappings_history_pkey'),
@@ -36,5 +62,24 @@ class TeamMappingHistory(Base):
     action: Mapped[str] = mapped_column(Text)
     changed_by: Mapped[str] = mapped_column(Text)
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    before: Mapped[Any] = mapped_column(JSONB, nullable=True)
-    after: Mapped[Any] = mapped_column(JSONB, nullable=True)
+    targets: Mapped[list['TeamMappingHistoryTarget']] = relationship(
+        order_by='TeamMappingHistoryTarget.position', cascade='all, delete-orphan', lazy='selectin')
+
+    def teams(self, side: str) -> list[str]:
+        return [t.team for t in self.targets if t.side == side]
+
+
+class TeamMappingHistoryTarget(Base):
+    """A team of a history entry; ``side`` is ``before`` or ``after`` the change."""
+    __tablename__ = 'team_mappings_history_targets'
+    __table_args__ = (
+        PrimaryKeyConstraint('history_id', 'side', 'team', name='team_mappings_history_targets_pkey'),
+        CheckConstraint("side IN ('before', 'after')", name='team_mappings_history_targets_side_check'),
+    )
+
+    history_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey('team_mappings_history.id', name='team_mappings_history_targets_history_id_fkey',
+                            ondelete='CASCADE'))
+    side: Mapped[str] = mapped_column(Text)
+    team: Mapped[str] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(Integer)

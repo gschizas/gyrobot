@@ -6,12 +6,12 @@ same transaction and invalidates this process's mapping cache (other processes c
 """
 import re
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend import team_mapping
 from backend.database import get_engine
-from backend.models.team_mapping import TeamMapping, TeamMappingHistory
+from backend.models.team_mapping import TeamMapping, TeamMappingHistory, TeamMappingHistoryTarget, TeamMappingTarget
 
 RESOURCE_RE = re.compile(r'[a-z0-9_.-]+')
 TEAM_RE = re.compile(r'[a-z0-9_.-]+')  # canonical teams are dash-separated hierarchies
@@ -23,7 +23,7 @@ class MappingError(ValueError):
 
 def _as_dict(row: TeamMapping) -> dict:
     return {'id': row.id, 'resource': row.resource, 'canonical_team': row.canonical_team,
-            'teams': list(row.teams or []), 'updated_at': row.updated_at}
+            'teams': row.teams, 'updated_at': row.updated_at}
 
 
 def _clean(resource: str, canonical_team: str, teams: list[str]) -> tuple[str, str, list[str]]:
@@ -45,6 +45,20 @@ def list_entries() -> list[dict]:
             select(TeamMapping).order_by(TeamMapping.resource, TeamMapping.canonical_team))]
 
 
+def _targets(teams: list[str]) -> list[TeamMappingTarget]:
+    return [TeamMappingTarget(team=team, position=i) for i, team in enumerate(teams)]
+
+
+def _history(resource: str, canonical_team: str, action: str, changed_by: str,
+             before: list[str] | None, after: list[str] | None) -> TeamMappingHistory:
+    entry = TeamMappingHistory(resource=resource, canonical_team=canonical_team, action=action,
+                               changed_by=changed_by)
+    for side, teams in (('before', before), ('after', after)):
+        entry.targets.extend(TeamMappingHistoryTarget(side=side, team=team, position=i)
+                             for i, team in enumerate(teams or []))
+    return entry
+
+
 def save_entry(resource: str, canonical_team: str, teams: list[str], changed_by: str) -> str | None:
     """Creates or updates the entry. Returns ``'create'``, ``'update'``, or ``None`` when nothing changed."""
     resource, canonical_team, teams = _clean(resource, canonical_team, teams)
@@ -52,15 +66,17 @@ def save_entry(resource: str, canonical_team: str, teams: list[str], changed_by:
         row = session.scalar(select(TeamMapping).where(
             TeamMapping.resource == resource, TeamMapping.canonical_team == canonical_team))
         if row is None:
-            session.add(TeamMapping(resource=resource, canonical_team=canonical_team, teams=teams))
+            session.add(TeamMapping(resource=resource, canonical_team=canonical_team, targets=_targets(teams)))
             action, before = 'create', None
-        elif list(row.teams or []) == teams:
+        elif row.teams == teams:
             return None
         else:
-            action, before = 'update', {'teams': list(row.teams or [])}
-            row.teams = teams
-        session.add(TeamMappingHistory(resource=resource, canonical_team=canonical_team, action=action,
-                                       changed_by=changed_by, before=before, after={'teams': teams}))
+            action, before = 'update', row.teams
+            row.targets.clear()
+            session.flush()  # the old rows go first: a team may be kept (same key)
+            row.targets.extend(_targets(teams))
+            row.updated_at = func.now()
+        session.add(_history(resource, canonical_team, action, changed_by, before, teams))
     team_mapping.invalidate_cache()
     return action
 
@@ -72,17 +88,18 @@ def delete_entry(resource: str, canonical_team: str, changed_by: str) -> None:
             TeamMapping.resource == resource, TeamMapping.canonical_team == canonical_team))
         if row is None:
             raise MappingError(f"There is no {resource} mapping for {canonical_team!r} (any more).")
-        before = {'teams': list(row.teams or [])}
+        before = row.teams
         session.delete(row)
-        session.add(TeamMappingHistory(resource=resource, canonical_team=canonical_team, action='delete',
-                                       changed_by=changed_by, before=before, after=None))
+        session.add(_history(resource, canonical_team, 'delete', changed_by, before, None))
     team_mapping.invalidate_cache()
 
 
 def list_history(limit: int = 200) -> list[dict]:
     with Session(get_engine()) as session:
         return [{'resource': h.resource, 'canonical_team': h.canonical_team, 'action': h.action,
-                 'changed_by': h.changed_by, 'changed_at': h.changed_at, 'before': h.before, 'after': h.after}
+                 'changed_by': h.changed_by, 'changed_at': h.changed_at,
+                 'before': {'teams': h.teams('before')} if h.action != 'create' else None,
+                 'after': {'teams': h.teams('after')} if h.action != 'delete' else None}
                 for h in session.scalars(
                     select(TeamMappingHistory).order_by(TeamMappingHistory.id.desc()).limit(limit))]
 
