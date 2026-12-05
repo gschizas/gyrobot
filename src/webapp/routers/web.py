@@ -606,7 +606,7 @@ async def slack_unlinked_submit(request: Request):
 @router.get('/onboarding/crowd/bulk', include_in_schema=False)
 def crowd_bulk_form(request: Request):
     team_tree, team_tree_error = _crowd_group_tree()
-    return templates.TemplateResponse(request, 'bulk_crowd.html', {
+    return templates.TemplateResponse(request, 'bulk/crowd.html', {
         'user': _current_user(request), 'team_tree': team_tree, 'team_tree_error': team_tree_error,
         'email_placeholder': _github_email_placeholder()})
 
@@ -632,14 +632,14 @@ async def crowd_bulk_submit(request: Request):
                                  team_name=config.web_team_name())
         rows.append({'email': email, 'team': team, 'name': f'{given_name} {surname}'.strip(), 'result': result,
                      'error': None})
-    return templates.TemplateResponse(request, 'bulk_crowd_result.html', {'user': user, 'rows': rows})
+    return templates.TemplateResponse(request, 'bulk/crowd_result.html', {'user': user, 'rows': rows})
 
 
 @router.get('/onboarding/github/bulk', include_in_schema=False)
 def github_bulk_form(request: Request):
     team_tree, team_tree_error = _github_team_tree()
     team_options = GitHubApi.flatten_team_tree(team_tree) if team_tree else None
-    return templates.TemplateResponse(request, 'bulk_github.html', {
+    return templates.TemplateResponse(request, 'bulk/github.html', {
         'user': _current_user(request), 'team_tree': team_tree, 'team_tree_error': team_tree_error,
         'team_options': team_options, 'email_placeholder': _github_email_placeholder(),
         'roles': [(r.key, r.display_name) for r in list_roles()],
@@ -676,7 +676,7 @@ async def github_bulk_submit(request: Request):
         rows.append({'username': username, 'email': email, 'team': team, 'role': role, 'result': result,
                      'error': None})
 
-    return templates.TemplateResponse(request, 'bulk_result.html', {'user': user, 'rows': rows})
+    return templates.TemplateResponse(request, 'bulk/github_result.html', {'user': user, 'rows': rows})
 
 
 MISSING_EMAILS_TTL = 30 * 60  # seconds a finished scan stays cached
@@ -777,7 +777,7 @@ async def reinvite_submit(request: Request):
 def move_bulk_form(request: Request):
     team_tree, team_tree_error = _github_team_tree()
     team_options = GitHubApi.flatten_team_tree(team_tree) if team_tree else None
-    return templates.TemplateResponse(request, 'bulk_move.html', {
+    return templates.TemplateResponse(request, 'bulk/move.html', {
         'user': _current_user(request), 'team_tree': team_tree, 'team_tree_error': team_tree_error,
         'team_options': team_options, 'email_placeholder': _github_email_placeholder(),
     })
@@ -803,7 +803,7 @@ async def move_bulk_submit(request: Request):
             channel_name=config.web_channel_name(), team_name=config.web_team_name())
         rows.append({'email': email, 'team': team, 'result': result, 'error': None})
 
-    return templates.TemplateResponse(request, 'bulk_move_result.html', {'user': user, 'rows': rows})
+    return templates.TemplateResponse(request, 'bulk/move_result.html', {'user': user, 'rows': rows})
 
 
 def _build_args(action: str, form_data) -> list[str] | None:
