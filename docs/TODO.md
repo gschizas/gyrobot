@@ -356,3 +356,17 @@ Open questions:
 ## Other chat platforms
 
 Mattermost, Discord, Telegram and Teams gaps are tracked in `TODO-chat-platforms.md`.
+
+## Normalize the remaining JSONB lists
+
+The team mappings are done (migration 0012: `team_mapping_targets`, `team_mappings_history_targets`). Still stored as
+lists inside JSONB, one table at a time, each with a migration that copies the data (PostgreSQL 9.5 safe) and a history
+that is normalized the same way:
+
+- `permission_rules.users` and `permission_rules.channels` (and their `permission_rules_history` snapshots).
+- `permission_groups.members`.
+- `accounts.metadata['additional_emails']` (an `account_emails` table; `find_account_by_any_email` becomes a join).
+- `account_provisions.data` (free-form; at least the GitHub username, which already has an expression index).
+
+Kept as JSON on purpose: `approval_requests.params`/`meta` (payload of the command) and `permission_rules.extra`
+(free-form per rule).
