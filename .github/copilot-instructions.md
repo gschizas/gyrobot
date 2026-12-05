@@ -166,7 +166,7 @@ Use the `check_security` decorator from `backend.configuration` to gate commands
 
 ### Team selection in the web UI
 
-Wherever a page or form selects a team, use the standard picker (as in onboarding and bulk onboarding): a `<div class="team-cell">` with a text input `class="team-input"` bound to the `team-datalist` (from `_github_team_tree()` + `GitHubApi.flatten_team_tree`), plus a `🌳 .browse-team` button opening the tree modal. Include `_bulk_grid.html` and call `attachTeamPicker(container)`. If the tree can't load, render a plain text input and show `team_tree_error`. Filters use the same picker, and a team filter includes the teams below it (`team_mapping.is_under`).
+Wherever a page or form selects a team, use the standard picker (as in onboarding and bulk onboarding): a `<div class="team-cell">` with a text input `class="team-input"` bound to the `team-datalist` (from `_github_team_tree()` + `GitHubApi.flatten_team_tree`), plus a `🌳 .browse-team` button opening the tree modal. Include `_bulk_grid.html` and call `attachTeamPicker(container, options)`; `options` takes `tree` (another tree, e.g. the Crowd one), `multiple: true` (tick several teams, confirm with Done; joined with ", " by default) and `apply(values, input)` for custom handling. Use `multiple` wherever a field holds a list of teams. If the tree can't load, render a plain text input and show `team_tree_error`. Filters use the same picker, and a team filter includes the teams below it (`team_mapping.is_under`).
 
 ### Pickers instead of plain text in the web UI
 

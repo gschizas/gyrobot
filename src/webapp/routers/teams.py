@@ -17,7 +17,7 @@ from backend.crowd_api import CrowdApi
 from backend.jetbrains_api import JetBrainsApi
 from webapp.auth import current_user
 from webapp.capabilities import can_user
-from webapp.routers.web import _github_team_tree, _team_picker_context
+from webapp.routers.web import _crowd_group_tree, _github_team_tree, _team_picker_context
 from webapp.templating import templates
 
 logger = logging.getLogger('webapp.routers.teams')
@@ -95,6 +95,12 @@ async def teams_options(resource: str, user: str = Depends(manager)):
                             status_code=status.HTTP_502_BAD_GATEWAY)
 
 
+def _form_trees() -> dict:
+    """The canonical team picker data plus the Crowd group tree (None when Crowd cannot be reached; the form
+    then still offers the flat list and typing)."""
+    return {**_team_picker_context(), 'crowd_tree': _crowd_group_tree()[0]}
+
+
 def _form_resources(current: str) -> list[str]:
     """The radio buttons: the known resources, plus the one being edited if it is something else."""
     return [*RESOURCES, current] if current and current not in RESOURCES else list(RESOURCES)
@@ -105,7 +111,7 @@ async def teams_edit_form(request: Request, resource: str = '', team: str = '', 
     existing = next((e for e in await run_in_threadpool(team_mapping_admin.list_entries)
                      if e['resource'] == resource and e['canonical_team'] == team), None)
     return templates.TemplateResponse(request, 'team_form.html', {
-        **await run_in_threadpool(_team_picker_context),
+        **await run_in_threadpool(_form_trees),
         'user': user, 'flash': request.session.pop('flash', None), 'resource': resource, 'team': team,
         'resources': _form_resources(resource),
         'teams': '\n'.join(existing['teams']) if existing else '', 'is_new': existing is None})
@@ -118,7 +124,7 @@ async def teams_edit_submit(request: Request, resource: str = Form(''), team: st
         action = await run_in_threadpool(team_mapping_admin.save_entry, resource, team, _lines(teams), user)
     except team_mapping_admin.MappingError as ex:
         return templates.TemplateResponse(request, 'team_form.html', {
-            **await run_in_threadpool(_team_picker_context),
+            **await run_in_threadpool(_form_trees),
             'user': user, 'flash': {'text': str(ex), 'is_error': True}, 'resource': resource, 'team': team,
             'resources': _form_resources(resource), 'teams': teams, 'is_new': True},
             status_code=status.HTTP_400_BAD_REQUEST)

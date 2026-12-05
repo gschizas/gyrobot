@@ -30,20 +30,37 @@
                placeholder="pick an existing team or type a name, then Add">
         <datalist id="picker-list"></datalist>
         <button type="button" id="picker-add">Add</button>
+        <button type="button" class="browse-team" id="picker-tree" title="Browse the Crowd group tree" hidden>🌳</button>
         <span class="hint" id="picker-status"></span>
     </div>
     <button type="submit">Save</button>
 </form>
 <p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
 {% include "_bulk_grid.html" %}
-<script>attachTeamPicker(document.getElementById('canonical-team'));</script>
+<script>
+attachTeamPicker(document.getElementById('canonical-team'));
+{% if crowd_tree %}
+attachTeamPicker(document.getElementById('picker-input').closest('.team-cell'), {
+    tree: {{ crowd_tree | tojson }},
+    multiple: true,
+    apply: function (values) { values.forEach(addLine); }
+});
+{% endif %}
+</script>
+<script>
+function addLine(value) {
+    const target = document.getElementById('teams');
+    const lines = target.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.includes(value)) lines.push(value);
+    target.value = lines.join('\n');
+}
+</script>
 <script>
 (function () {
     const optionsUrl = "{{ request.url_for('teams_overview') }}/options/";
     const input = document.getElementById('picker-input');
     const list = document.getElementById('picker-list');
     const status = document.getElementById('picker-status');
-    const target = document.getElementById('teams');
     const cache = {};
 
     function selected() {
@@ -79,13 +96,19 @@
     function add() {
         const value = input.value.trim();
         if (!value) return;
-        const lines = target.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-        if (!lines.includes(value)) lines.push(value);
-        target.value = lines.join('\n');
+        addLine(value);
         input.value = '';
     }
 
-    document.querySelectorAll('input[name="resource"]').forEach(function (r) { r.addEventListener('change', load); });
+    function showTreeButton() {
+        document.getElementById('picker-tree').hidden = selected() !== 'crowd';
+    }
+
+    document.querySelectorAll('input[name="resource"]').forEach(function (r) {
+        r.addEventListener('change', load);
+        r.addEventListener('change', showTreeButton);
+    });
+    showTreeButton();
     document.getElementById('picker-add').addEventListener('click', add);
     input.addEventListener('keydown', function (event) {
         if (event.key === 'Enter') { event.preventDefault(); add(); }

@@ -1,7 +1,8 @@
 {# Shared by the bulk pages: the team tree modal (needs `team_tree` in the context) plus
-   attachGridPaste(tbody, columnOrder, addRow) and attachTeamPicker(tbody). Rows need
-   `.team-input` inputs and `.browse-team` buttons for the picker. #}
-{% if team_tree %}
+   attachGridPaste(tbody, columnOrder, addRow) and attachTeamPicker(container, options). Rows need
+   `.team-input` inputs and `.browse-team` buttons for the picker. Options: `tree` (default: the page's
+   `team_tree`), `multiple` (tick several teams and confirm with Done; the default joins them with ", "),
+   `apply(values, input)` (custom handling of the chosen values). #}
 <div id="team-tree-modal" class="modal-overlay" hidden>
     <div class="modal-box">
         <div class="modal-header">
@@ -10,10 +11,13 @@
         </div>
         <input type="text" id="team-tree-modal-search" class="tree-search" placeholder="Filter teams...">
         <div class="tree" id="team-tree-modal-tree"></div>
+        <div class="modal-footer" id="team-tree-modal-footer" hidden>
+            <button type="button" id="team-tree-modal-done">Done</button>
+            <span class="hint" id="team-tree-modal-count"></span>
+        </div>
     </div>
 </div>
-<div id="team-tree-data" data-tree='{{ team_tree | tojson }}' hidden></div>
-{% endif %}
+{% if team_tree %}<div id="team-tree-data" data-tree='{{ team_tree | tojson }}' hidden></div>{% endif %}
 <script>
 // Excel-style multi-cell paste: pasting tab/newline-separated text (e.g. a range of cells copied from
 // Excel/Google Sheets) into any cell fills that cell and the following rows/columns, adding rows if the
@@ -57,15 +61,35 @@ function attachGridPaste(tbody, columnOrder, addRow) {
 }
 
 // Team tree browse modal: clicking a row's .browse-team button lets the user pick a team into its .team-input.
-function attachTeamPicker(tbody) {
+function attachTeamPicker(tbody, options) {
+    options = options || {};
     const modal = document.getElementById('team-tree-modal');
     if (!modal) return;
 
     const treeContainer = document.getElementById('team-tree-modal-tree');
     const searchBox = document.getElementById('team-tree-modal-search');
     const closeButton = document.getElementById('team-tree-modal-close');
-    const treeData = JSON.parse(document.getElementById('team-tree-data').getAttribute('data-tree'));
+    const footer = document.getElementById('team-tree-modal-footer');
+    const doneButton = document.getElementById('team-tree-modal-done');
+    const countLabel = document.getElementById('team-tree-modal-count');
+    const dataElement = document.getElementById('team-tree-data');
+    const treeData = options.tree || (dataElement ? JSON.parse(dataElement.getAttribute('data-tree')) : null);
+    if (!treeData) return;
     let activeInput = null;
+    let chosen = [];
+
+    function choose(values) {
+        if (options.apply) {
+            options.apply(values, activeInput);
+        } else if (options.multiple) {
+            const current = activeInput.value.split(',').map(function (v) { return v.trim(); }).filter(Boolean);
+            values.forEach(function (v) { if (!current.includes(v)) current.push(v); });
+            activeInput.value = current.join(', ');
+        } else {
+            activeInput.value = values[0];
+        }
+        activeInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
 
     function makeNode(node) {
         const li = document.createElement('li');
@@ -91,10 +115,15 @@ function attachTeamPicker(tbody) {
         if (node.value) {
             label.className = 'tree-label tree-selectable';
             label.addEventListener('click', function () {
-                if (activeInput) {
-                    activeInput.value = node.value;
-                    activeInput.dispatchEvent(new Event('change', { bubbles: true }));
+                if (!activeInput) return;
+                if (options.multiple) {
+                    const index = chosen.indexOf(node.value);
+                    if (index >= 0) chosen.splice(index, 1); else chosen.push(node.value);
+                    label.classList.toggle('tree-selected-node', index < 0);
+                    countLabel.textContent = chosen.length + ' selected';
+                    return;
                 }
+                choose([node.value]);
                 closeModal();
             });
         } else {
@@ -143,6 +172,10 @@ function attachTeamPicker(tbody) {
 
     function openModal(input) {
         activeInput = input;
+        chosen = [];
+        renderTree();
+        footer.hidden = !options.multiple;
+        countLabel.textContent = '';
         searchBox.value = '';
         filterTree('');
         modal.hidden = false;
@@ -154,8 +187,12 @@ function attachTeamPicker(tbody) {
         activeInput = null;
     }
 
-    renderTree();
-    searchBox.addEventListener('input', function () { filterTree(searchBox.value); });
+    searchBox.addEventListener('input', function () { if (activeInput) filterTree(searchBox.value); });
+    doneButton.addEventListener('click', function () {
+        if (!activeInput) return;
+        if (chosen.length) choose(chosen);
+        closeModal();
+    });
     closeButton.addEventListener('click', closeModal);
     modal.addEventListener('click', function (event) {
         if (event.target === modal) closeModal();
