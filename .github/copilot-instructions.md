@@ -168,6 +168,28 @@ Use the `check_security` decorator from `backend.configuration` to gate commands
 
 Wherever a page or form selects a team, use the standard picker (as in onboarding and bulk onboarding): a `<div class="team-cell">` with a text input `class="team-input"` bound to the `team-datalist` (from `_github_team_tree()` + `GitHubApi.flatten_team_tree`), plus a `🌳 .browse-team` button opening the tree modal. Include `_bulk_grid.html` and call `attachTeamPicker(container)`. If the tree can't load, render a plain text input and show `team_tree_error`. Filters use the same picker, and a team filter includes the teams below it (`team_mapping.is_under`).
 
+### Pickers instead of plain text in the web UI
+
+Whenever a field takes its value from something else (a directory, an API, a database table, a fixed set), use a picker, not a plain text input. A plain `<input type="text">` is acceptable only for free-form values with no source to draw from, and it should still carry validation (pattern, blur check) where possible. If a source cannot be loaded, fall back to a text input and show the error (never a dead field). Fetch option lists server-side, cache them (reuse the API's cache or a short TTL), and keep the markup/JS in templates and static files, not inline strings in Python.
+
+Cases that already apply (follow them in every new page):
+
+| Field | Picker |
+|---|---|
+| Canonical/GitHub team (onboarding form, bulk github/move, roles, role definitions, team mapping form) | Team picker: `team-datalist` + 🌳 tree modal (see "Team selection in the web UI") |
+| Crowd group (onboard crowd, bulk crowd) | Same tree picker, fed by `_crowd_group_tree()` |
+| Email address (every email field) | LDAP typeahead (`data-email-suggest`, `_ldap_verify.html`) with a directory check; non-blocking (`blocking: false`) where the address need not be a Crowd/JetBrains user (github, bulk move, missing emails) |
+| Slack account / members | `_slack_picker.html` (accounts datalist, member filter list) |
+| JetBrains team (onboard jetbrains) | `jetbrains_team` field type (list of existing teams) |
+| Resource of a team mapping | Radio buttons (fixed set), never text |
+| Crowd/JetBrains team a canonical team maps to | Picker of existing teams from `/onboarding/teams/options/<resource>` (cached), appended to the textarea |
+| Permission rule function, users and channels | Datalists of known functions, users and channels (`permission_form.html`) |
+| Fixed choices (role, resource, access) | `<select>` or radio buttons |
+
+Known gaps (still plain text; convert when touched): "Extra Crowd groups" in onboard crowd, GitHub username (only validated on blur), `environment` in the permission form.
+
+**New field types:** before adding a field, ask what the value comes from. If it comes from an existing source, reuse that row's picker; if it comes from a new source, add a picker (a cached `options` route + a datalist or modal, as in the team mapping form), and add a row to this table in the same change. Only fall back to plain text when the value is genuinely free-form.
+
 ### Command groups and aliases
 
 - Use `cls=ClickAliasedGroup` for groups that need aliased subcommands.
