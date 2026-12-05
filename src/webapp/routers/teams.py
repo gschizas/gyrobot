@@ -17,7 +17,7 @@ from backend.crowd_api import CrowdApi
 from backend.jetbrains_api import JetBrainsApi
 from webapp.auth import current_user
 from webapp.capabilities import can_user
-from webapp.routers.web import _github_team_tree
+from webapp.routers.web import _github_team_tree, _team_picker_context
 from webapp.templating import templates
 
 logger = logging.getLogger('webapp.routers.teams')
@@ -105,6 +105,7 @@ async def teams_edit_form(request: Request, resource: str = '', team: str = '', 
     existing = next((e for e in await run_in_threadpool(team_mapping_admin.list_entries)
                      if e['resource'] == resource and e['canonical_team'] == team), None)
     return templates.TemplateResponse(request, 'team_form.html', {
+        **await run_in_threadpool(_team_picker_context),
         'user': user, 'flash': request.session.pop('flash', None), 'resource': resource, 'team': team,
         'resources': _form_resources(resource),
         'teams': '\n'.join(existing['teams']) if existing else '', 'is_new': existing is None})
@@ -117,6 +118,7 @@ async def teams_edit_submit(request: Request, resource: str = Form(''), team: st
         action = await run_in_threadpool(team_mapping_admin.save_entry, resource, team, _lines(teams), user)
     except team_mapping_admin.MappingError as ex:
         return templates.TemplateResponse(request, 'team_form.html', {
+            **await run_in_threadpool(_team_picker_context),
             'user': user, 'flash': {'text': str(ex), 'is_error': True}, 'resource': resource, 'team': team,
             'resources': _form_resources(resource), 'teams': teams, 'is_new': True},
             status_code=status.HTTP_400_BAD_REQUEST)

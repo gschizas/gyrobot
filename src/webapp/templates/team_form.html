@@ -12,7 +12,17 @@
     </div>
     <p class="hint">GitHub needs no mapping: its team is the canonical team itself.</p>
     <label for="team">Canonical team <span class="hint">(applies to this team and everything below it)</span></label>
-    <input type="text" id="team" name="team" value="{{ team }}" required>
+    {% if team_tree_error %}<div class="error">{{ team_tree_error }}</div>{% endif %}
+    <div class="team-cell" id="canonical-team">
+        <input type="text" id="team" name="team" class="team-input" value="{{ team }}" required
+               {% if team_options %}list="team-datalist"{% endif %}>
+        {% if team_tree %}<button type="button" class="browse-team" title="Browse teams">🌳</button>{% endif %}
+    </div>
+    {% if team_options %}
+    <datalist id="team-datalist">
+        {% for opt in team_options %}<option value="{{ opt.value }}"></option>{% endfor %}
+    </datalist>
+    {% endif %}
     <label for="teams">Maps to <span class="hint">(one name per line; several are allowed)</span></label>
     <textarea id="teams" name="teams" rows="4" required>{{ teams }}</textarea>
     <div class="team-cell">
@@ -25,6 +35,8 @@
     <button type="submit">Save</button>
 </form>
 <p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
+{% include "_bulk_grid.html" %}
+<script>attachTeamPicker(document.getElementById('canonical-team'));</script>
 <script>
 (function () {
     const optionsUrl = "{{ request.url_for('teams_overview') }}/options/";
