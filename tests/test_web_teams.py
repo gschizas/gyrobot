@@ -46,6 +46,30 @@ class TeamsPageTest(unittest.TestCase):
     def test_editors_get_the_edit_links(self):
         self.assertIn('Add a mapping', self.get(True).text)
 
+    def test_form_offers_the_resources_as_radio_buttons(self):
+        with mock.patch.object(teams, 'can_user', return_value=True), \
+                mock.patch('webapp.capabilities.can_user', return_value=True):
+            page = self.client.get('/onboarding/teams/edit?resource=crowd&team=payments').text
+        self.assertIn('type="radio" name="resource" value="crowd" checked', page)
+        self.assertIn('value="jetbrains"', page)
+        self.assertNotIn('value="github"', page)
+
+    def test_options_list_the_existing_teams_of_the_resource(self):
+        crowd = mock.Mock()
+        crowd.get_groups.return_value = {'dev-a': 'Team A'}
+        with mock.patch.object(teams, 'can_user', return_value=True), \
+                mock.patch('webapp.capabilities.can_user', return_value=True), \
+                mock.patch.object(teams, 'CrowdApi', return_value=crowd):
+            response = self.client.get('/onboarding/teams/options/crowd')
+        self.assertEqual({'options': [{'value': 'dev-a', 'label': 'Team A'}]}, response.json())
+
+    def test_options_report_an_unreachable_source(self):
+        with mock.patch.object(teams, 'can_user', return_value=True), \
+                mock.patch('webapp.capabilities.can_user', return_value=True), \
+                mock.patch.object(teams, 'CrowdApi', side_effect=RuntimeError('down')):
+            response = self.client.get('/onboarding/teams/options/crowd')
+        self.assertEqual(502, response.status_code)
+
     def test_editing_is_denied_without_the_rule(self):
         with mock.patch.object(teams, 'can_user', return_value=False):
             response = self.client.post('/onboarding/teams/edit',

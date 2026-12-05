@@ -4,14 +4,81 @@
 <h1>{{ 'New' if is_new else 'Edit' }} team mapping</h1>
 {% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
 <form method="post" action="{{ request.url_for('teams_edit_submit') }}">
-    <label for="resource">Resource <span class="hint">(e.g. crowd, jetbrains)</span></label>
-    <input type="text" id="resource" name="resource" value="{{ resource }}" required list="resources">
-    <datalist id="resources"><option value="crowd"></option><option value="jetbrains"></option></datalist>
+    <label>Resource</label>
+    <div>
+        {% for r in resources %}
+        <label><input type="radio" name="resource" value="{{ r }}" {% if r == resource %}checked{% endif %} required> {{ r }}</label>
+        {% endfor %}
+    </div>
+    <p class="hint">GitHub needs no mapping: its team is the canonical team itself.</p>
     <label for="team">Canonical team <span class="hint">(applies to this team and everything below it)</span></label>
     <input type="text" id="team" name="team" value="{{ team }}" required>
-    <label for="teams">Maps to <span class="hint">(one name per line; several Crowd groups are allowed)</span></label>
+    <label for="teams">Maps to <span class="hint">(one name per line; several are allowed)</span></label>
     <textarea id="teams" name="teams" rows="4" required>{{ teams }}</textarea>
+    <div class="team-cell">
+        <input type="text" id="picker-input" class="team-input" list="picker-list" autocomplete="off"
+               placeholder="pick an existing team or type a name, then Add">
+        <datalist id="picker-list"></datalist>
+        <button type="button" id="picker-add">Add</button>
+        <span class="hint" id="picker-status"></span>
+    </div>
     <button type="submit">Save</button>
 </form>
 <p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
+<script>
+(function () {
+    const optionsUrl = "{{ request.url_for('teams_overview') }}/options/";
+    const input = document.getElementById('picker-input');
+    const list = document.getElementById('picker-list');
+    const status = document.getElementById('picker-status');
+    const target = document.getElementById('teams');
+    const cache = {};
+
+    function selected() {
+        const radio = document.querySelector('input[name="resource"]:checked');
+        return radio ? radio.value : '';
+    }
+
+    async function load() {
+        const resource = selected();
+        list.replaceChildren();
+        status.textContent = '';
+        if (!resource) return;
+        if (!cache[resource]) {
+            status.textContent = 'Loading...';
+            try {
+                const response = await fetch(optionsUrl + encodeURIComponent(resource));
+                const data = await response.json();
+                if (!response.ok) { status.textContent = data.error || 'Could not load the teams.'; return; }
+                cache[resource] = data.options;
+            } catch (e) { status.textContent = 'Could not load the teams; type the names instead.'; return; }
+        }
+        if (selected() !== resource) return;
+        cache[resource].forEach(function (o) {
+            const option = document.createElement('option');
+            option.value = o.value;
+            option.label = o.label;
+            option.textContent = o.label;
+            list.appendChild(option);
+        });
+        status.textContent = cache[resource].length + ' existing teams';
+    }
+
+    function add() {
+        const value = input.value.trim();
+        if (!value) return;
+        const lines = target.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+        if (!lines.includes(value)) lines.push(value);
+        target.value = lines.join('\n');
+        input.value = '';
+    }
+
+    document.querySelectorAll('input[name="resource"]').forEach(function (r) { r.addEventListener('change', load); });
+    document.getElementById('picker-add').addEventListener('click', add);
+    input.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') { event.preventDefault(); add(); }
+    });
+    load();
+})();
+</script>
 {% endblock %}
