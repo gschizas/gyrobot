@@ -79,6 +79,16 @@ class TeamsPageTest(unittest.TestCase):
         self.assertIn('id="crowd-tree-data" data-tree=', page)
         self.assertNotIn('tree: {', page)
 
+    def test_one_mapping_can_be_saved_for_several_canonical_teams(self):
+        with mock.patch.object(teams, 'can_user', return_value=True), \
+                mock.patch('webapp.capabilities.can_user', return_value=True), \
+                mock.patch.object(teams.team_mapping_admin, 'save_entry', return_value='create') as save:
+            response = self.client.post('/onboarding/teams/edit', follow_redirects=False,
+                                        data={'resource': 'crowd', 'team': 'a, b\nc', 'teams': 'x,y'})
+        self.assertEqual(303, response.status_code)
+        self.assertEqual([('crowd', 'a', ['x', 'y']), ('crowd', 'b', ['x', 'y']), ('crowd', 'c', ['x', 'y'])],
+                         [c.args[:3] for c in save.call_args_list])
+
     def test_editing_is_denied_without_the_rule(self):
         with mock.patch.object(teams, 'can_user', return_value=False):
             response = self.client.post('/onboarding/teams/edit',

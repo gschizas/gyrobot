@@ -182,7 +182,7 @@ Cases that already apply (follow them in every new page):
 | Slack account / members | `_slack_picker.html` (accounts datalist, member filter list) |
 | JetBrains team (onboard jetbrains) | `jetbrains_team` field type (list of existing teams) |
 | Resource of a team mapping | Radio buttons (fixed set), never text |
-| Crowd/JetBrains team a canonical team maps to | Picker of existing teams from `/onboarding/teams/options/<resource>` (cached), appended to the textarea |
+| Crowd/JetBrains team a canonical team maps to | Picker of existing teams from `/onboarding/teams/options/<resource>` (cached), appended to the textarea; for Crowd also the group tree (multi-select) |
 | Permission rule function, users and channels | Datalists of known functions, users and channels (`permission_form.html`) |
 | Fixed choices (role, resource, access) | `<select>` or radio buttons |
 

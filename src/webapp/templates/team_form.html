@@ -11,57 +11,29 @@
         {% endfor %}
     </div>
     <p class="hint">GitHub needs no mapping: its team is the canonical team itself.</p>
-    <label for="team">Canonical team <span class="hint">(applies to this team and everything below it)</span></label>
+    <label for="team">Canonical team <span class="hint">(comma separated; pick several with the tree to give them the same mapping; each applies to everything below it)</span></label>
     {% if team_tree_error %}<div class="error">{{ team_tree_error }}</div>{% endif %}
     <div class="team-cell" id="canonical-team">
-        <input type="text" id="team" name="team" class="team-input" value="{{ team }}" required
-               {% if team_options %}list="team-datalist"{% endif %}>
+        <input type="text" id="team" name="team" class="team-input" value="{{ team }}" required autocomplete="off">
         {% if team_tree %}<button type="button" class="browse-team" title="Browse teams">🌳</button>{% endif %}
     </div>
-    {% if team_options %}
-    <datalist id="team-datalist">
-        {% for opt in team_options %}<option value="{{ opt.value }}"></option>{% endfor %}
-    </datalist>
-    {% endif %}
-    <label for="teams">Maps to <span class="hint">(one name per line; several are allowed)</span></label>
-    <textarea id="teams" name="teams" rows="4" required>{{ teams }}</textarea>
-    <div class="team-cell">
-        <input type="text" id="picker-input" class="team-input" list="picker-list" autocomplete="off"
-               placeholder="pick an existing team or type a name, then Add">
-        <datalist id="picker-list"></datalist>
-        <button type="button" id="picker-add">Add</button>
-        <button type="button" class="browse-team" id="picker-tree" title="Browse the Crowd group tree" hidden>🌳</button>
-        <span class="hint" id="picker-status"></span>
+    <label for="teams">Maps to <span class="hint">(comma separated; pick several with the tree)</span></label>
+    <div class="team-cell" id="mapped-teams">
+        <input type="text" id="teams" name="teams" class="team-input" value="{{ teams }}" required autocomplete="off">
+        <button type="button" class="browse-team" title="Browse the existing teams">🌳</button>
     </div>
+    <div class="hint" id="picker-status"></div>
     <button type="submit">Save</button>
 </form>
 <p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
 {% include "_bulk_grid.html" %}
 {% if crowd_tree %}<div id="crowd-tree-data" data-tree='{{ crowd_tree | tojson }}' hidden></div>{% endif %}
 <script>
-attachTeamPicker(document.getElementById('canonical-team'));
-{% if crowd_tree %}
-attachTeamPicker(document.getElementById('picker-input').closest('.team-cell'), {
-    tree: JSON.parse(document.getElementById('crowd-tree-data').getAttribute('data-tree')),
-    multiple: true,
-    apply: function (values) { values.forEach(addLine); }
-});
-{% endif %}
-</script>
-<script>
-function addLine(value) {
-    const target = document.getElementById('teams');
-    const lines = target.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-    if (!lines.includes(value)) lines.push(value);
-    target.value = lines.join('\n');
-}
-</script>
-<script>
 (function () {
     const optionsUrl = "{{ request.url_for('teams_overview') }}/options/";
-    const input = document.getElementById('picker-input');
-    const list = document.getElementById('picker-list');
     const status = document.getElementById('picker-status');
+    const crowdData = document.getElementById('crowd-tree-data');
+    const crowdTree = crowdData ? JSON.parse(crowdData.getAttribute('data-tree')) : null;
     const cache = {};
 
     function selected() {
@@ -71,49 +43,31 @@ function addLine(value) {
 
     async function load() {
         const resource = selected();
-        list.replaceChildren();
         status.textContent = '';
-        if (!resource) return;
-        if (!cache[resource]) {
-            status.textContent = 'Loading...';
-            try {
-                const response = await fetch(optionsUrl + encodeURIComponent(resource));
-                const data = await response.json();
-                if (!response.ok) { status.textContent = data.error || 'Could not load the teams.'; return; }
-                cache[resource] = data.options;
-            } catch (e) { status.textContent = 'Could not load the teams; type the names instead.'; return; }
-        }
-        if (selected() !== resource) return;
-        cache[resource].forEach(function (o) {
-            const option = document.createElement('option');
-            option.value = o.value;
-            option.label = o.label;
-            option.textContent = o.label;
-            list.appendChild(option);
-        });
-        status.textContent = cache[resource].length + ' existing teams';
+        if (!resource || cache[resource]) return;
+        status.textContent = 'Loading...';
+        try {
+            const response = await fetch(optionsUrl + encodeURIComponent(resource));
+            const data = await response.json();
+            if (!response.ok) { status.textContent = data.error || 'Could not load the teams.'; return; }
+            cache[resource] = data.options;
+            status.textContent = '';
+        } catch (e) { status.textContent = 'Could not load the teams; type the names instead.'; }
     }
 
-    function add() {
-        const value = input.value.trim();
-        if (!value) return;
-        addLine(value);
-        input.value = '';
+    // Crowd has a real hierarchy; any other resource is shown as a flat list under its name.
+    function treeFor() {
+        const resource = selected();
+        if (resource === 'crowd' && crowdTree) return crowdTree;
+        if (!cache[resource]) return null;
+        return {label: resource, value: null, children: cache[resource].map(function (o) {
+            return {label: o.label ? o.value + ' - ' + o.label : o.value, value: o.value, children: []};
+        })};
     }
 
-    function showTreeButton() {
-        document.getElementById('picker-tree').hidden = selected() !== 'crowd';
-    }
-
-    document.querySelectorAll('input[name="resource"]').forEach(function (r) {
-        r.addEventListener('change', load);
-        r.addEventListener('change', showTreeButton);
-    });
-    showTreeButton();
-    document.getElementById('picker-add').addEventListener('click', add);
-    input.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter') { event.preventDefault(); add(); }
-    });
+    document.querySelectorAll('input[name="resource"]').forEach(function (r) { r.addEventListener('change', load); });
+    attachTeamPicker(document.getElementById('canonical-team'), {multiple: true});
+    attachTeamPicker(document.getElementById('mapped-teams'), {multiple: true, tree: treeFor});
     load();
 })();
 </script>

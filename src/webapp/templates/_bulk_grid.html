@@ -1,7 +1,7 @@
 {# Shared by the bulk pages: the team tree modal (needs `team_tree` in the context) plus
    attachGridPaste(tbody, columnOrder, addRow) and attachTeamPicker(container, options). Rows need
    `.team-input` inputs and `.browse-team` buttons for the picker. Options: `tree` (default: the page's
-   `team_tree`), `multiple` (tick several teams and confirm with Done; the default joins them with ", "),
+   `team_tree`; or a function returning one, evaluated each time the modal opens), `multiple` (tick several teams and confirm with Done; the default joins them with ", "),
    `apply(values, input)` (custom handling of the chosen values). #}
 <div id="team-tree-modal" class="modal-overlay" hidden>
     <div class="modal-box">
@@ -73,8 +73,8 @@ function attachTeamPicker(tbody, options) {
     const doneButton = document.getElementById('team-tree-modal-done');
     const countLabel = document.getElementById('team-tree-modal-count');
     const dataElement = document.getElementById('team-tree-data');
-    const treeData = options.tree || (dataElement ? JSON.parse(dataElement.getAttribute('data-tree')) : null);
-    if (!treeData) return;
+    const treeSource = options.tree || (dataElement ? JSON.parse(dataElement.getAttribute('data-tree')) : null);
+    if (!treeSource) return;
     let activeInput = null;
     let chosen = [];
 
@@ -144,6 +144,11 @@ function attachTeamPicker(tbody, options) {
     function renderTree() {
         const rootUl = document.createElement('ul');
         rootUl.className = 'tree-root';
+        const treeData = typeof treeSource === 'function' ? treeSource() : treeSource;
+        if (!treeData) {
+            treeContainer.textContent = 'No teams to choose from; type the names instead.';
+            return;
+        }
         rootUl.appendChild(makeNode(treeData));
         treeContainer.innerHTML = '';
         treeContainer.appendChild(rootUl);

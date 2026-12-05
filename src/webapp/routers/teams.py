@@ -53,7 +53,8 @@ def _flash(request: Request, text: str, is_error: bool = False) -> None:
 
 
 def _lines(value: str) -> list[str]:
-    return list(dict.fromkeys(line.strip() for line in value.splitlines() if line.strip()))
+    """The names of a field: one per line and/or comma separated, without duplicates."""
+    return list(dict.fromkeys(part.strip() for part in value.replace(',', '\n').splitlines() if part.strip()))
 
 
 @router.get('', include_in_schema=False)
@@ -114,22 +115,31 @@ async def teams_edit_form(request: Request, resource: str = '', team: str = '', 
         **await run_in_threadpool(_form_trees),
         'user': user, 'flash': request.session.pop('flash', None), 'resource': resource, 'team': team,
         'resources': _form_resources(resource),
-        'teams': '\n'.join(existing['teams']) if existing else '', 'is_new': existing is None})
+        'teams': ', '.join(existing['teams']) if existing else '', 'is_new': existing is None})
 
 
 @router.post('/edit', include_in_schema=False)
 async def teams_edit_submit(request: Request, resource: str = Form(''), team: str = Form(''),
                             teams: str = Form(''), user: str = Depends(manager)):
+    """Saves the same mapping for every canonical team listed in ``team``."""
+    actions = []
     try:
-        action = await run_in_threadpool(team_mapping_admin.save_entry, resource, team, _lines(teams), user)
+        for canonical in _lines(team) or ['']:
+            actions.append(await run_in_threadpool(team_mapping_admin.save_entry, resource, canonical,
+                                                   _lines(teams), user))
     except team_mapping_admin.MappingError as ex:
+        done = f" ({len(actions)} saved before it)" if actions else ''
         return templates.TemplateResponse(request, 'team_form.html', {
             **await run_in_threadpool(_form_trees),
-            'user': user, 'flash': {'text': str(ex), 'is_error': True}, 'resource': resource, 'team': team,
+            'user': user, 'flash': {'text': f"{ex}{done}", 'is_error': True}, 'resource': resource, 'team': team,
             'resources': _form_resources(resource), 'teams': teams, 'is_new': True},
             status_code=status.HTTP_400_BAD_REQUEST)
-    logger.info(f"{user} saved the {resource} mapping of {team} ({action or 'unchanged'})")
-    _flash(request, {'create': 'Mapping added.', 'update': 'Mapping updated.'}.get(action, 'Nothing changed.'))
+    logger.info(f"{user} saved the {resource} mapping of {team} ({actions})")
+    changed = len([a for a in actions if a])
+    if len(actions) == 1:
+        _flash(request, {'create': 'Mapping added.', 'update': 'Mapping updated.'}.get(actions[0], 'Nothing changed.'))
+    else:
+        _flash(request, f"{changed} of {len(actions)} mappings added or updated.")
     return RedirectResponse(request.url_for('teams_overview'), status_code=status.HTTP_303_SEE_OTHER)
 
 
