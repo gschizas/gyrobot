@@ -37,11 +37,12 @@
 </form>
 <p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
 {% include "_bulk_grid.html" %}
+{% if crowd_tree %}<div id="crowd-tree-data" data-tree='{{ crowd_tree | tojson }}' hidden></div>{% endif %}
 <script>
 attachTeamPicker(document.getElementById('canonical-team'));
 {% if crowd_tree %}
 attachTeamPicker(document.getElementById('picker-input').closest('.team-cell'), {
-    tree: {{ crowd_tree | tojson }},
+    tree: JSON.parse(document.getElementById('crowd-tree-data').getAttribute('data-tree')),
     multiple: true,
     apply: function (values) { values.forEach(addLine); }
 });

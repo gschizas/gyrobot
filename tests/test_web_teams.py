@@ -70,6 +70,15 @@ class TeamsPageTest(unittest.TestCase):
             response = self.client.get('/onboarding/teams/options/crowd')
         self.assertEqual(502, response.status_code)
 
+    def test_crowd_tree_is_not_embedded_in_the_script(self):
+        tree = {'label': 'Crowd', 'value': None, 'children': [{'label': 'dev-a', 'value': 'dev-a', 'children': []}]}
+        with mock.patch.object(teams, 'can_user', return_value=True), \
+                mock.patch('webapp.capabilities.can_user', return_value=True), \
+                mock.patch.object(teams, '_crowd_group_tree', return_value=(tree, None)):
+            page = self.client.get('/onboarding/teams/edit?resource=crowd').text
+        self.assertIn('id="crowd-tree-data" data-tree=', page)
+        self.assertNotIn('tree: {', page)
+
     def test_editing_is_denied_without_the_rule(self):
         with mock.patch.object(teams, 'can_user', return_value=False):
             response = self.client.post('/onboarding/teams/edit',
