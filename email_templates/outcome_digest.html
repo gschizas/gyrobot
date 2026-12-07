@@ -1,0 +1,29 @@
+{% extends "_base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+
+{% block content %}
+<p style="color:#444;font-size:15px;line-height:1.6;margin:0 0 8px;">{{ greeting }}</p>
+<table cellpadding="6" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:14px;color:#444;">
+    <tr>
+        <th style="border:1px solid #dde3ec;background:#f4f5f7;text-align:left;">{{ person_heading }}</th>
+        <th style="border:1px solid #dde3ec;background:#f4f5f7;text-align:left;">{{ action_heading }}</th>
+    </tr>
+    {% for p in people %}
+    {% set n = (p.done | length) + (p.not_done | length) %}
+    {% for text in p.done %}
+    <tr>
+        {% if loop.first %}<td rowspan="{{ n }}" style="border:1px solid #dde3ec;vertical-align:top;">{{ p.person }}<br><span style="color:#888;font-size:12px;">{{ p.email }}</span></td>{% endif %}
+        <td style="border:1px solid #dde3ec;">☑️ {{ text }}</td>
+    </tr>
+    {% endfor %}
+    {% for text in p.not_done %}
+    <tr>
+        {% if loop.first and not p.done %}<td rowspan="{{ n }}" style="border:1px solid #dde3ec;vertical-align:top;">{{ p.person }}<br><span style="color:#888;font-size:12px;">{{ p.email }}</span></td>{% endif %}
+        <td style="border:1px solid #dde3ec;">✖️ {{ text }}</td>
+    </tr>
+    {% endfor %}
+    {% endfor %}
+</table>
+{% endblock %}

@@ -18,7 +18,10 @@ Requests have the statuses `pending`, `approved`, `executed`, `failed` and `reje
 
 **Batches.** Several requests queued at once (the bulk pages of the web UI) send one notify-channel message listing
 them (`#101-110`) and one request-notice email, instead of one each. Likewise, `approvals approve 92-95` or
-`approve all` sends one summary per recipient channel; only failures carry details.
+`approve all` sends one summary per recipient channel; only failures carry details. The emails are batched too: one
+decision digest replaces the per-request `approval` email, and the per-person outcome emails become one digest (all
+people for the configured recipients, copying the requesters and the approver; each manager gets only their own
+reports). Approving a single request still sends the individual emails.
 
 ## `approvals` (alias `approval`)
 

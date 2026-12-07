@@ -245,6 +245,19 @@ msgstr "Αιτήματα onboarding που υποβλήθηκαν: %(count)d"
 msgid "You will be notified once they are approved and carried out."
 msgstr "Θα ενημερωθείτε μόλις εγκριθούν και εκτελεστούν."
 
+#: src/backend/messaging/onboard_text.py
+#, python-format
+msgid "Onboarding: %(count)d people"
+msgstr "Onboarding: %(count)d άτομα"
+
+#: src/backend/messaging/onboard_text.py
+msgid "Person"
+msgstr "Άτομο"
+
+#: src/backend/messaging/onboard_text.py
+msgid "Outcome"
+msgstr "Αποτέλεσμα"
+
 #~ msgid "Deactivation in %(slack)s is not automated yet."
 #~ msgstr "Η απενεργοποίηση στο %(slack)s δεν γίνεται ακόμη αυτόματα."
 

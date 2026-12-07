@@ -45,6 +45,21 @@ def email_context(outcomes: list[dict], names: dict[str, str], email: str, perso
     }
 
 
+def digest_context(contexts: list[dict], language: str | None = None, now=None) -> dict:
+    """Everything ``outcome_digest.html`` needs: the outcomes of several onboardings (each from ``email_context``)
+    in one table."""
+    gettext, greeting = _base(language, now)
+    return {
+        'subject': gettext("Onboarding: %(count)d people") % {'count': len(contexts)},
+        'title': gettext("Onboarding"),
+        'greeting': greeting,
+        'people': [{'person': c['person'], 'email': c['email'], 'done': c['done'], 'not_done': c['not_done']}
+                   for c in contexts],
+        'person_heading': gettext("Person"),
+        'action_heading': gettext("Outcome"),
+    }
+
+
 def request_context(email: str, team: str | None, requester: str, language: str | None = None, now=None) -> dict:
     """Everything ``onboard_request.html`` needs: the notice that an onboarding was requested.
 

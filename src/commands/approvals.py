@@ -11,17 +11,19 @@ queue (see ``backend.approval`` / ``check_approval_security``).
 """
 PLUGIN = {'requires': ['DATABASE_URL'], 'requires_tables': ['approval_requests']}
 
+import logging
 import os
 import traceback
 from typing import List, Optional
 
 import click
 
-from backend.approval import (ACCESS_APPROVE, check_approval_security, execute_approved,
+from backend.approval import (ACCESS_APPROVE, DIGEST_KEY, check_approval_security, execute_approved,
                               get, list_pending, set_decision, set_result,
                               _allow_self_approval, _notify_channel)
 from backend.approval_batch import Batch, ResultTables
 from backend.messaging.email_logging import send_email_log
+from backend.messaging.outcome_mail import send_digest
 from chat.chat_wrapper import Message
 from commands import gyrobot, ClickAliasedGroup
 from commands.extended_context import ExtendedContext
@@ -158,6 +160,7 @@ def approve(ctx: ExtendedContext, ids: tuple):
     tables = ResultTables(message.conversation) if len(request_ids) > 1 else None
     if tables:
         ctx.obj['message'] = Message(tables, message.timestamp, message.permalink, message.text)
+        ctx.obj[DIGEST_KEY] = []
     try:
         for request_id in request_ids:
             if tables:
@@ -167,6 +170,9 @@ def approve(ctx: ExtendedContext, ids: tuple):
         if tables:
             ctx.obj['message'] = message
             tables.flush()
+            digest = ctx.obj.pop(DIGEST_KEY)
+            if digest:
+                send_digest(ctx, digest)
     _flush(ctx, batch)
 
 
@@ -251,9 +257,25 @@ def _requester_channel(ctx: ExtendedContext, row: dict) -> str | None:
     return channel if channel and channel != ctx.chat.channel_id else None
 
 
+def _send_decision_email(batch: Batch) -> None:
+    """The ``approval`` log email: one per request when a single one was decided, otherwise one digest."""
+    decided = [('approved', r) for r in batch.approved] + [('rejected', r) for r in batch.rejected]
+    try:
+        if len(decided) == 1 and not batch.failed:
+            status, row = decided[0]
+            send_email_log('approval', status=status, request_id=row['id'], row=row)
+        elif decided or batch.failed:
+            rows = batch.digest_rows()
+            send_email_log('approval_batch', subject=f"Approval decisions: {len(rows)} requests",
+                           approver=batch.approver, rows=rows)
+    except Exception as e:
+        logging.getLogger(__name__).warning(f"Could not send the approval email: {e!r}")
+
+
 def _flush(ctx: ExtendedContext, batch: Batch) -> None:
     """Send what a batch did: one message to the approver, one per requester channel and one to the approvals
-    notification channel (instead of several per request)."""
+    notification channel (instead of several per request), and the decision email."""
+    _send_decision_email(batch)
     for text, is_error in batch.approver_messages():
         ctx.chat.send_text(text, is_error=is_error)
     notify = _notify_channel()

@@ -58,6 +58,10 @@ GLOBAL_APPROVAL_FUNCTION = 'backend.approval:_global'
 # requires_approval decorator at import time so requests can be re-invoked by name.
 APPROVAL_COMMANDS: dict = {}
 
+# ctx.obj key holding a list while several requests are approved at once: the outcomes are collected there and
+# sent as one digest (see backend.messaging.outcome_mail.send_digest) instead of one email per person.
+DIGEST_KEY = '_outcome_digest'
+
 def _session() -> Session:
     return Session(get_engine())
 
@@ -318,7 +322,11 @@ def _send_onboarding_notice(approver_ctx, entry: dict | None, requester: str | N
         context = email_context(entry['outcomes'], system_names(), entry['email'], entry['name'])
         account = get_account_by_email(entry['email'])
         if account is not None:
-            send_outcome_notice(approver_ctx, account, context, requester=requester)
+            digest = approver_ctx.obj.get(DIGEST_KEY)
+            if digest is not None:
+                digest.append((account, context, requester))
+            else:
+                send_outcome_notice(approver_ctx, account, context, requester=requester)
     except Exception as e:
         approver_ctx.logger.warning(f"Could not send the onboarding notice for {entry['email']}: {e!r}")
 

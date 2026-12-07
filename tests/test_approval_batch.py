@@ -102,3 +102,24 @@ class ResultTablesTest(unittest.TestCase):
         title, rows = real.sent[1]
         self.assertEqual(title, 'Results')
         self.assertEqual([r['Request'] for r in rows], ['#1: Onboarded Ann', '#2: Onboarded Bob'])
+
+class DigestTest(unittest.TestCase):
+    def test_digest_rows_only_failures_have_details(self):
+        batch = Batch(approver='Ann', approved=[row(2)], failed=[(row(1), 'boom')])
+        rows = batch.digest_rows()
+        self.assertEqual([(r['id'], r['decision'], r['detail']) for r in rows],
+                         [(1, 'Failed', 'boom'), (2, 'Approved', '')])
+
+    def test_templates_render(self):
+        import jinja2
+
+        from backend.messaging.onboard_text import digest_context
+        env = jinja2.Environment(loader=jinja2.FileSystemLoader('email_templates'), autoescape=True)
+        contexts = [{'person': 'Ann', 'email': 'a@x.org', 'done': ['Invited'], 'not_done': ['No licence']},
+                    {'person': 'Bob', 'email': 'b@x.org', 'done': [], 'not_done': ['Skipped']}]
+        html = env.get_template('outcome_digest.html').render(**digest_context(contexts))
+        self.assertIn('Ann', html)
+        self.assertIn('Skipped', html)
+        html = env.get_template('approval_batch.html').render(approver='Ann', rows=Batch(
+            approver='Ann', approved=[row(2)]).digest_rows())
+        self.assertIn('Approved', html)

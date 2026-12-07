@@ -86,6 +86,16 @@ class Batch:
             texts[channel] = '\n'.join(sections)
         return texts
 
+    def digest_rows(self) -> list[dict]:
+        """One row per decided request for the decision digest email; only failures carry details."""
+        rows = [{'id': r['id'], 'summary': r['summary'], 'requested_by': r.get('requested_by_name', ''),
+                 'decision': 'Approved', 'detail': ''} for r in self.approved]
+        rows += [{'id': r['id'], 'summary': r['summary'], 'requested_by': r.get('requested_by_name', ''),
+                  'decision': 'Rejected', 'detail': self.reason} for r in self.rejected]
+        rows += [{'id': r['id'], 'summary': r['summary'], 'requested_by': r.get('requested_by_name', ''),
+                  'decision': 'Failed', 'detail': error} for r, error in self.failed]
+        return sorted(rows, key=lambda row: row['id'])
+
     def channel_messages(self) -> list[str]:
         """The lines for the approvals notification channel (one per outcome)."""
         messages = []

@@ -39,6 +39,30 @@ def send_notice(account, context: dict, cc=(), template: str = TEMPLATE) -> None
                    **context)
 
 
+def send_digest(ctx, entries: list[tuple], template: str = 'outcome_digest') -> None:
+    """One email for several people. ``entries`` are ``(account, context, requester)`` as for
+    ``send_outcome_notice``, ``context`` coming from ``onboard_text.email_context``. The configured recipients get
+    everybody, copying the requesters and the approver; each manager gets one email with only their own reports.
+    Best effort: never raises."""
+    from backend.messaging.onboard_text import digest_context
+    try:
+        entries = [(refresh_manager(account), context, requester) for account, context, requester in entries]
+        approver = requester_email(ctx)
+        recipients = list(dict.fromkeys(configured_recipients()))
+        cc = [a for a in dict.fromkeys([*(e[2] for e in entries), approver]) if a and a not in recipients]
+        if recipients:
+            send_email(template, to=recipients, cc=cc, **digest_context([e[1] for e in entries]))
+        by_manager: dict[str, list] = {}
+        for account, context, _ in entries:
+            manager = stored_manager_email(account)
+            if manager and manager not in recipients:
+                by_manager.setdefault(manager, []).append(context)
+        for manager, contexts in by_manager.items():
+            send_email(template, to=manager, **digest_context(contexts))
+    except Exception as e:
+        ctx.logger.warning(f"Could not send the onboarding digest: {e!r}")
+
+
 def send_outcome_notice(ctx, account, context: dict, template: str = TEMPLATE, requester: str | None = None) -> None:
     """Email ``context`` about ``account``, copying the requester and the approver. Best effort: never raises.
 
