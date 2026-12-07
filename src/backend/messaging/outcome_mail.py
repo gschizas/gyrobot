@@ -1,6 +1,6 @@
 """Sending the onboarding/offboarding notices: to the configured recipients and the person's manager, copying the
 requester (kept with the approval request) and whoever approved it."""
-from backend.messaging.email_logging import configured_recipients, send_email
+from backend.messaging.email_logging import configured_recipients, notify_managers, send_email
 from backend.accounts.manager import refresh_manager, stored_manager_email
 from backend.accounts.requester import requester_email
 
@@ -30,9 +30,12 @@ def note_onboarding(ctx, resource: str, label: str, result, email: str, name: st
 
 def send_notice(account, context: dict, cc=(), template: str = TEMPLATE) -> None:
     """Email ``context`` (see ``offboard_text.email_context``) about ``account`` to the configured recipients and the
-    person's manager, copying ``cc`` (those already addressed are dropped). Raises on failure."""
-    account = refresh_manager(account)
-    recipients = [*configured_recipients(), stored_manager_email(account)]
+    person's manager (unless ``notify_managers`` is off in ``config/email.yml``), copying ``cc`` (those already
+    addressed are dropped). Raises on failure."""
+    managers = notify_managers()
+    if managers:
+        account = refresh_manager(account)
+    recipients = [*configured_recipients(), stored_manager_email(account) if managers else None]
     recipients = list(dict.fromkeys(r for r in recipients if r))
     if recipients:
         send_email(template, to=recipients, cc=[a for a in dict.fromkeys(cc) if a and a not in recipients],
@@ -46,14 +49,16 @@ def send_digest(ctx, entries: list[tuple], template: str = 'outcome_digest') -> 
     Best effort: never raises."""
     from backend.messaging.onboard_text import digest_context
     try:
-        entries = [(refresh_manager(account), context, requester) for account, context, requester in entries]
+        managers = notify_managers()
+        if managers:
+            entries = [(refresh_manager(account), context, requester) for account, context, requester in entries]
         approver = requester_email(ctx)
         recipients = list(dict.fromkeys(configured_recipients()))
         cc = [a for a in dict.fromkeys([*(e[2] for e in entries), approver]) if a and a not in recipients]
         if recipients:
             send_email(template, to=recipients, cc=cc, **digest_context([e[1] for e in entries]))
         by_manager: dict[str, list] = {}
-        for account, context, _ in entries:
+        for account, context, _ in entries if managers else ():
             manager = stored_manager_email(account)
             if manager and manager not in recipients:
                 by_manager.setdefault(manager, []).append(context)

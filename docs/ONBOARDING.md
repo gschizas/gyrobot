@@ -95,7 +95,8 @@ Removes everything the account holds and deactivates Slack:
   case is reported as failed.
 
 The command looks the account up by its primary email. When it is done, the per-resource result is emailed to the
-recipients in `config/email.yml` and to the person's manager (see the manager notes in [CROWD.md](CROWD.md)), with the
+recipients in `config/email.yml` and to the person's manager (see the manager notes in [CROWD.md](CROWD.md); set
+`notify_managers: false` in `config/email.yml` to stop emailing managers, the default is `true`), with the
 requester and the approver in copy. The text is localized (see [LOCALIZATION.md](LOCALIZATION.md)).
 
 The "request queued" email of every gated command copies the requester. The requester's email is stored with the

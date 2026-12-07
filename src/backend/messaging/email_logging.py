@@ -14,6 +14,7 @@ class EmailConfig:
     mail_server: str
     from_addr: str
     recipients: list[str]
+    notify_managers: bool = True
 
 
 def _load_config():
@@ -25,8 +26,18 @@ def _load_config():
     return EmailConfig(
         mail_server=config['mail_server'],
         recipients=config.get('recipients', []),
-        from_addr=config.get('from', 'Gyrobot <gyrobot@localhost>')
+        from_addr=config.get('from', 'Gyrobot <gyrobot@localhost>'),
+        notify_managers=bool(config.get('notify_managers', True)),
     )
+
+
+def notify_managers() -> bool:
+    """Whether the onboarding/offboarding notices also go to the person's manager (``notify_managers`` in
+    ``config/email.yml``, on by default)."""
+    try:
+        return _load_config().notify_managers
+    except FileNotFoundError:
+        return False
 
 
 def configured_recipients() -> list[str]:
