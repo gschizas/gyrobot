@@ -6,23 +6,70 @@
 <p>Choose what to onboard/offboard a colleague for. Each request is queued for
 approval, exactly like the chat bot's <code>onboard</code>/<code>offboard</code> commands.
 Greyed-out entries are not available to you.</p>
-<ul class="actions">
-    {% for action, form in forms.items() %}
-    <li>{{ action_link(action, request.url_for('onboarding_form', action=action), form.title) }}</li>
-    {% endfor %}
-    <li>{{ action_link('onboard_github', request.url_for('github_bulk_form'), 'Bulk onboard: GitHub Copilot (multiple users)') }}</li>
-    <li>{{ action_link('onboard_crowd', request.url_for('crowd_bulk_form'), 'Bulk onboard: Crowd (multiple users)') }}</li>
-    <li>{{ action_link('onboard_move', request.url_for('move_bulk_form'), 'Bulk move: change the team of multiple colleagues') }}</li>
-    <li>{{ action_link('github_set_email', request.url_for('missing_emails_form'), 'Fill in missing emails of GitHub members') }}</li>
-    <li>{{ action_link('github_reinvite', request.url_for('reinvite_form'), 'Reinvite GitHub users whose invitation expired') }}</li>
-    <li>{{ action_link('onboard_role', request.url_for('roles_page'), 'Roles of team members (filter by canonical team)') }}</li>
-    <li>{{ action_link('onboard_role_save', request.url_for('role_definitions_page'), 'Role definitions') }}</li>
-    <li><a href="{{ request.url_for('teams_overview') }}">Canonical teams and their Crowd/JetBrains mapping</a></li>
-</ul>
+<link rel="stylesheet" href="{{ request.url_for('static', path='dashboard.css') }}">
+<div class="view-picker">
+    <label for="view-select">Group by</label>
+    <select id="view-select">
+        <option value="task">Task</option>
+        <option value="system">System</option>
+        <option value="lifecycle">Lifecycle (joiner, mover, leaver)</option>
+    </select>
+</div>
+{# Each entry carries its category in the three views; key=None means no permission check. #}
+{% set items = [
+    {'key': 'github', 'url': request.url_for('onboarding_form', action='github'), 'label': forms['github'].title,
+     'task': 'Onboard', 'system': 'GitHub', 'lifecycle': 'Joiners'},
+    {'key': 'crowd', 'url': request.url_for('onboarding_form', action='crowd'), 'label': forms['crowd'].title,
+     'task': 'Onboard', 'system': 'Crowd', 'lifecycle': 'Joiners'},
+    {'key': 'jetbrains', 'url': request.url_for('onboarding_form', action='jetbrains'), 'label': forms['jetbrains'].title,
+     'task': 'Onboard', 'system': 'JetBrains', 'lifecycle': 'Joiners'},
+    {'key': 'slack', 'url': request.url_for('onboarding_form', action='slack'), 'label': forms['slack'].title,
+     'task': 'Onboard', 'system': 'Slack', 'lifecycle': 'Joiners'},
+    {'key': 'onboard_github', 'url': request.url_for('github_bulk_form'), 'label': 'Bulk onboard: GitHub Copilot (multiple users)',
+     'task': 'Onboard', 'system': 'GitHub', 'lifecycle': 'Joiners'},
+    {'key': 'onboard_crowd', 'url': request.url_for('crowd_bulk_form'), 'label': 'Bulk onboard: Crowd (multiple users)',
+     'task': 'Onboard', 'system': 'Crowd', 'lifecycle': 'Joiners'},
+    {'key': 'github_reinvite', 'url': request.url_for('reinvite_form'), 'label': 'Reinvite GitHub users whose invitation expired',
+     'task': 'Fix-ups', 'system': 'GitHub', 'lifecycle': 'Joiners'},
+    {'key': 'onboard_move', 'url': request.url_for('move_bulk_form'), 'label': 'Bulk move: change the team of multiple colleagues',
+     'task': 'Change or remove', 'system': 'People and teams', 'lifecycle': 'Movers'},
+    {'key': 'onboard_role', 'url': request.url_for('roles_page'), 'label': 'Roles of team members (filter by canonical team)',
+     'task': 'Change or remove', 'system': 'People and teams', 'lifecycle': 'Movers'},
+    {'key': 'onboard_role_save', 'url': request.url_for('role_definitions_page'), 'label': 'Role definitions',
+     'task': 'Administration', 'system': 'Administration', 'lifecycle': 'Movers'},
+    {'key': 'offboard', 'url': request.url_for('onboarding_form', action='offboard'), 'label': forms['offboard'].title,
+     'task': 'Change or remove', 'system': 'People and teams', 'lifecycle': 'Leavers'},
+    {'key': None, 'url': request.url_for('slack_pending_page'), 'label': 'Slack accounts to deactivate',
+     'task': 'Fix-ups', 'system': 'Slack', 'lifecycle': 'Leavers'},
+    {'key': 'github_set_email', 'url': request.url_for('missing_emails_form'), 'label': 'Fill in missing emails of GitHub members',
+     'task': 'Fix-ups', 'system': 'GitHub', 'lifecycle': 'Data quality'},
+    {'key': None, 'url': request.url_for('slack_unlinked_form'), 'label': 'Slack members without an account',
+     'task': 'Fix-ups', 'system': 'Slack', 'lifecycle': 'Data quality'},
+    {'key': None, 'url': request.url_for('users_page'), 'label': 'All users and their provisions',
+     'task': 'Reports', 'system': 'People and teams', 'lifecycle': 'Overview'},
+    {'key': None, 'url': request.url_for('teams_overview'), 'label': 'Canonical teams and their Crowd/JetBrains mapping',
+     'task': 'Reports', 'system': 'People and teams', 'lifecycle': 'Overview'},
+] %}
+<div id="dashboard" data-orders='{{ {
+    "task": ["Onboard", "Change or remove", "Fix-ups", "Reports", "Administration"],
+    "system": ["GitHub", "Crowd", "JetBrains", "Slack", "People and teams", "Administration"],
+    "lifecycle": ["Joiners", "Movers", "Leavers", "Data quality", "Overview"]
+}|tojson|forceescape }}'>
+    <ul class="actions" id="link-pool">
+        {% for item in items %}
+        <li data-task="{{ item.task }}" data-system="{{ item.system }}" data-lifecycle="{{ item.lifecycle }}">
+            {% if item.key %}
+            {{ action_link(item.key, item.url, item.label) }}
+            {% else %}
+            <a href="{{ item.url }}">{{ item.label }}</a>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    <div id="categories" class="categories"></div>
+</div>
+<script src="{{ request.url_for('static', path='dashboard.js') }}"></script>
 {% set manage = can(request, 'webapp.routers.permissions:manage') %}
-<p><a href="{{ request.url_for('users_page') }}">All users and their provisions</a></p>
-<p><a href="{{ request.url_for('slack_unlinked_form') }}">Slack members without an account</a></p>
-<p><a href="{{ request.url_for('slack_pending_page') }}">Slack accounts to deactivate</a></p>
 {% set reload = can(request, 'commands.permissions:reload_permissions') %}
 {% if manage or reload %}
 <h2>Administration</h2>

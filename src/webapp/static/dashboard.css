@@ -1,0 +1,15 @@
+#link-pool { display: none; }
+.view-picker { margin: 1rem 0; }
+.view-picker select { margin-left: 0.5rem; }
+.categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.category { border: 1px solid #d0d7de; border-radius: 6px; padding: 0.5rem 1rem; background: #fff; }
+.category h2 { font-size: 1.05rem; margin: 0.4rem 0 0.6rem; }
+.category ul.actions { margin: 0 0 0.4rem; }
+.category.entering { animation: category-in 0.35s ease both; }
+@keyframes category-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .category.entering { animation: none; }
+}
