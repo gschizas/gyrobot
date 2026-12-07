@@ -105,6 +105,34 @@ class Batch:
 
 MAX_LISTED = 25
 
+RESULT_COLUMNS = {'Resource', 'Result'}
+
+
+class ResultTables:
+    """Stands in for the approver's conversation while a batch is approved: the ``Resource | Result`` tables the
+    onboarding commands send for each person are merged into one table (a ``Request`` column says which), everything
+    else goes straight to the real conversation."""
+
+    def __init__(self, conversation):
+        self._conversation = conversation
+        self.label = ''
+        self.rows: list[dict] = []
+
+    def __getattr__(self, name):
+        return getattr(self._conversation, name)
+
+    def send_table(self, title, table, *args, **kwargs):
+        if table and all(set(row) == RESULT_COLUMNS for row in table):
+            request = f"{self.label}: {title}" if title else self.label
+            self.rows.extend({'Request': request, **row} for row in table)
+        else:
+            self._conversation.send_table(title, table, *args, **kwargs)
+
+    def flush(self) -> None:
+        if self.rows:
+            self._conversation.send_table(title='Results', table=self.rows)
+            self.rows = []
+
 
 @dataclass
 class QueuedRequest:

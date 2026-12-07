@@ -1,6 +1,6 @@
 import unittest
 
-from backend.approval_batch import Batch, QueuedRequest, active_queue_batch, compress_ids, queue_batch
+from backend.approval_batch import Batch, QueuedRequest, active_queue_batch, ResultTables, compress_ids, queue_batch
 
 
 def row(request_id, channel='C1', summary='onboard github x'):
@@ -81,3 +81,24 @@ class QueueBatchTest(unittest.TestCase):
             text = batch.channel_message()
         self.assertIn('2 new approval requests *#5-6*', text)
         self.assertIn('approvals approve 5-6', text)
+
+class ResultTablesTest(unittest.TestCase):
+    def test_resource_result_tables_are_merged(self):
+        class Conversation:
+            def __init__(self):
+                self.sent = []
+
+            def send_table(self, title, table, *args, **kwargs):
+                self.sent.append((title, table))
+
+        real = Conversation()
+        tables = ResultTables(real)
+        for label, person in (('#1', 'Ann'), ('#2', 'Bob')):
+            tables.label = label
+            tables.send_table(f'Onboarded {person}', [{'Resource': 'GitHub', 'Result': 'Invited'}])
+        tables.send_table('Other', [{'A': 1}])
+        self.assertEqual(real.sent, [('Other', [{'A': 1}])])
+        tables.flush()
+        title, rows = real.sent[1]
+        self.assertEqual(title, 'Results')
+        self.assertEqual([r['Request'] for r in rows], ['#1: Onboarded Ann', '#2: Onboarded Bob'])

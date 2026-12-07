@@ -20,8 +20,9 @@ import click
 from backend.approval import (ACCESS_APPROVE, check_approval_security, execute_approved,
                               get, list_pending, set_decision, set_result,
                               _allow_self_approval, _notify_channel)
-from backend.approval_batch import Batch
+from backend.approval_batch import Batch, ResultTables
 from backend.messaging.email_logging import send_email_log
+from chat.chat_wrapper import Message
 from commands import gyrobot, ClickAliasedGroup
 from commands.extended_context import ExtendedContext
 
@@ -153,8 +154,19 @@ def approve(ctx: ExtendedContext, ids: tuple):
         ctx.chat.send_text("No pending requests to approve.")
         return
     batch = Batch(approver=_approver_name(ctx))
-    for request_id in request_ids:
-        _approve_one(ctx, request_id, batch)
+    message = ctx.obj['message']
+    tables = ResultTables(message.conversation) if len(request_ids) > 1 else None
+    if tables:
+        ctx.obj['message'] = Message(tables, message.timestamp, message.permalink, message.text)
+    try:
+        for request_id in request_ids:
+            if tables:
+                tables.label = f"#{request_id}"
+            _approve_one(ctx, request_id, batch)
+    finally:
+        if tables:
+            ctx.obj['message'] = message
+            tables.flush()
     _flush(ctx, batch)
 
 
