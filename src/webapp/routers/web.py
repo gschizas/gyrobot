@@ -203,8 +203,9 @@ def reload_permissions(request: Request):
     user = _current_user(request)
     result = run_bot_command(['permissions', 'reload'], user_id=user, channel_name=config.web_channel_name(),
                              team_name=config.web_team_name())
-    return templates.TemplateResponse(
-        request, 'result.html', {'user': user, 'title': 'Reload permissions', 'result': result})
+    text = 'Permissions reloaded.' if result.success else (result.error or result.output or 'Reload failed.')
+    request.session['flash'] = {'text': text, 'is_error': not result.success}
+    return RedirectResponse(request.url_for('list_rules'), status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get('/onboarding/users', include_in_schema=False)

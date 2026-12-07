@@ -49,11 +49,13 @@ Greyed-out entries are not available to you.</p>
      'task': 'Reports', 'system': 'People and teams', 'lifecycle': 'Overview'},
     {'key': None, 'url': request.url_for('teams_overview'), 'label': 'Canonical teams and their Crowd/JetBrains mapping',
      'task': 'Reports', 'system': 'People and teams', 'lifecycle': 'Overview'},
+    {'key': 'webapp.routers.permissions:manage', 'url': request.url_for('list_rules'), 'label': 'Manage permission rules',
+     'task': 'Administration', 'system': 'Administration', 'lifecycle': 'Administration'},
 ] %}
 <div id="dashboard" data-orders='{{ {
     "task": ["Onboard", "Change or remove", "Fix-ups", "Reports", "Administration"],
     "system": ["GitHub", "Crowd", "JetBrains", "Slack", "People and teams", "Administration"],
-    "lifecycle": ["Joiners", "Movers", "Leavers", "Data quality", "Overview"]
+    "lifecycle": ["Joiners", "Movers", "Leavers", "Data quality", "Overview", "Administration"]
 }|tojson|forceescape }}'>
     <ul class="actions" id="link-pool">
         {% for item in items %}
@@ -69,19 +71,4 @@ Greyed-out entries are not available to you.</p>
     <div id="categories" class="categories"></div>
 </div>
 <script src="{{ request.url_for('static', path='dashboard.js') }}"></script>
-{% set manage = can(request, 'webapp.routers.permissions:manage') %}
-{% set reload = can(request, 'commands.permissions:reload_permissions') %}
-{% if manage or reload %}
-<h2>Administration</h2>
-{% if manage %}
-<p><a href="{{ request.url_for('list_rules') }}">Manage permission rules</a></p>
-{% endif %}
-{% if reload %}
-<p>After editing permission rules in the database, reload them here (this affects the web UI/API process only;
-use <code>permissions reload</code> in chat for the bot).</p>
-<form method="post" action="{{ request.url_for('reload_permissions') }}">
-    <button type="submit">Reload permissions</button>
-</form>
-{% endif %}
-{% endif %}
 {% endblock %}
