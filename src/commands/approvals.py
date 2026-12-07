@@ -20,6 +20,7 @@ import click
 from backend.approval import (ACCESS_APPROVE, check_approval_security, execute_approved,
                               get, list_pending, set_decision, set_result,
                               _allow_self_approval, _notify_channel)
+from backend.approval_batch import Batch
 from backend.messaging.email_logging import send_email_log
 from commands import gyrobot, ClickAliasedGroup
 from commands.extended_context import ExtendedContext
@@ -151,39 +152,36 @@ def approve(ctx: ExtendedContext, ids: tuple):
     if not request_ids:
         ctx.chat.send_text("No pending requests to approve.")
         return
+    batch = Batch(approver=_approver_name(ctx))
     for request_id in request_ids:
-        _approve_one(ctx, request_id)
+        _approve_one(ctx, request_id, batch)
+    _flush(ctx, batch)
 
 
-def _approve_one(ctx: ExtendedContext, request_id: int) -> None:
+def _approve_one(ctx: ExtendedContext, request_id: int, batch: Batch) -> None:
     row = get(request_id)
     if row is None:
-        ctx.chat.send_text(f"Request #{request_id} not found.", is_error=True)
+        batch.problems.append(f"Request #{request_id} not found.")
         return
     if row['status'] != 'pending':
-        ctx.chat.send_text(f"Request #{request_id} is already `{row['status']}`.", is_error=True)
+        batch.problems.append(f"Request #{request_id} is already `{row['status']}`.")
         return
     if row['requested_by_user_id'] == ctx.chat.user_id and not _allow_self_approval():
-        ctx.chat.send_text(f"You can't approve your own request #{request_id}.", is_error=True)
+        batch.problems.append(f"You can't approve your own request #{request_id}.")
         return
 
-    set_decision(request_id, 'approved', ctx.chat.user_id, _approver_name(ctx))
+    set_decision(request_id, 'approved', ctx.chat.user_id, batch.approver)
     try:
         result = execute_approved(ctx, row) or 'Done.'
         set_result(request_id, 'executed', str(result))
-        ctx.chat.send_text(f":white_check_mark: Request *#{request_id}* approved and executed.")
-        _notify_requester(ctx, row, f":white_check_mark: Your request *#{request_id}* "
-                                    f"({row['summary']}) was approved and executed.")
-        _notify_approvals_channel(ctx, f":white_check_mark: Request *#{request_id}* "
-                                       f"({row['summary']}) approved by {_approver_name(ctx)}.")
         row = get(request_id)
+        batch.approved.append(row)
         send_email_log('approval', status='approved', request_id=request_id, row=row)
     except Exception as ex:
         error_text = ''.join(traceback.format_exception(type(ex), ex, ex.__traceback__))
         set_result(request_id, 'failed', error_text)
         ctx.logger.error(f"Approval execution failed for #{request_id}: {ex!r}")
-        ctx.chat.send_text(f":x: Request *#{request_id}* approved but execution failed:\n"
-                           f"```\n{ex!r}\n```", is_error=True)
+        batch.failed.append((row, repr(ex)))
 
 
 @approvals.command('reject')
@@ -207,25 +205,22 @@ def reject(ctx: ExtendedContext, ids: tuple, reason: str):
     if not request_ids:
         ctx.chat.send_text("No pending requests to reject.")
         return
+    batch = Batch(approver=_approver_name(ctx), reason=reason)
     for request_id in request_ids:
         row = get(request_id)
         if row is None:
-            ctx.chat.send_text(f"Request #{request_id} not found.", is_error=True)
+            batch.problems.append(f"Request #{request_id} not found.")
             continue
         if row['status'] != 'pending':
-            ctx.chat.send_text(f"Request #{request_id} is already `{row['status']}`.", is_error=True)
+            batch.problems.append(f"Request #{request_id} is already `{row['status']}`.")
             continue
-        set_decision(request_id, 'rejected', ctx.chat.user_id, _approver_name(ctx))
+        set_decision(request_id, 'rejected', ctx.chat.user_id, batch.approver)
         if reason:
             set_result(request_id, 'rejected', f"Rejected: {reason}")
-        ctx.chat.send_text(f":no_entry: Request *#{request_id}* rejected.")
         row = get(request_id)
+        batch.rejected.append(row)
         send_email_log('approval', status='rejected', request_id=request_id, row=row)
-        suffix = f"\nReason: {reason}" if reason else ''
-        _notify_requester(ctx, row, f":no_entry: Your request *#{request_id}* "
-                                    f"({row['summary']}) was rejected.{suffix}")
-        _notify_approvals_channel(ctx, f":no_entry: Request *#{request_id}* "
-                                       f"({row['summary']}) rejected by {_approver_name(ctx)}.{suffix}")
+    _flush(ctx, batch)
 
 
 def _approver_name(ctx: ExtendedContext) -> str:
@@ -235,26 +230,25 @@ def _approver_name(ctx: ExtendedContext) -> str:
         return ctx.chat.user_id
 
 
-def _notify_requester(ctx: ExtendedContext, row: dict, text: str) -> None:
-    """Notify the user who made the approval request.
-
-    If the request came from a non-chat interface (``$webui`` or ``$api``), this
-    sends to the approval notifications channel instead of trying to message the
-    fake pseudo-channel.
-    """
+def _requester_channel(ctx: ExtendedContext, row: dict) -> str | None:
+    """The channel the requester is told in: where the request came from, or the approval notifications channel
+    for a request made through the web UI or the API (``$webui``, ``$api``). None when that is this channel."""
     channel = row.get('channel_id')
     if channel and channel.startswith('$'):
         channel = _notify_channel()
-    if channel and channel != ctx.chat.channel_id:
-        ctx.chat.send_text(text, channel=channel)
+    return channel if channel and channel != ctx.chat.channel_id else None
 
 
-def _notify_approvals_channel(ctx: ExtendedContext, text: str) -> None:
-    """Send a notification to the configured approval notifications channel.
+def _flush(ctx: ExtendedContext, batch: Batch) -> None:
+    """Send what a batch did: one message to the approver, one per requester channel and one to the approvals
+    notification channel (instead of several per request)."""
+    for text, is_error in batch.approver_messages():
+        ctx.chat.send_text(text, is_error=is_error)
+    notify = _notify_channel()
+    channel_messages = batch.channel_messages() if notify and notify != ctx.chat.channel_id else []
+    for channel, text in batch.requester_messages(lambda row: _requester_channel(ctx, row)).items():
+        if not (channel == notify and channel_messages):  # the channel message already tells the approvals team
+            ctx.chat.send_text(text, channel=channel)
+    for text in channel_messages:
+        ctx.chat.send_text(text, channel=notify)
 
-    This ensures that the approvals team is always notified of approvals/rejections,
-    regardless of where the original request came from.
-    """
-    channel = _notify_channel()
-    if channel and channel != ctx.chat.channel_id:
-        ctx.chat.send_text(text, channel=channel)
