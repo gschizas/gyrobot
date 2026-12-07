@@ -60,6 +60,9 @@ uv run python scripts/import_permission_slack_ids.py <env-name>
 - `import_permission_slack_ids.py` reads the `{slack id: name}` comments stored with the permission rules
   (`permission_rules.extra`). A name without spaces is taken as the local part of an email and tried with every domain
   in `allowed_email_domains`; a name with spaces is compared with the account names. Unmatched ids are listed.
+- `list_unlinked_slack_members.py` is the script version of `/onboarding/slack/unlinked`: it writes the Slack members no
+  account knows to a `;`-separated CSV (`-o FILE`, `--active-only`), with a `domain` and an `own_domain` column. It
+  changes nothing.
 
 ## Onboarding emails
 
