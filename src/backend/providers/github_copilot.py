@@ -34,7 +34,7 @@ def deprovision(ctx, provision: Provision) -> str:
             api.cancel_invitation(invitation['id'])
         kind, status = 'cancelled_invitation', DONE
         message = f"Cancelled the pending invitation of {username}"
-    elif username.lower() in {member['login'].lower() for member in api.get_ent_members()}:
+    elif username.lower() in api.enterprise_member_logins([username]):
         api.remove_enterprise_member(username)
         kind, status = 'removed', DONE
         message = f"Removed {username} from the GitHub enterprise"

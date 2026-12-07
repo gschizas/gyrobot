@@ -290,6 +290,31 @@ class GitHubApi():
 
         return all_members
 
+    def enterprise_member_logins(self, logins: list[str]) -> set[str]:
+        """The lowercased logins among ``logins`` that are members of the enterprise.
+
+        Searches for just these users (25 per request) instead of listing every member. A search that fills the whole
+        page without finding the exact login is not trusted, and falls back to the full member list.
+        """
+        wanted = list(dict.fromkeys(login.lower() for login in logins if login))
+        found: set[str] = set()
+        page_size, batch_size = 25, 25
+        for start in range(0, len(wanted), batch_size):
+            batch = wanted[start:start + batch_size]
+            declarations = ", ".join(f"$q{i}: String!" for i in range(len(batch)))
+            fields = "\n".join(
+                f"m{i}: enterprise(slug: $slug) {{ members(first: {page_size}, query: $q{i}) {{ "
+                f"nodes {{ ... on EnterpriseUserAccount {{ login }} }} }} }}" for i in range(len(batch)))
+            data = self._graphql(self.ses_usr, f"query($slug: String!, {declarations}) {{ {fields} }}",
+                                 {"slug": self.enterprise, **{f"q{i}": login for i, login in enumerate(batch)}})
+            for i, login in enumerate(batch):
+                nodes = [n for n in (data[f"m{i}"]["members"]["nodes"] or []) if n]
+                if any(n.get("login", "").lower() == login for n in nodes):
+                    found.add(login)
+                elif len(nodes) >= page_size:
+                    return {user["login"].lower() for user in self.get_ent_members()} & set(wanted)
+        return found
+
     def get_user_details(self, username):
         resp = self.ses_ent.get(f"{GITHUB_API_URL}/users/{username}", timeout=15)
         resp.raise_for_status()
@@ -884,7 +909,9 @@ class GitHubApi():
                 return results
 
             pending_invitation_usernames = {u.lower() for u in self.get_pending_invitations_usernames()}
-            all_user_logins = {user['login'].lower() for user in self.get_ent_members()}
+            to_check = [p.data.get('username') for p in pending
+                        if p.data.get('username') and p.data['username'].lower() not in pending_invitation_usernames]
+            all_user_logins = self.enterprise_member_logins(to_check) if to_check else set()
 
             logger.info(f"Checking {len(pending)} pending GitHub invitations")
             for provision in pending:

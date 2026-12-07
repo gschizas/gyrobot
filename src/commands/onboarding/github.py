@@ -350,7 +350,7 @@ def _resolve_cancellation(ctx: ExtendedContext, identifier: str) -> tuple[dict |
         return None, None, f"No pending GitHub invitation found for '{wanted}'."
     if not invitation:
         username = provision.data.get('username')
-        if username and username in {u['login'] for u in api.get_ent_members()}:
+        if username and username.lower() in api.enterprise_member_logins([username]):
             return None, None, (f"{username} has already accepted the invitation; "
                                 f"use 'offboard {provision.data.get('email', '<email>')}' to remove access.")
     return invitation, provision, None
