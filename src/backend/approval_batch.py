@@ -4,10 +4,12 @@ messages are sent instead of several per request. A batch of one request reads e
 This module only builds the texts; ``commands.approvals`` sends them.
 """
 from collections.abc import Callable, Iterable
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 
-def compress_ids(ids: Iterable[int]) -> str:
+def compress_ids(ids: Iterable[int], separator: str = ', ') -> str:
     """``[92, 93, 94, 97]`` -> ``'92-94, 97'`` (sorted, consecutive ids as ranges)."""
     ordered = sorted(set(ids))
     parts, start, previous = [], None, None
@@ -21,7 +23,7 @@ def compress_ids(ids: Iterable[int]) -> str:
             start = previous = one_id
     if start is not None:
         parts.append((start, previous))
-    return ', '.join(str(a) if a == b else f'{a}-{b}' for a, b in parts)
+    return separator.join(str(a) if a == b else f'{a}-{b}' for a, b in parts)
 
 
 def _ids(rows: list[dict]) -> str:
@@ -99,3 +101,62 @@ class Batch:
                 messages.append(f"{icon} {len(rows)} {_plural(len(rows))} {verb} by {self.approver}: "
                                 f"*#{_ids(rows)}*.{suffix}")
         return messages
+
+
+MAX_LISTED = 25
+
+
+@dataclass
+class QueuedRequest:
+    request_id: int
+    summary: str
+    params: dict
+    requester: str | None
+    requester_name: str
+    bot_name: str
+    notice: bool
+
+
+@dataclass
+class QueueBatch:
+    """Requests queued while a ``queue_batch()`` block is active; flushed as one notification and one email."""
+    requests: list[QueuedRequest] = field(default_factory=list)
+
+    def channel_message(self) -> str | None:
+        if not self.requests:
+            return None
+        first = self.requests[0]
+        if len(self.requests) == 1:
+            return (f":inbox_tray: New approval request *#{first.request_id}*: {first.summary}\n"
+                    f"Use `{first.bot_name} approvals approve {first.request_id}` to approve.")
+        ids = [r.request_id for r in self.requests]
+        lines = [f"• *#{r.request_id}* {r.summary}" for r in self.requests[:MAX_LISTED]]
+        if len(self.requests) > MAX_LISTED:
+            lines.append(f"… and {len(self.requests) - MAX_LISTED} more")
+        return (f":inbox_tray: {len(ids)} new approval requests *#{compress_ids(ids)}*:\n" + '\n'.join(lines) +
+                f"\nUse `{first.bot_name} approvals approve {compress_ids(ids, ' ')}` to approve.")
+
+
+_current: ContextVar[QueueBatch | None] = ContextVar('approval_queue_batch', default=None)
+
+
+def active_queue_batch() -> QueueBatch | None:
+    return _current.get()
+
+
+@contextmanager
+def queue_batch(flush: Callable[[QueueBatch], None]):
+    """Collect the requests queued in the block (nesting joins the outer batch); call ``flush`` once at the end."""
+    if _current.get() is not None:
+        yield _current.get()
+        return
+    batch = QueueBatch()
+    token = _current.set(batch)
+    try:
+        yield batch
+    finally:
+        _current.reset(token)
+        if batch.requests:
+            flush(batch)
+
+

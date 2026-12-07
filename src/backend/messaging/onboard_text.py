@@ -62,5 +62,24 @@ def request_context(email: str, team: str | None, requester: str, language: str 
         'greeting': greeting,
         'request': request,
         'submitted_by': gettext("Submitted by: %(requester)s") % {'requester': requester},
-        'follow_up': gettext("You will be notified once it is approved and carried out."),
+    }
+
+
+def request_batch_context(items: list[tuple[str, str | None]], requesters: list[str],
+                          language: str | None = None, now=None) -> dict:
+    """Everything ``onboard_request_batch.html`` needs: one notice for several onboarding requests.
+
+    ``items`` are ``(email, team)`` pairs.
+    """
+    gettext, greeting = _base(language, now)
+    rows = [gettext("%(email)s (team %(team)s)") % {'email': email, 'team': team} if team else email
+            for email, team in items]
+    return {
+        'subject': gettext("Onboarding requests: %(count)d") % {'count': len(items)},
+        'title': gettext("Onboarding requests"),
+        'greeting': greeting,
+        'request': gettext("Onboarding requests submitted: %(count)d") % {'count': len(items)},
+        'rows': rows,
+        'submitted_by': gettext("Submitted by: %(requester)s") % {'requester': ', '.join(requesters)},
+        'follow_up': gettext("You will be notified once they are approved and carried out."),
     }

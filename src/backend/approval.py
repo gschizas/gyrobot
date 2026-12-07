@@ -13,6 +13,7 @@ Permissions (who may request/approve, allowed channels, ``notify_channel``,
 Only commands whose click parameters are JSON-serializable can be gated.
 """
 import functools
+import logging
 import os
 from typing import Callable, List, Optional
 
@@ -21,10 +22,13 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from backend import permissions
+from backend.approval_batch import QueuedRequest, QueueBatch, active_queue_batch
+from backend.messaging import notifications
+from backend.messaging.onboard_text import request_batch_context
 from backend.accounts.storage import get_account_by_email
 from backend.configuration import user_allowed
 from backend.database import get_engine
-from backend.messaging.email_logging import send_email
+from backend.messaging.email_logging import configured_recipients, send_email
 from backend.messaging.email_texts import system_names
 from backend.models.approval import ApprovalRequest
 from backend.messaging.onboard_text import email_context, request_context
@@ -220,7 +224,12 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
         ctx.chat.send_text(
             f":hourglass_flowing_sand: Request *#{request_id}* queued for approval: {summary}")
         notify_channel = _notify_channel()
-        if notify_channel:
+        collector = active_queue_batch()
+        if notify_channel and collector is not None:
+            collector.requests.append(QueuedRequest(
+                request_id, summary, params, requester, _requester_name(ctx) or requester or ctx.chat.user_id,
+                ctx.chat.bot_name, request_notice))
+        elif notify_channel:
             ctx.chat.send_text(
                 f":inbox_tray: New approval request *#{request_id}*: {summary}\n"
                 f"Use `{ctx.chat.bot_name} approvals approve {request_id}` to approve.",
@@ -245,6 +254,37 @@ def _send_request_notice(ctx: ExtendedContext, params: dict, requester: str | No
             send_email('onboard_request', to=recipients, cc=requester, **context)
     except Exception as e:
         ctx.logger.warning(f"Could not send the request notice: {e!r}")
+
+
+def flush_queue_batch(batch: QueueBatch) -> None:
+    """Send the notify-channel message and the request-notice email for a batch of queued requests."""
+    channel = _notify_channel()
+    text = batch.channel_message()
+    if channel and text:
+        notifications.send(channel, text)
+    noticed = [r for r in batch.requests if r.notice]
+    if not noticed:
+        return
+    try:
+        recipients = configured_recipients()
+        if not recipients:
+            return
+        requesters = sorted({r.requester for r in noticed if r.requester})
+        if len(noticed) == 1:
+            one = noticed[0]
+            email = one.params.get('email') or one.params.get('user') or one.params.get('username') or '?'
+            context = request_context(email, one.params.get('team') or one.params.get('team_name'),
+                                      one.requester_name)
+            template = 'onboard_request'
+        else:
+            items = [(r.params.get('email') or r.params.get('user') or r.params.get('username') or '?',
+                      r.params.get('team') or r.params.get('team_name')) for r in noticed]
+            names = sorted({r.requester_name for r in noticed})
+            context = request_batch_context(items, names)
+            template = 'onboard_request_batch'
+        send_email(template, to=recipients, cc=', '.join(requesters) or None, **context)
+    except Exception as e:
+        logging.getLogger(__name__).warning(f"Could not send the request notice: {e!r}")
 
 
 def _default_summary(command_name: str, params: dict) -> str:

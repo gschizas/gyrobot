@@ -1,6 +1,6 @@
 import unittest
 
-from backend.approval_batch import Batch, compress_ids
+from backend.approval_batch import Batch, QueuedRequest, active_queue_batch, compress_ids, queue_batch
 
 
 def row(request_id, channel='C1', summary='onboard github x'):
@@ -50,3 +50,34 @@ class BatchMessagesTest(unittest.TestCase):
 
     def test_no_channel_means_no_requester_message(self):
         self.assertEqual(Batch(approver='Ann', approved=[row(1)]).requester_messages(lambda r: None), {})
+
+def queued(request_id, summary='onboard github x'):
+    return QueuedRequest(request_id, summary, {}, None, 'Ann', 'bot', True)
+
+
+class QueueBatchTest(unittest.TestCase):
+    def test_flushes_once_and_nests(self):
+        flushed = []
+        with queue_batch(flushed.append):
+            with queue_batch(flushed.append) as inner:
+                inner.requests.append(queued(1))
+            self.assertIsNotNone(active_queue_batch())
+            active_queue_batch().requests.append(queued(2))
+        self.assertIsNone(active_queue_batch())
+        self.assertEqual([r.request_id for r in flushed[0].requests], [1, 2])
+        self.assertEqual(len(flushed), 1)
+
+    def test_empty_batch_is_not_flushed(self):
+        flushed = []
+        with queue_batch(flushed.append):
+            pass
+        self.assertEqual(flushed, [])
+
+    def test_channel_message(self):
+        with queue_batch(lambda b: None) as batch:
+            batch.requests.append(queued(5, 'one'))
+            self.assertIn('New approval request *#5*: one', batch.channel_message())
+            batch.requests.append(queued(6, 'two'))
+            text = batch.channel_message()
+        self.assertIn('2 new approval requests *#5-6*', text)
+        self.assertIn('approvals approve 5-6', text)

@@ -7,6 +7,7 @@ same ``onboard``/``offboard`` Click commands used by chat, via
 requesting identity (see ``backend.approval``/``backend.configuration``
 permission checks, matched against the ``$webui`` pseudo-channel).
 """
+import functools
 import logging
 import re
 import threading
@@ -18,6 +19,8 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
+from backend.approval import flush_queue_batch
+from backend.approval_batch import queue_batch
 from backend.accounts.storage import LIVE_STATUSES, find_account_by_any_email, find_provisions_by_username, \
     get_account_by_email, get_provision, list_accounts_with_provisions, list_reinvitable_github, list_roles, \
     list_team_members, role_offered, search_accounts
@@ -35,6 +38,15 @@ from webapp.auth_ldap import ldap_authenticate
 from webapp.command_runner import CommandRunResult, run_bot_command
 from webapp.favicons import get_favicon
 from webapp.templating import templates
+
+
+def batched_queue(handler):
+    """Collect the approval requests a bulk handler queues, so the approvers get one notification and one email."""
+    @functools.wraps(handler)
+    async def wrapper(*args, **kwargs):
+        with queue_batch(flush_queue_batch):
+            return await handler(*args, **kwargs)
+    return wrapper
 
 logger = logging.getLogger('webapp.routers.web')
 
@@ -581,6 +593,7 @@ def slack_unlinked_form(request: Request, refresh: bool = False):
 
 
 @router.post('/onboarding/slack/unlinked', include_in_schema=False)
+@batched_queue
 async def slack_unlinked_submit(request: Request):
     form_data = await request.form()
     user = _current_user(request)
@@ -612,6 +625,7 @@ def crowd_bulk_form(request: Request):
 
 
 @router.post('/onboarding/crowd/bulk', include_in_schema=False)
+@batched_queue
 async def crowd_bulk_submit(request: Request):
     form_data = await request.form()
     user = _current_user(request)
@@ -647,6 +661,7 @@ def github_bulk_form(request: Request):
 
 
 @router.post('/onboarding/github/bulk', include_in_schema=False)
+@batched_queue
 async def github_bulk_submit(request: Request):
 
     form_data = await request.form()
@@ -729,6 +744,7 @@ def missing_emails_form(request: Request, refresh: bool = False):
 
 
 @router.post('/onboarding/github/missing-emails', include_in_schema=False)
+@batched_queue
 async def missing_emails_submit(request: Request):
 
     form_data = await request.form()
@@ -758,6 +774,7 @@ def reinvite_form(request: Request):
 
 
 @router.post('/onboarding/github/reinvite', include_in_schema=False)
+@batched_queue
 async def reinvite_submit(request: Request):
 
     form_data = await request.form()
@@ -784,6 +801,7 @@ def move_bulk_form(request: Request):
 
 
 @router.post('/onboarding/move/bulk', include_in_schema=False)
+@batched_queue
 async def move_bulk_submit(request: Request):
 
     form_data = await request.form()

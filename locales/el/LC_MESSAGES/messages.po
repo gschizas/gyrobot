@@ -222,6 +222,29 @@ msgstr "Υποβλήθηκε από: %(requester)s"
 msgid "You will be notified once it is approved and carried out."
 msgstr "Θα ενημερωθείτε μόλις εγκριθεί και εκτελεστεί."
 
+#: src/backend/messaging/onboard_text.py
+#, python-format
+msgid "%(email)s (team %(team)s)"
+msgstr "%(email)s (ομάδα %(team)s)"
+
+#: src/backend/messaging/onboard_text.py
+#, python-format
+msgid "Onboarding requests: %(count)d"
+msgstr "Αιτήματα onboarding: %(count)d"
+
+#: src/backend/messaging/onboard_text.py
+msgid "Onboarding requests"
+msgstr "Αιτήματα onboarding"
+
+#: src/backend/messaging/onboard_text.py
+#, python-format
+msgid "Onboarding requests submitted: %(count)d"
+msgstr "Αιτήματα onboarding που υποβλήθηκαν: %(count)d"
+
+#: src/backend/messaging/onboard_text.py
+msgid "You will be notified once they are approved and carried out."
+msgstr "Θα ενημερωθείτε μόλις εγκριθούν και εκτελεστούν."
+
 #~ msgid "Deactivation in %(slack)s is not automated yet."
 #~ msgstr "Η απενεργοποίηση στο %(slack)s δεν γίνεται ακόμη αυτόματα."
 

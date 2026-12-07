@@ -16,6 +16,10 @@ original command with the stored parameters. Needs `DATABASE_URL`.
 
 Requests have the statuses `pending`, `approved`, `executed`, `failed` and `rejected`.
 
+**Batches.** Several requests queued at once (the bulk pages of the web UI) send one notify-channel message listing
+them (`#101-110`) and one request-notice email, instead of one each. Likewise, `approvals approve 92-95` or
+`approve all` sends one summary per recipient channel; only failures carry details.
+
 ## `approvals` (alias `approval`)
 
 All subcommands are limited to approvers, in the approve channels.
