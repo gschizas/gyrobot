@@ -5,6 +5,7 @@ from email.message import EmailMessage
 import jinja2
 from markdownify import markdownify
 
+from backend import bot_identity
 from bot_framework.yaml_wrapper import yaml
 
 
@@ -53,7 +54,7 @@ def send_email(template_name, to, **kwargs):
     if not template_name.endswith('.html'):
         template_name += '.html'
     template = template_env.get_template(template_name)
-    html_part = template.render(**kwargs)
+    html_part = template.render(**{'bot_name': bot_identity.bot_name(), **kwargs})
 
     msg = EmailMessage()
     msg['Subject'] = kwargs.get('subject', 'Eurobot Automated Email')
