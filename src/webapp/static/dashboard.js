@@ -50,12 +50,32 @@
         });
     }
 
+    const buttons = Array.from(select.querySelectorAll('button'));
+
+    function choose(name, animate) {
+        buttons.forEach(b => {
+            const on = b.dataset.view === name;
+            b.setAttribute('aria-checked', on);
+            b.tabIndex = on ? 0 : -1;
+        });
+        render(name, animate);
+    }
+
     let view = localStorage.getItem(STORE);
     if (!orders[view]) view = 'task';
-    select.value = view;
-    render(view, false);
-    select.addEventListener('change', () => {
-        localStorage.setItem(STORE, select.value);
-        render(select.value, true);
+    choose(view, false);
+    buttons.forEach((button, index) => {
+        button.addEventListener('click', () => {
+            localStorage.setItem(STORE, button.dataset.view);
+            choose(button.dataset.view, true);
+        });
+        button.addEventListener('keydown', event => {
+            const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[event.key];
+            if (!step) return;
+            event.preventDefault();
+            const next = buttons[(index + step + buttons.length) % buttons.length];
+            next.focus();
+            next.click();
+        });
     });
 })();

@@ -8,12 +8,12 @@ approval, exactly like the chat bot's <code>onboard</code>/<code>offboard</code>
 Greyed-out entries are not available to you.</p>
 <link rel="stylesheet" href="{{ request.url_for('static', path='dashboard.css') }}">
 <div class="view-picker">
-    <label for="view-select">Group by</label>
-    <select id="view-select">
-        <option value="task">Task</option>
-        <option value="system">System</option>
-        <option value="lifecycle">Lifecycle (joiner, mover, leaver)</option>
-    </select>
+    <span id="view-label">Group by</span>
+    <div class="segmented" id="view-select" role="radiogroup" aria-labelledby="view-label">
+        <button type="button" role="radio" data-view="task">Task</button>
+        <button type="button" role="radio" data-view="system">System</button>
+        <button type="button" role="radio" data-view="lifecycle">Lifecycle</button>
+    </div>
 </div>
 {# Each entry carries its category in the three views; key=None means no permission check. #}
 {% set items = [
