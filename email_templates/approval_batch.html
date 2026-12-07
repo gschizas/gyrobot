@@ -1,10 +1,10 @@
 {% extends "_base.html" %}
 
-{% block title %}{{ rows | length }} approval decisions{% endblock %}
+{% block title %}Approval decisions{% endblock %}
 {% block heading %}Approval Queue Decisions{% endblock %}
 
 {% block content %}
-<p style="color:#555;font-size:14px;line-height:1.6;margin:0 0 12px;">{{ approver }} decided {{ rows | length }} requests.</p>
+<p style="color:#555;font-size:14px;line-height:1.6;margin:0 0 12px;">{{ approver }} decided {{ 'a request' if rows | length == 1 else (rows | length ~ ' requests') }}.</p>
 <table cellpadding="6" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;font-size:14px;color:#444;">
     <tr>
         <th style="border:1px solid #dde3ec;background:#f4f5f7;text-align:left;">#</th>

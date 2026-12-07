@@ -194,7 +194,6 @@ def _approve_one(ctx: ExtendedContext, request_id: int, batch: Batch) -> None:
         set_result(request_id, 'executed', str(result))
         row = get(request_id)
         batch.approved.append(row)
-        send_email_log('approval', status='approved', request_id=request_id, row=row)
     except Exception as ex:
         error_text = ''.join(traceback.format_exception(type(ex), ex, ex.__traceback__))
         set_result(request_id, 'failed', error_text)
@@ -237,7 +236,6 @@ def reject(ctx: ExtendedContext, ids: tuple, reason: str):
             set_result(request_id, 'rejected', f"Rejected: {reason}")
         row = get(request_id)
         batch.rejected.append(row)
-        send_email_log('approval', status='rejected', request_id=request_id, row=row)
     _flush(ctx, batch)
 
 
@@ -258,15 +256,11 @@ def _requester_channel(ctx: ExtendedContext, row: dict) -> str | None:
 
 
 def _send_decision_email(batch: Batch) -> None:
-    """The ``approval`` log email: one per request when a single one was decided, otherwise one digest."""
-    decided = [('approved', r) for r in batch.approved] + [('rejected', r) for r in batch.rejected]
+    """The ``approval`` log email: one digest per run, even for a single request."""
     try:
-        if len(decided) == 1 and not batch.failed:
-            status, row = decided[0]
-            send_email_log('approval', status=status, request_id=row['id'], row=row)
-        elif decided or batch.failed:
-            rows = batch.digest_rows()
-            send_email_log('approval_batch', subject=f"Approval decisions: {len(rows)} requests",
+        rows = batch.digest_rows()
+        if rows:
+            send_email_log('approval_batch', subject=f"Approval decisions: {len(rows)}",
                            approver=batch.approver, rows=rows)
     except Exception as e:
         logging.getLogger(__name__).warning(f"Could not send the approval email: {e!r}")
