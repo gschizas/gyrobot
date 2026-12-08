@@ -50,11 +50,11 @@ def collect(directory: LdapDirectory, manager: Person, recursive: bool) -> list[
 
 
 @click.command()
+@gyrobot_env
 @click.argument('manager')
 @click.option('--recursive', '-r', is_flag=True, help='Include the reports of the reports, and so on.')
 @click.option('--show-mail', is_flag=True, help='Show full email addresses instead of masking them.')
 @click.option('--csv', 'csv_file', type=click.Path(dir_okay=False, writable=True), help='Also write the list to a CSV.')
-@gyrobot_env
 def main(manager, recursive, show_mail, csv_file):
     directory = LdapDirectory()
     try:
