@@ -67,7 +67,7 @@ def onboard_role(ctx: ExtendedContext, email: str, team: str, role: str):
     role_key = None if role.strip().lower() in NO_ROLE else resolve_role(role)
     set_membership_role(account.id, team, role_key)
     message = f"{email}: role in {team} is now {role_key or 'none'}"
-    ctx.chat.send_text(message)
+    ctx.chat.send_table(title=f'Role of {email}', table=[{'Resource': 'Role', 'Result': message}])
     return message
 
 
@@ -104,5 +104,5 @@ def onboard_role_save(ctx: ExtendedContext, key: str, name: str, team_admin: boo
     """
     save_role(key, name, team_admin, active, normalize(prefix) or None)
     message = f"Role {key} saved: {_save_summary({'key': key, 'name': name, 'team_admin': team_admin, 'active': active, 'prefix': prefix})}"
-    ctx.chat.send_text(message)
+    ctx.chat.send_table(title=f'Role {key}', table=[{'Resource': 'Role definition', 'Result': message}])
     return message
