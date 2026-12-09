@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_links.html" import action_link with context %}
-{% block title %}Onboarding - GyroBot{% endblock %}
+{% block title %}Onboarding - {{ bot_name() }}{% endblock %}
 {% block content %}
 <h1>Onboarding</h1>
 <p>Choose what to onboard/offboard a colleague for. Each request is queued for

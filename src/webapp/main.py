@@ -26,6 +26,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse
 from starlette.middleware.sessions import SessionMiddleware
 
+from backend.bot_identity import bot_name
 from webapp.auth import LoginRequired, login_redirect
 from webapp.bootstrap import ensure_commands_imported
 from webapp.config import session_secret
@@ -57,7 +58,7 @@ _register_notification_sender()
 allowed_hosts = os.environ.get('WEBAPP_ALLOWED_HOSTS', '').split(',')
 
 app = FastAPI(
-    title='GyroBot Onboarding Interface',
+    title=f'{bot_name()} Onboarding Interface',
     description='Web UI (LDAP-authenticated) and REST API (OAuth2 client-credentials) '
                'for the onboard/offboard chat bot commands.'
 )

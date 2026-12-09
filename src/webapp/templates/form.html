@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ title }} - GyroBot Onboarding{% endblock %}
+{% block title %}{{ title }} - {{ bot_name() }} Onboarding{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>
 <form method="post" action="{{request.url_for('onboarding_form', action=action) }}" id="onboarding-form">

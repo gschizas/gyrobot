@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>{% block title %}GyroBot Onboarding{% endblock %}</title>
+    <title>{% block title %}{{ bot_name() }} Onboarding{% endblock %}</title>
     <script src="{{ request.url_for('static', path='tablefilter.js') }}"></script>
     <script src="{{ request.url_for('static', path='shiftselect.js') }}"></script>
     {% if user %}<script src="{{ request.url_for('static', path='emailsuggest.js') }}" data-url="{{ request.url_for('ldap_suggest') }}" defer></script>{% endif %}
@@ -75,7 +75,7 @@
 </head>
 <body>
 <header>
-    <a href="{{request.url_for('dashboard')}}"><img src="{{ request.url_for('static', path='logo.svg') }}" alt="Eurobank"><span>GyroBot Onboarding</span></a>
+    <a href="{{request.url_for('dashboard')}}"><img src="{{ request.url_for('static', path='logo.svg') }}" alt="Eurobank"><span>{{ bot_name() }} Onboarding</span></a>
     {% if user %}<span>{{ user }} &middot; <a href="{{request.url_for('logout')}}">Log out</a></span>{% endif %}
 </header>
 <main class="{% block main_class %}{% endblock %}">

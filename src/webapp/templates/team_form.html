@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ 'New' if is_new else 'Edit' }} team mapping - GyroBot{% endblock %}
+{% block title %}{{ 'New' if is_new else 'Edit' }} team mapping - {{ bot_name() }}{% endblock %}
 {% block content %}
 <h1>{{ 'New' if is_new else 'Edit' }} team mapping</h1>
 {% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}

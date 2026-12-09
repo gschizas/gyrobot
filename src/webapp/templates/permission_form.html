@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Edit' if rule_id else 'New' }} permission rule - GyroBot{% endblock %}
+{% block title %}{{ 'Edit' if rule_id else 'New' }} permission rule - {{ bot_name() }}{% endblock %}
 {% block content %}
 <h1>{{ 'Edit' if rule_id else 'New' }} permission rule</h1>
 {% for e in errors %}<div class="error">{{ e }}</div>{% endfor %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Log in - GyroBot Onboarding{% endblock %}
+{% block title %}Log in - {{ bot_name() }} Onboarding{% endblock %}
 {% block content %}
 <h1>Log in</h1>
 {% if error %}<div class="error">{{ error }}</div>{% endif %}

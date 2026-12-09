@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Permission groups - GyroBot{% endblock %}
+{% block title %}Permission groups - {{ bot_name() }}{% endblock %}
 {% block content %}
 <h1>Permission groups</h1>
 {% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
