@@ -243,6 +243,7 @@ def roles_page(request: Request, team: str = '', no_role: bool = False, page: in
 
 
 @router.post('/onboarding/roles', include_in_schema=False)
+@batched_queue
 async def roles_submit(request: Request):
     form_data = await request.form()
     user = _current_user(request)
@@ -269,6 +270,7 @@ def role_definitions_page(request: Request, team: str = ''):
 
 
 @router.post('/onboarding/roles/definitions', include_in_schema=False)
+@batched_queue
 async def role_definitions_submit(request: Request):
     form_data = await request.form()
     user = _current_user(request)

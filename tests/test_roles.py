@@ -8,6 +8,7 @@ os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
 
 from fastapi.testclient import TestClient
 
+from backend.approval_batch import QueuedRequest, active_queue_batch
 from backend.models.accounts import RoleRow
 from backend.teams.team_mapping import is_under
 from webapp import main
@@ -72,6 +73,17 @@ class RolesPagesTest(unittest.TestCase):
             self.client.post('/onboarding/roles', data={
                 'email': ['alice@x.test'], 'team': ['mobile-ios'], 'old': ['dev'], 'role': ['']})
         self.assertEqual(run.call_args.args[0][-1], 'none')
+
+    def test_role_changes_are_queued_as_one_batch(self):
+        def queue(*args, **kwargs):
+            active_queue_batch().requests.append(QueuedRequest(1, 's', {}, None, 'n', 'bot', False))
+            return web.CommandRunResult(True, 0, '', [])
+        with mock.patch.object(web, 'run_bot_command', side_effect=queue), \
+                mock.patch.object(web, 'flush_queue_batch') as flush:
+            self.client.post('/onboarding/roles', data={
+                'email': ['alice@x.test', 'bob@x.test'], 'team': ['mobile-ios', 'web'],
+                'old': ['', ''], 'role': ['dev', 'dev']})
+        flush.assert_called_once()
 
     def test_definitions_page_filters_by_team(self):
         text = self.client.get('/onboarding/roles/definitions', params={'team': 'web'}).text
