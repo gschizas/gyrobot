@@ -699,16 +699,20 @@ class GitHubApi():
         return sorted(({"login": e["login"], "teams": sorted(e["teams"])} for e in candidates
                        if not emails.get(e["login"].lower())), key=lambda e: e["login"].lower())
 
+    # GitHub answers 502 to a team listing that asks for too much at once (100 teams x 100 members did); 20 x 50 is safe
+    ENT_TEAMS_PER_PAGE = 20
+    ENT_MEMBERS_PER_TEAM = 50
+
     def get_ent_team_logins(self, ses: requests.Session | None = None) -> dict[str, list[str]]:
         """Map lowercased login -> enterprise team slugs (without the ``ent:`` prefix), via GraphQL."""
         ses = ses or self.ses_ent
         teams_query = """
-        query($slug: String!, $cursor: String) {
+        query($slug: String!, $cursor: String, $teams: Int!, $members: Int!) {
           enterprise(slug: $slug) {
-            enterpriseTeams(first: 100, after: $cursor) {
+            enterpriseTeams(first: $teams, after: $cursor) {
               nodes {
                 slug
-                enterpriseTeamMembers(first: 100) {
+                enterpriseTeamMembers(first: $members) {
                   nodes { login }
                   pageInfo { hasNextPage endCursor }
                 }
@@ -718,12 +722,12 @@ class GitHubApi():
           }
         }
         """
-        # Only needed for teams with more than 100 members
+        # Only needed for teams with more members than fit in the first request
         members_query = """
-        query($slug: String!, $team: String!, $cursor: String) {
+        query($slug: String!, $team: String!, $cursor: String, $members: Int!) {
           enterprise(slug: $slug) {
             enterpriseTeam(slug: $team) {
-              enterpriseTeamMembers(first: 100, after: $cursor) {
+              enterpriseTeamMembers(first: $members, after: $cursor) {
                 nodes { login }
                 pageInfo { hasNextPage endCursor }
               }
@@ -733,7 +737,11 @@ class GitHubApi():
         """
 
         def run(query: str, variables: dict) -> dict:
-            response = ses.post(GRAPHQL_URL, json={"query": query, "variables": variables})
+            for attempt in range(3):
+                response = ses.post(GRAPHQL_URL, json={"query": query, "variables": variables})
+                if response.status_code not in (502, 503, 504) or attempt == 2:
+                    break
+                time.sleep(2 * (attempt + 1))
             response.raise_for_status()
             data = response.json()
             if "errors" in data:
@@ -749,13 +757,14 @@ class GitHubApi():
 
         cursor = None
         while True:
-            teams = run(teams_query, {"slug": self.enterprise, "cursor": cursor})["enterpriseTeams"]
+            teams = run(teams_query, {"slug": self.enterprise, "cursor": cursor, "teams": self.ENT_TEAMS_PER_PAGE,
+                                      "members": self.ENT_MEMBERS_PER_TEAM})["enterpriseTeams"]
             for team in teams["nodes"]:
                 slug, members = team["slug"], team["enterpriseTeamMembers"]
                 add(slug, members["nodes"])
                 while members["pageInfo"]["hasNextPage"]:
                     members = run(members_query, {"slug": self.enterprise, "team": slug,
-                                                  "cursor": members["pageInfo"]["endCursor"]}
+                                                  "cursor": members["pageInfo"]["endCursor"], "members": 100}
                                   )["enterpriseTeam"]["enterpriseTeamMembers"]
                     add(slug, members["nodes"])
             if not teams["pageInfo"]["hasNextPage"]:

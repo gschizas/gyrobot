@@ -521,12 +521,14 @@ def github_set_email(ctx: ExtendedContext, username: str, email: str):
         ctx.logger.warning(f"Could not look up GitHub id of {username}: {e}")
 
     team = None
+    team_note = " (no single team, left empty)"
     try:
         teams = api.get_ent_team_logins().get(username.lower(), [])
         if len(teams) == 1:
             team = data['team'] = teams[0]
     except Exception as e:
         ctx.logger.warning(f"Could not look up the teams of {username}: {e}")
+        team_note = " (the team lookup failed, left empty)"
 
     name = None
     try:
@@ -540,7 +542,7 @@ def github_set_email(ctx: ExtendedContext, username: str, email: str):
         account = update_account(account.id, name=name) or account
     set_provision_status(account.id, 'github', 'active', data)
 
-    message = f"Recorded {email} for {username}" + (f" (team {team})" if team else " (no single team, left empty)")
+    message = f"Recorded {email} for {username}" + (f" (team {team})" if team else team_note)
     ctx.chat.send_text(message)
     return message
 
