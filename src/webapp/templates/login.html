@@ -5,9 +5,11 @@
 {% if error %}<div class="error">{{ error }}</div>{% endif %}
 <form method="post" action="{{ request.url_for('login_form') }}">
     <label for="username">Username</label>
-    <input type="text" id="username" name="username" autocomplete="username" required autofocus>
+    <input type="text" id="username" name="username" autocomplete="username" required autofocus
+           placeholder="{{ placeholder }}">
     <label for="password">Password</label>
-    <input type="password" id="password" name="password" autocomplete="current-password" required>
+    <input type="password" id="password" name="password" autocomplete="current-password" required
+           placeholder="The password you use to log in to Windows">
     <button type="submit">Log in</button>
 </form>
 <p style="margin-top:1rem;color:#57606a;font-size:0.9rem">Authenticated against the organization's LDAP directory.</p>

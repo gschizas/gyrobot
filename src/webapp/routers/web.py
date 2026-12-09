@@ -34,7 +34,7 @@ from backend.people.slack_directory import SlackDirectory
 from backend.teams.team_mapping import normalize
 from webapp import config
 from webapp.auth import current_user, current_user_json, session_user
-from webapp.auth_ldap import ldap_authenticate
+from webapp.auth_ldap import ldap_authenticate, login_placeholder
 from webapp.command_runner import CommandRunResult, run_bot_command
 from webapp.favicons import get_favicon
 from webapp.templating import templates
@@ -165,11 +165,20 @@ def _client_host(request: Request) -> str:
     return request.client.host if request.client else 'unknown'
 
 
+def _login_page(request: Request, error: str | None, status_code: int = status.HTTP_200_OK):
+    try:
+        domains = allowed_email_domains()
+    except Exception:
+        domains = []
+    return templates.TemplateResponse(
+        request, 'login.html', {'error': error, 'placeholder': login_placeholder(domains)}, status_code=status_code)
+
+
 @public_router.get('/login', include_in_schema=False)
 def login_form(request: Request):
     if _current_user(request):
         return RedirectResponse(url=request.url_for('dashboard'), status_code=status.HTTP_302_FOUND)
-    return templates.TemplateResponse(request, 'login.html', {'error': None})
+    return _login_page(request, None)
 
 
 @public_router.post('/login', include_in_schema=False)
@@ -179,9 +188,7 @@ def login_submit(request: Request, username: str = Form(...), password: str = Fo
         request.session['user'] = user
         return RedirectResponse(url=request.url_for('dashboard'), status_code=status.HTTP_302_FOUND)
     logger.warning(f"Failed login for {username[:100]!r} from {_client_host(request)}")
-    return templates.TemplateResponse(
-        request, 'login.html', {'error': 'Invalid username or password'},
-        status_code=status.HTTP_401_UNAUTHORIZED)
+    return _login_page(request, 'Invalid username or password', status.HTTP_401_UNAUTHORIZED)
 
 
 @public_router.get('/logout', include_in_schema=False)

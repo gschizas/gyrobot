@@ -27,6 +27,21 @@ def _pattern_domain(username_pattern: str) -> str | None:
     return None
 
 
+def login_placeholder(email_domains: list[str] | None = None, username_pattern: str | None = None) -> str:
+    """The login field hint, built from the configured domain: ``DOMAIN\\username``, ``username@domain.corp`` or
+    just ``username``. The email form uses the pattern's domain, else the first allowed email domain."""
+    pattern = username_pattern if username_pattern is not None else os.environ.get('LDAP_USERNAME_PATTERN', '')
+    domain = _pattern_domain(pattern)
+    forms = []
+    if '\\' in pattern and domain:
+        forms.append(f'{domain.upper()}\\username')
+    mail_domain = domain if '@' in pattern else (email_domains[0] if email_domains else None)
+    if mail_domain:
+        forms.append(f'username@{mail_domain}')
+    forms.append('username')
+    return ', '.join(forms[:-1]) + (' or just ' if len(forms) > 1 else '') + forms[-1]
+
+
 def _same_domain(typed: str, expected: str) -> bool:
     """``DOMAIN`` and ``domain.corp`` name the same domain when the first labels match."""
     return typed.lower().partition('.')[0] == expected.partition('.')[0]
