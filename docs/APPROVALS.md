@@ -14,7 +14,7 @@ original command with the stored parameters. Needs `DATABASE_URL`.
    notify channel are told. If it fails, the request is marked `failed` with the error.
 4. Or an approver runs `approvals reject N`, optionally with a reason.
 
-Requests have the statuses `pending`, `approved`, `executed`, `failed` and `rejected`.
+Requests have the statuses `pending`, `approved`, `executed`, `failed`, `rejected` and `cancelled`.
 
 **Batches.** Several requests queued at once (the bulk pages of the web UI) send one notify-channel message listing
 them (`#101-110`) and one request-notice email, instead of one each. Likewise, `approvals approve 92-95` or
@@ -25,14 +25,16 @@ reports). Approving a single request still sends the individual emails.
 
 ## `approvals` (alias `approval`)
 
-All subcommands are limited to approvers, in the approve channels.
+All subcommands except `cancel` are limited to approvers, in the approve channels. `cancel` works only on requests you
+made: the same Slack member id or web/API user id, or the same person through their linked account (email or login).
 
 | Command | Description |
 |---|---|
-| `approvals list` | Pending requests: id, time, requester, command and summary. |
+| `approvals list [ids...]` | Pending requests: id, time, requester, command and summary. With ids, those requests whatever their status. |
 | `approvals show <id>` | Full detail of one request: status, command, parameters, requester, decision and result. |
 | `approvals approve <ids...>` | Approves and executes the requests. |
 | `approvals reject <ids...> [-r REASON]` | Rejects pending requests. |
+| `approvals cancel <ids...>` | Cancels your own pending requests (status `cancelled`). Open to requesters, not only approvers. |
 
 `ids` accepts numbers (`90`), ranges (`92-95`), comma-separated combinations (`90,92-95,99-100`), several arguments,
 or `all` for every pending request. Requests that are not pending are reported and skipped.

@@ -21,7 +21,8 @@ import click
 from backend.approval import (ACCESS_APPROVE, DIGEST_KEY, check_approval_security, execute_approved,
                               get, list_pending, set_decision, set_result,
                               _allow_self_approval, _notify_channel)
-from backend.approval_batch import Batch, ResultTables
+from backend.accounts.identities import slack_aliases
+from backend.approval_batch import Batch, ResultTables, compress_ids
 from backend.messaging.email_logging import send_email_log
 from backend.messaging.outcome_mail import send_digest
 from chat.chat_wrapper import Message
@@ -92,10 +93,33 @@ def approvals(ctx: ExtendedContext):
 
 
 @approvals.command('list')
+@click.argument('ids', nargs=-1)
 @click.pass_context
 @check_approval_security(access=ACCESS_APPROVE)
-def list_approvals(ctx: ExtendedContext):
-    """List pending approval requests"""
+def list_approvals(ctx: ExtendedContext, ids: tuple):
+    """List pending approval requests, or the given ones (ids, ranges, comma lists) whatever their status"""
+    if ids:
+        request_ids = _resolve_ids(ids)
+        if request_ids is None:
+            ctx.chat.send_text("Invalid request id(s). Use numeric ids, ranges (e.g. `92-95`) or a "
+                               "comma-separated combination.", is_error=True)
+            return
+        rows = [row for row in map(get, request_ids) if row]
+        missing = sorted(set(request_ids) - {row['id'] for row in rows})
+        if missing:
+            ctx.chat.send_text(f"Not found: *#{compress_ids(missing)}*.", is_error=True)
+        if not rows:
+            return
+        table = [{
+            'ID': row['id'],
+            'When': row['created_at'].strftime('%Y-%m-%d %H:%M'),
+            'Status': row['status'],
+            'Requested by': row['requested_by_name'],
+            'Command': row['command'],
+            'Summary': row['summary'],
+        } for row in rows]
+        ctx.chat.send_table(title='Approval requests', table=table)
+        return
     pending = list_pending()
     if not pending:
         ctx.chat.send_text("No pending approval requests.")
@@ -237,6 +261,60 @@ def reject(ctx: ExtendedContext, ids: tuple, reason: str):
         row = get(request_id)
         batch.rejected.append(row)
     _flush(ctx, batch)
+
+
+def _identities(user_id: str | None) -> set[str]:
+    """The ids a person is known by: the id itself plus the email and login of their linked account."""
+    if not user_id:
+        return set()
+    return {user_id.lower(), *slack_aliases(user_id)}
+
+
+def is_own_request(ctx: ExtendedContext, row: dict) -> bool:
+    """Whether the caller made the request: same Slack member id or web/API user id, or the same linked account
+    (a Slack member and a web login of the same person share the account's email and login)."""
+    mine = _identities(ctx.chat.user_id)
+    owner = _identities(row['requested_by_user_id'])
+    if email := (row.get('meta') or {}).get('requester_email'):
+        owner.add(email.lower())
+    return bool(mine & owner)
+
+
+@approvals.command('cancel')
+@click.argument('ids', nargs=-1, required=True)
+@click.pass_context
+def cancel(ctx: ExtendedContext, ids: tuple):
+    """Cancel your own pending requests.
+
+    IDS accepts numeric ids, ranges (``92-95``), and comma-separated combinations of both. Only requests made by
+    you (by your Slack member id or your linked web user) can be cancelled, and only while they are pending.
+    """
+    request_ids = None if ids and ids[0].lower() == 'all' else _resolve_ids(ids)
+    if not request_ids:
+        ctx.chat.send_text("Invalid request id(s). Use numeric ids, ranges (e.g. `92-95`) or a comma-separated "
+                           "combination.", is_error=True)
+        return
+    name = _approver_name(ctx)
+    cancelled, problems = [], []
+    for request_id in request_ids:
+        row = get(request_id)
+        if row is None or not is_own_request(ctx, row):
+            problems.append(f"Request #{request_id} not found among your requests.")
+        elif row['status'] != 'pending':
+            problems.append(f"Request #{request_id} is already `{row['status']}`.")
+        else:
+            set_decision(request_id, 'cancelled', ctx.chat.user_id, name)
+            cancelled.append(row)
+    if problems:
+        ctx.chat.send_text('\n'.join(problems), is_error=True)
+    if cancelled:
+        noun = 'request' if len(cancelled) == 1 else 'requests'
+        ids_text = compress_ids(row['id'] for row in cancelled)
+        ctx.chat.send_text(f":wastebasket: Cancelled {len(cancelled)} {noun}: *#{ids_text}*.")
+        notify = _notify_channel()
+        if notify and notify != ctx.chat.channel_id:
+            ctx.chat.send_text(f":wastebasket: {name} cancelled {len(cancelled)} {noun}: *#{ids_text}*.",
+                               channel=notify)
 
 
 def _approver_name(ctx: ExtendedContext) -> str:
