@@ -76,12 +76,14 @@ Texts are translated (see [LOCALIZATION.md](LOCALIZATION.md)) and use the system
 - **GitHub, second email**: when the invitation is accepted and the user is added to the team, a further notice is
   sent (cc requester and approver, stored in the provision data).
 
-## `offboard <email>`
+## `offboard <email> [--only-github] [--only-crowd] [--only-jetbrains] [--only-slack]`
 
-Removes everything the account holds and deactivates Slack:
+Removes everything the account holds and deactivates Slack. The `--only-*` flags (combinable) limit it to the chosen
+resources, e.g. `bot offboard jdoe@example.com --only-github`; the others are left untouched. The web UI and REST API
+always offboard everything.
 
 - every live provision is deprovisioned through its provider (GitHub removal, JetBrains license revoke, Crowd entry);
-- Slack is always attempted, using every email and member id known for the person (the account's additional emails
+- Slack is attempted (unless excluded by `--only-*`), using every email and member id known for the person (the account's additional emails
   and the sign-in emails of the linked Slack ids included). A free Slack workspace has no deactivation API, so
   this is semi-automatic: every account found is reported with the workspace admin link, an administrator
   deactivates them by hand, and the notice email says so. The person's `slack` provision stays active, with the

@@ -52,7 +52,17 @@ def _slack_validate(params: dict, ctx: ExtendedContext | None = None) -> str | N
 
 
 def _offboard_summary(params: dict) -> str:
-    return f"offboard {params['email']} (all resources + Slack)"
+    only = _offboard_resources(params)
+    return f"offboard {params['email']} ({', '.join(RESOURCE_LABELS[r] for r in only)})" if only \
+        else f"offboard {params['email']} (all resources + Slack)"
+
+
+OFFBOARD_RESOURCES = ('github', 'crowd', 'jetbrains', 'slack')
+
+
+def _offboard_resources(params: dict) -> list[str]:
+    """The resources picked with the ``--only-*`` flags (empty means all)."""
+    return [r for r in OFFBOARD_RESOURCES if params.get(f'only_{r}')]
 
 
 @gyrobot.group('onboard')
@@ -151,17 +161,26 @@ def slack_pending(ctx: ExtendedContext, as_excel: bool):
 
 @gyrobot.command('offboard')
 @click.argument('email')
+@click.option('--only-github', is_flag=True, help='Offboard only GitHub')
+@click.option('--only-crowd', is_flag=True, help='Offboard only Crowd')
+@click.option('--only-jetbrains', is_flag=True, help='Offboard only JetBrains')
+@click.option('--only-slack', is_flag=True, help='Offboard only Slack')
 @click.pass_context
 @requires_approval(summarize=_offboard_summary, team_scope=person_teams())
-def offboard(ctx: ExtendedContext, email: str):
+def offboard(ctx: ExtendedContext, email: str, only_github: bool = False, only_crowd: bool = False,
+             only_jetbrains: bool = False, only_slack: bool = False):
     """Offboard a colleague: remove all licenses/entries and deactivate Slack.
     
-    USAGE: bot offboard <email>
+    USAGE: bot offboard <email> [--only-github] [--only-crowd] [--only-jetbrains] [--only-slack]
     
     Reads all active provisions from storage and calls deprovision for each resource.
+    The --only-* flags (combinable) limit it to the chosen resources; without them everything is offboarded.
     Only resources that were removed successfully are marked 'deprovisioned' (their stored data is kept);
     a failed one stays live, so the command can simply be run again after fixing the cause.
     """
+    only = _offboard_resources({'only_github': only_github, 'only_crowd': only_crowd,
+                                'only_jetbrains': only_jetbrains, 'only_slack': only_slack})
+    wanted = set(only or OFFBOARD_RESOURCES)
     email = extract_email(ctx, email) or email.strip()
     account = get_account_by_email(email)
     if not account:
@@ -174,6 +193,8 @@ def offboard(ctx: ExtendedContext, email: str):
     provisions = [p for p in get_active_provisions(account.id) if p.resource in PROVIDERS]
     for unknown in {p.resource for p in get_active_provisions(account.id)} - set(PROVIDERS):
         ctx.logger.warning(f"Unknown resource type: {unknown}")
+    if only:
+        provisions = [p for p in provisions if p.resource in wanted]
 
     def record(resource: str, label: str, result, provision: Provision | None = None, chat: bool = True):
         if chat:
@@ -195,12 +216,13 @@ def offboard(ctx: ExtendedContext, email: str):
             record(provision.resource, label, Outcome(f"FAILED: {e}", FAILED, 'failed', error=str(e)), provision)
 
     for resource in ('github', 'crowd', 'jetbrains'):
-        if not any(p.resource == resource for p in provisions):
+        if resource in wanted and not any(p.resource == resource for p in provisions):
             record(resource, RESOURCE_LABELS[resource],
                    Outcome(f"No active {RESOURCE_LABELS[resource]} for {email}", NOTHING, 'no_provision'),
                    chat=False)  # the chat table lists what was found, not what was missing
 
-    # Slack is always attempted. A person can have several Slack accounts, so use every email and member id known.
+    # Slack is attempted unless --only-* excludes it. A person can have several Slack accounts, so use every email
+    # and member id known.
     slack_provisions = [p for p in provisions if p.resource == 'slack']
     emails = sorted({email, account.primary_email or email,
                      *account.metadata.get('additional_emails', []),
@@ -208,15 +230,16 @@ def offboard(ctx: ExtendedContext, email: str):
                      *(e for p in slack_provisions for e in p.data.get('emails', []))}, key=str.lower)
     member_ids = sorted({m for p in slack_provisions for m in p.data.get('member_ids', [])})
     try:
-        result = slack_provision.deactivate(ctx, emails, member_ids)
-        record('slack', 'Slack account', result)
-        if result.kind in ('already_deactivated', 'none_found'):
-            done.extend(slack_provisions)  # an administrator finished it (or there is nothing left): close it
-        elif result.kind == 'manual':
-            if not slack_provisions:
-                # nothing links this person to Slack yet; record one so the pending list can follow it
-                slack_provisions = [set_provision_status(account.id, 'slack', 'active', {'emails': emails})]
-            slack_accounts.mark_pending_deactivation(slack_provisions, ctx.chat.user_id)
+        if 'slack' in wanted:
+            result = slack_provision.deactivate(ctx, emails, member_ids)
+            record('slack', 'Slack account', result)
+            if result.kind in ('already_deactivated', 'none_found'):
+                done.extend(slack_provisions)  # an administrator finished it (or there is nothing left): close it
+            elif result.kind == 'manual':
+                if not slack_provisions:
+                    # nothing links this person to Slack yet; record one so the pending list can follow it
+                    slack_provisions = [set_provision_status(account.id, 'slack', 'active', {'emails': emails})]
+                slack_accounts.mark_pending_deactivation(slack_provisions, ctx.chat.user_id)
     except Exception as e:
         ctx.logger.exception(f"Error deactivating Slack for {email}")
         record('slack', 'Slack account', Outcome(f"FAILED: {e}", FAILED, 'failed', error=str(e),

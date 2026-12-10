@@ -68,5 +68,14 @@ class SecurityCheckTest(unittest.TestCase):
         self.assertFalse(result)
 
 
+class OffboardOnlyTest(unittest.TestCase):
+    def test_summary_lists_chosen_resources(self):
+        from commands.onboarding import _offboard_resources, _offboard_summary
+        params = {'email': 'a@x.test', 'only_github': True, 'only_slack': True}
+        self.assertEqual(_offboard_resources(params), ['github', 'slack'])
+        self.assertNotIn('all resources', _offboard_summary(params))
+        self.assertIn('all resources', _offboard_summary({'email': 'a@x.test'}))
+
+
 if __name__ == '__main__':
     unittest.main()
