@@ -376,3 +376,7 @@ Kept as JSON on purpose: `approval_requests.params`/`meta` (payload of the comma
 Done for the commands that concern teams (per team, see [APPROVALS.md](APPROVALS.md#team-admins)). Still open: how
 `approvals list`/`cancel` treat team admins, and the commands without a team (`role-save`, `azdo link`,
 `slack unlink`, `github cancel`, `github set-email`).
+
+## Several teams per person
+
+Preliminary check and options (primary plus extra teams recommended): [TODO-multiple-teams.md](TODO-multiple-teams.md).
