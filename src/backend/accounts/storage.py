@@ -416,6 +416,22 @@ def get_account_memberships(account_id: UUID) -> List[MembershipRow]:
         return list(rows)
 
 
+def get_admin_teams(account_id: UUID) -> List[str]:
+    """The teams in which the account holds a role flagged ``is_team_admin``."""
+    with _session() as session:
+        return list(session.scalars(
+            select(MembershipRow.team).join(RoleRow, RoleRow.key == MembershipRow.role_key)
+            .where(MembershipRow.account_id == account_id, RoleRow.is_team_admin).order_by(MembershipRow.team)))
+
+
+def get_person_teams(account_id: UUID) -> List[str]:
+    """Every team of the account: its memberships plus its main team."""
+    with _session() as session:
+        teams = set(session.scalars(select(MembershipRow.team).where(MembershipRow.account_id == account_id)))
+        main = session.scalar(select(AccountRow.team).where(AccountRow.id == account_id))
+    return sorted(teams | ({main} if main else set()))
+
+
 def get_account_provisions(account_id: UUID) -> List[Provision]:
     """Get all provisions for an account (across all resources)."""
     with _session() as session:
