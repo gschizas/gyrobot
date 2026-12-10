@@ -21,7 +21,7 @@ import click
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from backend import permissions
+from backend import permissions, team_admin
 from backend.approval_batch import QueuedRequest, QueueBatch, active_queue_batch
 from backend.messaging import notifications
 from backend.messaging.onboard_text import request_batch_context
@@ -118,7 +118,8 @@ def _notify_channel() -> Optional[str]:
     return ((rule or {}).get('extra') or {}).get('notify_channel') or None
 
 
-def security_check(ctx: ExtendedContext, access: str, function_name: str, action_name: str) -> bool:
+def security_check(ctx: ExtendedContext, access: str, function_name: str, action_name: str,
+                   team_scope: Optional[Callable] = None) -> bool:
     """Validate the calling user and channel for ``access`` against the
     ``permission_rules`` table (see ``backend.permissions``).
 
@@ -127,6 +128,9 @@ def security_check(ctx: ExtendedContext, access: str, function_name: str, action
     ``access`` selects requester vs. approver rules for ``function_name``. Denies by
     default (fails closed) when no rule is configured. On success, records the
     matched access on ``ctx.obj['security_access']`` (see ``ExtendedContext.security_access``).
+
+    With ``team_scope`` (see :mod:`backend.team_admin`) a user the rule does not list still passes when they are a
+    team admin; the caller must then check ``ctx.obj['team_admin_teams']`` against the request's teams.
     """
     rule = permissions.get_rule(function_name, permissions.GLOBAL_ENVIRONMENT, access)
     if rule is None:
@@ -138,9 +142,13 @@ def security_check(ctx: ExtendedContext, access: str, function_name: str, action
             f"denying by default. Ask an administrator to add one.", is_error=True)
         return False
     action_proper = action_name.capitalize()
+    ctx.obj.pop('team_admin_teams', None)
     if not user_allowed(ctx.chat.team_name, ctx.chat.user_id, rule['users']):
-        ctx.chat.send_text(f"You don't have permission to {action_name}.", is_error=True)
-        return False
+        admin = team_admin.admin_teams(ctx) if team_scope else []
+        if not admin:
+            ctx.chat.send_text(f"You don't have permission to {action_name}.", is_error=True)
+            return False
+        ctx.obj['team_admin_teams'] = admin
     allowed_channels = rule['channels']
     channel_name = ctx.chat.channel_name
     if not permissions.channel_allowed(allowed_channels, channel_name):
@@ -182,7 +190,7 @@ def _requester_name(ctx) -> str:
 
 
 def requires_approval(func: Callable = None, *, summarize: Callable = None,
-                      validate: Callable = None, request_notice: bool = False):
+                      validate: Callable = None, request_notice: bool = False, team_scope: Callable = None):
     """Decorator gating a click command behind the approval queue.
 
     Place *below* ``@click.pass_context`` so the wrapped callback receives ``ctx``.
@@ -195,10 +203,12 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
     reject bad requests before they are queued (return an error string to abort);
     ``validate(params, ctx)`` may also normalise ``params`` in place (e.g. strip chat markup).
     ``request_notice`` also emails the configured recipients (copying the requester) that an onboarding was requested.
+    ``team_scope(params)`` lists the teams a request concerns (see :mod:`backend.team_admin`); it lets the team
+    admins of those teams request the command even when its permission rule does not list them.
     """
     if func is None:
         return functools.partial(requires_approval, summarize=summarize, validate=validate,
-                                 request_notice=request_notice)
+                                 request_notice=request_notice, team_scope=team_scope)
 
     permissions.register_known(permissions.function_full_name(func), ACCESS_REQUEST)
 
@@ -208,7 +218,7 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
             return ctx.invoke(func, ctx, *args, **kwargs)
 
         command_name = permissions.function_full_name(func)
-        if not security_check(ctx, ACCESS_REQUEST, command_name, f"request {command_name}"):
+        if not security_check(ctx, ACCESS_REQUEST, command_name, f"request {command_name}", team_scope):
             return
 
         params = dict(ctx.params)
@@ -216,6 +226,13 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
         if validate is not None and (error := validate(params, ctx)):
             ctx.chat.send_text(error, is_error=True)
             return
+
+        if admin := ctx.obj.pop('team_admin_teams', None):
+            if not team_admin.covers(admin, team_scope(params)):
+                ctx.chat.send_text(f"You don't have permission to request {command_name}: team admins may only "
+                                   f"request it for their own teams ({', '.join(admin)}) and the teams below.",
+                                   is_error=True)
+                return
 
         summary = summarize(params) if summarize else _default_summary(command_name, params)
         requester = requester_email(ctx)
