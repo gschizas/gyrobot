@@ -373,10 +373,6 @@ Kept as JSON on purpose: `approval_requests.params`/`meta` (payload of the comma
 
 ## Team admins may request onboarding
 
-Everyone holding a role with the `is_team_admin` flag (see `onboard role-save --team-admin`) should be allowed to
-request `onboard`, `offboard` and the other gated commands, without being listed in each permission rule. Do it
-consistently with the `@group` entries in a rule's `users`: resolve it in `user_allowed`, so chat, web UI and API
-behave the same, for example with a special entry such as `%team_admin` in `users`. The flag already exists on the
-role; what is missing is the lookup from a user (Slack id, login or email, via the account) to their memberships.
-Open questions: is it global or limited to the teams where the person is admin (then the request's team must be
-checked too), and how do `approvals list`/`cancel` treat them?
+Done for the commands that concern teams (per team, see [APPROVALS.md](APPROVALS.md#team-admins)). Still open: how
+`approvals list`/`cancel` treat team admins, and the commands without a team (`role-save`, `azdo link`,
+`slack unlink`, `github cancel`, `github set-email`).

@@ -53,6 +53,17 @@ Permissions come from the `permission_rules` table (see [PERMISSIONS.md](PERMISS
 Users accept `*`, a user id, or `@group` (a group in `data/crowd_users.yml`). Channels use the display name including
 the `#` or lock prefix, or `*` for any.
 
+### Team admins
+
+Anyone holding a role flagged `is_team_admin` (`onboard role-save --team-admin`) may request the commands that
+concern their own teams, even when the command's rule does not list them (the rule must exist, and its channels still
+apply). Every team of the request must be one the person administers or below it. The teams come from the
+`team` argument (`onboard github|crowd|jetbrains|role`), or from the person's own teams (`offboard`, `onboard slack`,
+`onboard github reinvite`; `onboard move` checks both the target and the current teams). Commands without a team
+(`onboard role-save`, `onboard azdo link`, `onboard slack unlink`) and people without an account or team stay with
+the rules. Approving is not affected. A command opts in with `team_scope=` on `@requires_approval`
+(see `backend/team_admin.py`).
+
 ## Writing a gated command
 
 ```python
