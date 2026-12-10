@@ -6,6 +6,7 @@ import click
 from backend.accounts.storage import get_account_by_email, list_roles, resolve_role, role_offered, save_role, \
     set_membership_role
 from backend.approval import requires_approval
+from backend.team_admin import teams_of
 from backend.arguments import extract_email
 from backend.teams.team_mapping import normalize
 from commands.extended_context import ExtendedContext
@@ -50,7 +51,7 @@ def _role_validate(params: dict, ctx: ExtendedContext) -> str | None:
 @click.argument('team')
 @click.argument('role')
 @click.pass_context
-@requires_approval(summarize=_role_summary, validate=_role_validate)
+@requires_approval(summarize=_role_summary, validate=_role_validate, team_scope=teams_of('team'))
 def onboard_role(ctx: ExtendedContext, email: str, team: str, role: str):
     """Set the role of a colleague in a team ("none" removes it).
 

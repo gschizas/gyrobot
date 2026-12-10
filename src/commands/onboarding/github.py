@@ -13,6 +13,7 @@ from backend.accounts.storage import (find_account_by_any_email, find_provisions
                                      set_provision_status, update_account)
 from backend.accounts import Provision
 from backend.approval import requires_approval
+from backend.team_admin import person_teams, teams_of
 from backend.arguments import extract_email
 from backend.constants import TableFormat
 from backend.people.email_domains import domain_in, is_allowed_email
@@ -270,7 +271,8 @@ def github_pending_invitations(ctx: ExtendedContext, team_prefix: str | None, as
 @click.option('--given-name', default=None, help='Given name, if the directory has it wrong')
 @click.option('--surname', default=None, help='Surname, if the directory has it wrong')
 @click.pass_context
-@requires_approval(summarize=_github_summary, validate=_github_validate, request_notice=True)
+@requires_approval(summarize=_github_summary, validate=_github_validate, request_notice=True,
+                   team_scope=teams_of('team'))
 def onboard_github(ctx: ExtendedContext, username: str, email: str, team: str, role: str | None,
                    given_name: str | None, surname: str | None):
     """Onboard a colleague for GitHub Copilot.
@@ -436,7 +438,7 @@ def _reinvite_summary(params: dict) -> str:
 @github_group.command('reinvite')
 @click.argument('email')
 @click.pass_context
-@requires_approval(summarize=_reinvite_summary, validate=_reinvite_validate)
+@requires_approval(summarize=_reinvite_summary, validate=_reinvite_validate, team_scope=person_teams())
 def github_reinvite(ctx: ExtendedContext, email: str):
     """Send a new GitHub invitation to someone whose invitation expired, was cancelled or failed.
 

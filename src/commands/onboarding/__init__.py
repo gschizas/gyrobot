@@ -24,6 +24,7 @@ from backend.accounts.storage import (
 )
 from backend.accounts import Provision
 from backend.approval import requires_approval
+from backend.team_admin import person_teams
 from backend.arguments import extract_email
 from backend.messaging.email_texts import system_names
 from backend.messaging.offboard_text import email_context
@@ -74,7 +75,7 @@ def slack_group():
 @click.argument('email')
 @click.argument('member_ids', nargs=-1, required=True)
 @click.pass_context
-@requires_approval(summarize=_slack_summary, validate=_slack_validate, request_notice=True)
+@requires_approval(summarize=_slack_summary, validate=_slack_validate, request_notice=True, team_scope=person_teams())
 def onboard_slack(ctx: ExtendedContext, email: str, member_ids: tuple):
     """Link Slack member IDs (or @mentions) to the account with this email.
 
@@ -151,7 +152,7 @@ def slack_pending(ctx: ExtendedContext, as_excel: bool):
 @gyrobot.command('offboard')
 @click.argument('email')
 @click.pass_context
-@requires_approval(summarize=_offboard_summary)
+@requires_approval(summarize=_offboard_summary, team_scope=person_teams())
 def offboard(ctx: ExtendedContext, email: str):
     """Offboard a colleague: remove all licenses/entries and deactivate Slack.
     

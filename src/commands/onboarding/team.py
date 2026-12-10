@@ -5,6 +5,7 @@ import click
 from backend.accounts.storage import LIVE_STATUSES, get_account_by_email, get_active_provisions, \
     set_provision_status, update_account
 from backend.approval import requires_approval
+from backend.team_admin import both, person_teams, teams_of
 from backend.arguments import extract_email
 from backend.integrations.github_api import GitHubApi
 from backend.providers import PROVIDERS, RESOURCE_LABELS
@@ -39,7 +40,7 @@ def _move_validate(params: dict, ctx: ExtendedContext) -> str | None:
 @click.argument('email')
 @click.argument('team')
 @click.pass_context
-@requires_approval(summarize=_move_summary, validate=_move_validate)
+@requires_approval(summarize=_move_summary, validate=_move_validate, team_scope=both(teams_of('team'), person_teams()))
 def onboard_move(ctx: ExtendedContext, email: str, team: str):
     """Move a colleague to another team on every resource they hold.
 

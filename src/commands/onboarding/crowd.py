@@ -6,6 +6,7 @@ from treelib import Tree
 from backend.accounts.storage import LIVE_STATUSES, get_account_by_email, get_or_create_account, get_provision, \
     set_membership, set_provision_status
 from backend.approval import requires_approval
+from backend.team_admin import teams_of
 from backend.integrations.crowd_api import CrowdApi
 from backend.integrations.crowd_config import load_settings
 from backend.people.ldap_directory import LdapDirectory
@@ -74,7 +75,7 @@ def crowd_group():
 @click.option('--given-name', default=None, help='Given name, if the directory has it wrong')
 @click.option('--surname', default=None, help='Surname, if the directory has it wrong')
 @click.pass_context
-@requires_approval(summarize=_crowd_summary, validate=_crowd_validate, request_notice=True)
+@requires_approval(summarize=_crowd_summary, validate=_crowd_validate, request_notice=True, team_scope=teams_of('team'))
 def onboard_crowd(ctx: ExtendedContext, user: str, team: str, group: tuple, given_name: str | None = None,
                   surname: str | None = None):
     """Onboard a colleague for Crowd (Atlassian): creates the user, adds the groups and emails the password.

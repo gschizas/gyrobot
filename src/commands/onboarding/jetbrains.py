@@ -6,6 +6,7 @@ import click
 from backend.accounts.storage import LIVE_STATUSES, get_account_by_email, get_or_create_account, get_provision, \
     set_provision_status
 from backend.approval import requires_approval
+from backend.team_admin import teams_of
 from backend.messaging.outcome_mail import note_onboarding
 from backend.arguments import extract_email
 from backend.integrations.crowd_config import load_settings
@@ -82,7 +83,8 @@ def _fill_names(params: dict) -> None:
 @click.option('--given-name', default=None, help='Given name, if the directory has it wrong')
 @click.option('--surname', default=None, help='Surname, if the directory has it wrong')
 @click.pass_context
-@requires_approval(summarize=_jetbrains_summary, validate=_jetbrains_validate, request_notice=True)
+@requires_approval(summarize=_jetbrains_summary, validate=_jetbrains_validate, request_notice=True,
+                   team_scope=teams_of('team_name'))
 def onboard_jetbrains(ctx: ExtendedContext, email: str, team_name: str, given_name: str | None = None,
                       surname: str | None = None):
     """Onboard a colleague for JetBrains IntelliJ IDEA.
