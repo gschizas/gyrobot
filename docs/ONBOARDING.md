@@ -79,8 +79,8 @@ Texts are translated (see [LOCALIZATION.md](LOCALIZATION.md)) and use the system
 ## `offboard <email> [--only-github] [--only-crowd] [--only-jetbrains] [--only-slack]`
 
 Removes everything the account holds and deactivates Slack. The `--only-*` flags (combinable) limit it to the chosen
-resources, e.g. `bot offboard jdoe@example.com --only-github`; the others are left untouched. The web UI and REST API
-always offboard everything.
+resources, e.g. `bot offboard jdoe@example.com --only-github`; the others are left untouched. The web UI has tick
+boxes for them and the REST API an `only` list (`["github", "slack"]`).
 
 - every live provision is deprovisioned through its provider (GitHub removal, JetBrains license revoke, Crowd entry);
 - Slack is attempted (unless excluded by `--only-*`), using every email and member id known for the person (the account's additional emails

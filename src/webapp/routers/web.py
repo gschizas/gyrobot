@@ -103,10 +103,14 @@ FORMS = {
         'title': 'Offboard',
         'fields': [
             {'name': 'email', 'label': 'Email address', 'required': True},
+            {'name': 'only', 'label': 'Only offboard from (leave all unticked for everything)', 'required': False,
+             'type': 'checkboxes', 'options': [('github', 'GitHub'), ('crowd', 'Crowd'),
+                                              ('jetbrains', 'JetBrains'), ('slack', 'Slack')]},
         ],
     },
 }
 
+OFFBOARD_RESOURCES = ('github', 'crowd', 'jetbrains', 'slack')
 
 _current_user = session_user
 
@@ -862,5 +866,6 @@ def _build_args(action: str, form_data) -> list[str] | None:
             return None
         return ['onboard', 'slack', form_data['email'], *dict.fromkeys(member_ids)]
     if action == 'offboard':
-        return ['offboard', form_data['email']]
+        only = [r for r in OFFBOARD_RESOURCES if r in form_data.getlist('only')]
+        return ['offboard', form_data['email'], *(f'--only-{r}' for r in only)]
     return None

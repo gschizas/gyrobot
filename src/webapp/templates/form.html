@@ -46,6 +46,13 @@
             {% if jetbrains_teams_error %}<div class="error">{{ jetbrains_teams_error }}</div>{% endif %}
             <input type="text" id="{{ f.name }}" name="{{ f.name }}" {% if f.required %}required{% endif %}>
             {% endif %}
+        {% elif f.type == 'checkboxes' %}
+            <fieldset class="checkboxes">
+                <legend>{{ f.label }}</legend>
+                {% for value, text in f.options %}
+                <label><input type="checkbox" name="{{ f.name }}" value="{{ value }}"> {{ text }}</label>
+                {% endfor %}
+            </fieldset>
         {% elif f.type == 'role' %}
             <label for="{{ f.name }}">{{ f.label }}</label>
             <select id="{{ f.name }}" name="{{ f.name }}">

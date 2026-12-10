@@ -123,7 +123,8 @@ def onboard_slack(payload: SlackOnboardRequest, client_id: str = Depends(get_cur
 
 @router.post('/onboarding/offboard', response_model=CommandResult)
 def offboard(payload: OffboardRequest, client_id: str = Depends(get_current_client)):
-    return _run(['offboard', payload.email], client_id)
+    return _run(['offboard', payload.email, *(f'--only-{resource}' for resource in dict.fromkeys(payload.only))],
+                client_id)
 
 
 @router.post('/onboarding/github_check', response_model=CommandResult)

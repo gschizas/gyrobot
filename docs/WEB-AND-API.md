@@ -144,7 +144,7 @@ All are `POST` with a JSON body (except where none is listed). Each returns `suc
 | `/api/onboarding/jetbrains` | `email`, `team_name`, optional `given_name`, `surname` | `onboard jetbrains` |
 | `/api/onboarding/crowd` | `username` (login or email), `team`, optional `groups` | `onboard crowd` |
 | `/api/onboarding/slack` | `email`, `member_ids` | `onboard slack` |
-| `/api/onboarding/offboard` | `email` | `offboard` |
+| `/api/onboarding/offboard` | `email`, optional `only` (list of `github`, `crowd`, `jetbrains`, `slack`) | `offboard` |
 | `/api/onboarding/github_check` | none | `onboard github check` |
 | `/api/admin/permissions/reload` | none | `permissions reload` |
 

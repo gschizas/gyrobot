@@ -1,5 +1,5 @@
 """Pydantic request/response models for the REST API."""
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -44,6 +44,8 @@ class SlackOnboardRequest(BaseModel):
 
 class OffboardRequest(BaseModel):
     email: str
+    only: List[Literal['github', 'crowd', 'jetbrains', 'slack']] = Field(
+        default_factory=list, description="Limit the offboarding to these resources (empty means all)")
 
 
 class CommandMessage(BaseModel):
