@@ -30,6 +30,40 @@ class CoversTest(unittest.TestCase):
         self.assertFalse(team_admin.covers([], ['ent:a']))
 
 
+TREE = {'org', 'org-a', 'org-b', 'org-b-x', 'org-c', 'top-d'}
+
+
+def siblings(groups, teams=TREE):
+    return mock.patch.multiple(team_admin, **{'_all_teams': lambda: set(teams)}), \
+        mock.patch('backend.teams.sibling_groups.group_names', lambda: set(groups))
+
+
+class SiblingTest(unittest.TestCase):
+    def covers(self, admin, teams, groups=('org',)):
+        a, b = siblings(groups)
+        with a, b:
+            return team_admin.covers(admin, teams)
+
+    def test_leaf_peer_in_marked_group(self):
+        self.assertTrue(self.covers(['org-a'], ['org-c']))
+
+    def test_unmarked_group_gives_no_peers(self):
+        self.assertFalse(self.covers(['org-a'], ['org-c'], groups=()))
+
+    def test_admin_team_must_be_a_leaf(self):
+        self.assertFalse(self.covers(['org-b'], ['org-c']))
+
+    def test_target_must_be_a_leaf(self):
+        self.assertFalse(self.covers(['org-a'], ['org-b']))
+
+    def test_other_parent_is_not_a_peer(self):
+        self.assertFalse(self.covers(['org-a'], ['top-d']))
+
+    def test_unreadable_groups_fail_closed(self):
+        with mock.patch('backend.teams.sibling_groups.group_names', side_effect=RuntimeError):
+            self.assertFalse(team_admin.covers(['org-a'], ['org-c']))
+
+
 class ScopeTest(unittest.TestCase):
     def test_teams_of(self):
         self.assertEqual(team_admin.teams_of('team')({'team': 'ent:a'}), ['a'])
