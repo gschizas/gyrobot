@@ -5,14 +5,15 @@
 <h1>View as a user</h1>
 <p><a href="{{ request.url_for('list_rules') }}">&larr; Back to permission rules</a></p>
 {% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
-<p class="hint">Shows what a user may do from the web UI, according to the permission rules. "View as" then shows the
-dashboard and its links as that user sees them. It changes only what is displayed: every action still runs, and is
-checked, as you.</p>
+<p class="hint">Type a user, then either list what they may do ("Show permissions") or go straight to the dashboard as
+they see it ("View the dashboard as this user"). Viewing changes only what is displayed: every action still runs, and
+is checked, as you. A banner with an Exit button stays on top while you view as someone else.</p>
 <form method="get" action="{{ request.url_for('view_as_page') }}">
     <label for="who">User <span class="hint">(LDAP login, Slack member id or API client id; type 2+ letters to search the directory)</span></label>
     <input type="text" id="who" name="who" value="{{ who }}" list="who-list" autocomplete="off" required>
     <datalist id="who-list"></datalist>
-    <button type="submit">Show</button>
+    <button type="submit">Show permissions</button>
+    <button type="submit" formmethod="post" formaction="{{ request.url_for('view_as_start') }}">View the dashboard as this user</button>
 </form>
 {% if viewing %}
 <form method="post" action="{{ request.url_for('view_as_stop') }}">
