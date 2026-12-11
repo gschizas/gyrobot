@@ -65,8 +65,24 @@ class BuildReportTest(unittest.TestCase):
         ldap.find_people_by_emails.return_value = {}
         with mock.patch('backend.people.account_names.storage.list_accounts', return_value=accounts):
             from backend.people.account_names import build_report
-            build_report(ldap, only_unspaced=True)
+            build_report(ldap, show='unspaced')
         ldap.find_people_by_emails.assert_called_once_with(['jdoe@example.com', 'blank@example.com'])
+
+    def test_shows_pick_the_rows(self):
+        from backend.people.account_names import SHOWS
+        wrong = person('Wrong', 'Name', 'g@example.com', 'Γιώργος', 'Παπαδόπουλος')
+        romanized = f"{wrong.expected_first_name} {wrong.expected_last_name}"
+        people = {'g@example.com': [wrong]}
+
+        def listed(show, name):
+            return len(compare([account(name, 'g@example.com')], people, SHOWS[show][2])['differs'])
+
+        self.assertEqual(listed('everyone', 'Wrong Name'), 1)
+        self.assertEqual(listed('latin', 'Wrong Name'), 0)
+        self.assertEqual(listed('latin', romanized), 1)
+        self.assertEqual(listed('greek', 'Wrong Name'), 1)
+        self.assertEqual(listed('greek', romanized), 0)
+        self.assertEqual(listed('differing', romanized), 0)
 
 
 class ApplyEndpointTest(unittest.TestCase):

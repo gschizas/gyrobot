@@ -3,18 +3,29 @@
 {% block main_class %}wide{% endblock %}
 {% block content %}
 <h1>Account names</h1>
+<link rel="stylesheet" href="{{ request.url_for('static', path='dashboard.css') }}">
 <p><a href="{{ request.url_for('dashboard') }}">&larr; Back to the dashboard</a></p>
 {% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
 {% if error %}<div class="error">{{ error }}</div>{% endif %}
-<p>Accounts whose name differs from the directory (LDAP), matched by primary email. The proposed name is the Latin
-name, or the romanized Greek one when the two disagree (the same rule as the Crowd import), and is prefilled in the
-editable final name column. Tick the accounts to rename and change the final name where the proposal is wrong; each
-change is kept in the account history.</p>
-<p>
-    {% if all %}Showing every account. <a href="{{ request.url_for('names_page') }}">Only accounts whose name has no space</a> (faster)
-    {% else %}Showing only accounts whose name has no space (a login or one word). <a href="{{ request.url_for('names_page') }}?all=true">Show every account</a> (slower){% endif %}
+<script src="{{ request.url_for('static', path='account_names_show.js') }}" defer></script>
+<p>Accounts compared with the directory (LDAP) by primary email. The proposed name is the Latin name, or the romanized
+Greek one when the two disagree (the same rule as the Crowd import), and is prefilled in the editable final name
+column. Tick the accounts to rename and change the final name where the proposal is wrong; each change is kept in the
+account history.</p>
+<div class="segmented" role="radiogroup" aria-label="Accounts to list">
+    {% for key, label in options.items() %}
+    <button type="button" role="radio" aria-checked="{{ 'true' if key == show else 'false' }}" data-show="{{ key }}">{{ label }}</button>
+    {% endfor %}
+</div>
+<p class="hint">
+    <strong>No space</strong>: names that are a login or one word (fastest) &middot;
+    <strong>Differing</strong>: every account whose name differs from the proposal &middot;
+    <strong>Everyone</strong>: all accounts, even the ones that match &middot;
+    <strong>Latin mismatch</strong>: name differs from the Latin one &middot;
+    <strong>Greek mismatch</strong>: name differs from the romanized Greek one. Only the first is fast; the others
+    look up every account in the directory.
 </p>
-<p class="hint">{{ report.differs | length }} differ &middot; {{ report.same }} already match &middot;
+<p class="hint">{{ report.differs | length }} listed &middot; {{ report.same }} not listed &middot;
 {{ report.missing | length }} not in the directory &middot; {{ report.ambiguous | length }} ambiguous (several
 people have the address).</p>
 {% if report.differs %}
@@ -55,7 +66,7 @@ people have the address).</p>
 </form>
 <script src="{{ request.url_for('static', path='account_names.js') }}"></script>
 {% else %}
-<p>No differences.</p>
+<p>No accounts to list.</p>
 {% endif %}
 {% if report.missing or report.ambiguous %}
 <details>

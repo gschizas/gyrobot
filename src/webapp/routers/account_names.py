@@ -40,15 +40,18 @@ router = APIRouter(prefix='/admin/account-names', tags=['web'], dependencies=[De
 
 
 @router.get('', include_in_schema=False)
-async def names_page(request: Request, all: bool = False, user: str = Depends(manager)):
+async def names_page(request: Request, show: str = account_names.DEFAULT_SHOW, user: str = Depends(manager)):
     flash = request.session.pop('flash', None)
+    if show not in account_names.SHOWS:
+        show = account_names.DEFAULT_SHOW
     try:
-        report, error = await run_in_threadpool(account_names.build_report, None, not all), None
+        report, error = await run_in_threadpool(account_names.build_report, None, show), None
     except Exception as ex:
         logger.warning(f"Could not compare the account names with the directory: {ex!r}")
         report, error = {'differs': [], 'missing': [], 'ambiguous': [], 'same': 0}, f"Directory lookup failed: {ex}"
+    options = {key: label for key, (label, _unspaced, _select) in account_names.SHOWS.items()}
     return templates.TemplateResponse(request, 'account_names.html', {
-        'user': user, 'flash': flash, 'report': report, 'error': error, 'all': all})
+        'user': user, 'flash': flash, 'report': report, 'error': error, 'show': show, 'options': options})
 
 
 @router.post('', include_in_schema=False)

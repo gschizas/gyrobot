@@ -20,12 +20,14 @@ def _clean(name: str | None) -> str:
     return ' '.join((name or '').split())
 
 
-def compare(accounts, people_by_email: dict[str, list[Person]]) -> dict:
+def compare(accounts, people_by_email: dict[str, list[Person]], select=None) -> dict:
     """Split ``accounts`` by what the directory says about their primary email.
 
-    ``differs`` rows are ``{id, email, current, proposed}``; ``missing`` (not in the directory), ``ambiguous``
-    (several people have the address) and ``same`` are counted/listed by email only.
+    ``differs`` holds the rows ``{id, email, current, latin, greek, romanized, proposed}`` that ``select(row)`` keeps
+    (by default the ones whose proposed name differs from the current one); ``missing`` (not in the directory),
+    ``ambiguous`` (several people have the address) are listed by email only, and ``same`` counts the others.
     """
+    select = select or (lambda row: row['proposed'] != row['current'])
     differs, missing, ambiguous, same = [], [], [], 0
     for account in accounts:
         email = (account.primary_email or '').lower()
@@ -37,26 +39,42 @@ def compare(accounts, people_by_email: dict[str, list[Person]]) -> dict:
         else:
             person = people[0]
             proposed = _clean(directory_name(person))
-            if proposed and proposed != _clean(account.name):
-                differs.append({'id': account.id, 'email': email, 'current': _clean(account.name),
-                                'latin': person.display_name,
-                                'greek': f"{person.greek_first_name} {person.greek_last_name}".strip(),
-                                'romanized': f"{person.expected_first_name} {person.expected_last_name}".strip(),
-                                'proposed': proposed})
-            elif proposed:
+            if not proposed:
+                continue
+            row = {'id': account.id, 'email': email, 'current': _clean(account.name),
+                   'latin': _clean(person.display_name),
+                   'greek': f"{person.greek_first_name} {person.greek_last_name}".strip(),
+                   'romanized': f"{person.expected_first_name} {person.expected_last_name}".strip(),
+                   'proposed': proposed}
+            if select(row):
+                differs.append(row)
+            else:
                 same += 1
     return {'differs': differs, 'missing': missing, 'ambiguous': ambiguous, 'same': same}
 
 
-def build_report(ldap: LdapDirectory | None = None, only_unspaced: bool = False) -> dict:
-    """The comparison of the accounts with the directory; ``only_unspaced`` keeps the accounts whose name has no
-    space (a login or a single word, so most likely never filled in), which also saves directory lookups."""
+# What the account names page lists: key -> (label, only accounts without a space, row selector)
+SHOWS = {
+    'unspaced': ('No space', True, None),
+    'differing': ('Differing', False, None),
+    'everyone': ('Everyone', False, lambda row: True),
+    'latin': ('Latin mismatch', False, lambda row: row['latin'] != row['current']),
+    'greek': ('Greek mismatch', False, lambda row: bool(row['romanized']) and row['romanized'] != row['current']),
+}
+DEFAULT_SHOW = 'unspaced'
+
+
+def build_report(ldap: LdapDirectory | None = None, show: str = DEFAULT_SHOW) -> dict:
+    """The comparison of the accounts with the directory, for one of the :data:`SHOWS`. ``unspaced`` keeps the
+    accounts whose name has no space (a login or a single word, so most likely never filled in), which also saves
+    directory lookups."""
+    _label, only_unspaced, select = SHOWS[show]
     ldap = ldap or LdapDirectory()
     try:
         accounts = storage.list_accounts()
         if only_unspaced:
             accounts = [a for a in accounts if ' ' not in _clean(a.name)]
-        return compare(accounts, ldap.find_people_by_emails([a.primary_email for a in accounts]))
+        return compare(accounts, ldap.find_people_by_emails([a.primary_email for a in accounts]), select)
     finally:
         ldap.close()
 
