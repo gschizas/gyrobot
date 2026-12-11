@@ -7,8 +7,9 @@
 {% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
 {% if error %}<div class="error">{{ error }}</div>{% endif %}
 <p>Accounts whose name differs from the directory (LDAP), matched by primary email. The proposed name is the Latin
-name, or the romanized Greek one when the two disagree (the same rule as the Crowd import). Tick the accounts to
-rename; the directory is read again when you apply, and each change is kept in the account history.</p>
+name, or the romanized Greek one when the two disagree (the same rule as the Crowd import), and is prefilled in the
+editable final name column. Tick the accounts to rename and change the final name where the proposal is wrong; each
+change is kept in the account history.</p>
 <p>
     {% if all %}Showing every account. <a href="{{ request.url_for('names_page') }}">Only accounts whose name has no space</a> (faster)
     {% else %}Showing only accounts whose name has no space (a login or one word). <a href="{{ request.url_for('names_page') }}?all=true">Show every account</a> (slower){% endif %}
@@ -21,7 +22,8 @@ people have the address).</p>
     <table>
         <thead><tr>
             <th><input type="checkbox" id="select-all" title="Select all"></th>
-            <th>Email</th><th>Current name</th><th>Directory name</th>
+            <th>Email</th><th>Current name</th><th>Latin (directory)</th><th>Greek (directory)</th>
+            <th>Romanized Greek</th><th>Final name <span class="hint">(editable)</span></th>
         </tr></thead>
         <tbody>
         {% for row in report.differs %}
@@ -29,7 +31,10 @@ people have the address).</p>
             <td><input type="checkbox" name="account" value="{{ row.id }}" class="pick"></td>
             <td>{{ row.email }}</td>
             <td>{{ row.current or '-' }}</td>
-            <td>{{ row.proposed }}</td>
+            <td>{{ row.latin or '-' }}</td>
+            <td>{{ row.greek or '-' }}</td>
+            <td>{{ row.romanized or '-' }}</td>
+            <td><input type="text" name="name_{{ row.id }}" value="{{ row.proposed }}" maxlength="200" size="28"></td>
         </tr>
         {% endfor %}
         </tbody>

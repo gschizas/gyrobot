@@ -40,6 +40,22 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(directory_name(wrong), f"{wrong.expected_first_name} {wrong.expected_last_name}")
 
 
+class ApplyNamesTest(unittest.TestCase):
+    def test_renames_with_the_edited_names_and_skips_bad_ones(self):
+        from unittest import mock
+        from backend.people.account_names import apply_names, clean_name
+        a, b, c = account('jdoe', 'a@example.com'), account('Same Name', 'b@example.com'), account('x', 'c@example.com')
+        by_id = {a.id: a, b.id: b, c.id: c}
+        with mock.patch('backend.people.account_names.storage.get_account', side_effect=by_id.get), \
+                mock.patch('backend.people.account_names.storage.update_account') as update:
+            renamed, skipped = apply_names({a.id: '  Jane   Doe ', b.id: 'Same Name', c.id: '   '})
+        update.assert_called_once_with(a.id, name='Jane Doe')
+        self.assertEqual(renamed, [{'email': 'a@example.com', 'old': 'jdoe', 'new': 'Jane Doe'}])
+        self.assertEqual(len(skipped), 2)
+        self.assertIsNone(clean_name('x' * 201))
+        self.assertIsNone(clean_name('bad\x00name'))
+
+
 class BuildReportTest(unittest.TestCase):
     def test_only_unspaced_looks_up_just_the_accounts_without_a_space_in_the_name(self):
         from unittest import mock

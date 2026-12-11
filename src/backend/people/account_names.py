@@ -35,9 +35,13 @@ def compare(accounts, people_by_email: dict[str, list[Person]]) -> dict:
         elif len(people) > 1:
             ambiguous.append({'id': account.id, 'email': email, 'current': _clean(account.name)})
         else:
-            proposed = _clean(directory_name(people[0]))
+            person = people[0]
+            proposed = _clean(directory_name(person))
             if proposed and proposed != _clean(account.name):
                 differs.append({'id': account.id, 'email': email, 'current': _clean(account.name),
+                                'latin': person.display_name,
+                                'greek': f"{person.greek_first_name} {person.greek_last_name}".strip(),
+                                'romanized': f"{person.expected_first_name} {person.expected_last_name}".strip(),
                                 'proposed': proposed})
             elif proposed:
                 same += 1
@@ -57,22 +61,33 @@ def build_report(ldap: LdapDirectory | None = None, only_unspaced: bool = False)
         ldap.close()
 
 
-def apply_names(account_ids: list[UUID], ldap: LdapDirectory | None = None) -> tuple[list[dict], list[str]]:
-    """Rename the given accounts to the directory's current name (looked up again, never taken from the caller).
+MAX_NAME_LENGTH = 200
+
+
+def clean_name(name: str | None) -> str | None:
+    """The name without extra whitespace, or ``None`` when it is empty, too long or has control characters."""
+    name = _clean(name)
+    if not name or len(name) > MAX_NAME_LENGTH or any(ord(c) < 32 for c in name):
+        return None
+    return name
+
+
+def apply_names(names: dict[UUID, str]) -> tuple[list[dict], list[str]]:
+    """Rename accounts to the given final names (the directory's proposal, possibly edited by the admin).
 
     Returns the ``(renamed, skipped)``: renamed rows are ``{email, old, new}``, skipped are explanations.
     """
-    ldap = ldap or LdapDirectory()
     renamed, skipped = [], []
-    try:
-        accounts = [a for a in (storage.get_account(i) for i in dict.fromkeys(account_ids)) if a]
-        people = ldap.find_people_by_emails([a.primary_email for a in accounts])
-    finally:
-        ldap.close()
-    for row in compare(accounts, people)['differs']:
-        storage.update_account(row['id'], name=row['proposed'])
-        renamed.append({'email': row['email'], 'old': row['current'], 'new': row['proposed']})
-    done = {r['email'] for r in renamed}
-    skipped = [f"{a.primary_email}: no longer differs or not unique in the directory" for a in accounts
-               if (a.primary_email or '').lower() not in done]
+    for account_id, wanted in names.items():
+        account = storage.get_account(account_id)
+        name = clean_name(wanted)
+        if not account:
+            skipped.append(f"{account_id}: no such account")
+        elif not name:
+            skipped.append(f"{account.primary_email}: invalid name")
+        elif name == _clean(account.name):
+            skipped.append(f"{account.primary_email}: already named {name}")
+        else:
+            storage.update_account(account.id, name=name)
+            renamed.append({'email': account.primary_email, 'old': _clean(account.name), 'new': name})
     return renamed, skipped

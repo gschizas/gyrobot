@@ -91,9 +91,10 @@ It is display only: pages and actions still run and are enforced as the real, lo
 compares the names of the accounts with the directory (LDAP), matched by primary email. By default only accounts whose
 name has no space are checked (a login or one word, most likely never filled in), which is also much faster; "Show every
 account" checks all. The proposed name follows the Crowd import rule (the Latin name, or the romanized Greek one when the
-two disagree). Tick the accounts to rename: the directory is read again on apply, only the account ids come from the
-browser, and each change is kept in `account_history`. Accounts not in the directory, or whose address several people
-share, are listed but never renamed.
+two disagree). The table shows the Latin, Greek and romanized names; the proposal is prefilled in an editable final name
+column (editing a name ticks its row). Tick the accounts to rename: the final names are taken from the form (trimmed,
+at most 200 characters, no control characters), and each change is kept in `account_history`. Accounts not in the
+directory, or whose address several people share, are listed but never renamed.
 
 ## REST API
 
