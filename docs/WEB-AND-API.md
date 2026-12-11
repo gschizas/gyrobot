@@ -85,6 +85,16 @@ rule), their account, team admin teams, sibling teams they may act on and their 
 the user in the session and renders the dashboard and links as that user, with a yellow banner and an Exit button.
 It is display only: pages and actions still run and are enforced as the real, logged-in admin.
 
+### Account names
+
+`/admin/account-names` (needs the rule `webapp.routers.account_names:manage`, global environment, access `run`)
+compares the names of the accounts with the directory (LDAP), matched by primary email. By default only accounts whose
+name has no space are checked (a login or one word, most likely never filled in), which is also much faster; "Show every
+account" checks all. The proposed name follows the Crowd import rule (the Latin name, or the romanized Greek one when the
+two disagree). Tick the accounts to rename: the directory is read again on apply, only the account ids come from the
+browser, and each change is kept in `account_history`. Accounts not in the directory, or whose address several people
+share, are listed but never renamed.
+
 ## REST API
 
 Interactive documentation is at `/docs`.
