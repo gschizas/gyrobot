@@ -59,6 +59,12 @@ class SiblingTest(unittest.TestCase):
     def test_other_parent_is_not_a_peer(self):
         self.assertFalse(self.covers(['org-a'], ['top-d']))
 
+    def test_peer_teams_lists_the_other_leaves(self):
+        a, b = siblings(('org',))
+        with a, b:
+            self.assertEqual(team_admin.peer_teams(['org-a']), ['org-c'])
+            self.assertEqual(team_admin.peer_teams(['org-b']), [])
+
     def test_unreadable_groups_fail_closed(self):
         with mock.patch('backend.teams.sibling_groups.group_names', side_effect=RuntimeError):
             self.assertFalse(team_admin.covers(['org-a'], ['org-c']))

@@ -60,6 +60,21 @@ def _sibling_scope(admin: list[str], teams: list[str]) -> list[str]:
         return []
 
 
+def peer_teams(admin: list[str]) -> list[str]:
+    """The leaf teams (other than their own) that a leaf admin team under a marked sibling group may also act on."""
+    try:
+        groups = sibling_groups.group_names()
+        everything = _all_teams()
+        own = {normalize(a) for a in admin
+               if sibling_groups.parent_of(a) in groups and sibling_groups.is_leaf(a, everything)}
+        parents = {sibling_groups.parent_of(a) for a in own}
+        return sorted(t for t in everything if sibling_groups.parent_of(t) in parents and t not in own
+                      and sibling_groups.is_leaf(t, everything))
+    except Exception as ex:
+        logger.warning(f"Could not list the sibling teams: {ex!r}")
+        return []
+
+
 def covers(admin: list[str], teams: list[str] | None) -> bool:
     """Whether every one of ``teams`` is an admin team or below one, or a leaf peer of a leaf admin team in a
     sibling group (false for no teams at all)."""
