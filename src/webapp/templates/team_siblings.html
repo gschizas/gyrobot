@@ -41,7 +41,7 @@ not marked never create peers, so unrelated teams stay apart.</p>
     <button type="submit">Add</button>
 </form>
 {% include "_bulk_grid.html" %}
-<script>attachTeamPicker(document.getElementById('sibling-team'), {multiple: true});</script>
+<script>attachTeamPicker(document.getElementById('sibling-team'), {multiple: true, groups: true});</script>
 {% else %}
 <p class="hint">Changing the groups needs the permission rule <code>webapp.routers.teams:manage</code>.</p>
 {% endif %}

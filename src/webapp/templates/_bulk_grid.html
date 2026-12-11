@@ -2,7 +2,7 @@
    attachGridPaste(tbody, columnOrder, addRow) and attachTeamPicker(container, options). Rows need
    `.team-input` inputs and `.browse-team` buttons for the picker. Options: `tree` (default: the page's
    `team_tree`; or a function returning one, evaluated each time the modal opens), `multiple` (tick several teams and confirm with Done; the default joins them with ", "),
-   `apply(values, input)` (custom handling of the chosen values). #}
+   `apply(values, input)` (custom handling of the chosen values), `groups` (nodes that are only the prefix of other teams can be picked too). #}
 <div id="team-tree-modal" class="modal-overlay" hidden>
     <div class="modal-box">
         <div class="modal-header">
@@ -91,10 +91,12 @@ function attachTeamPicker(tbody, options) {
         activeInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    function makeNode(node) {
+    function makeNode(node, isRoot) {
         const li = document.createElement('li');
         const row = document.createElement('div');
         row.className = 'tree-row';
+        // With `groups`, the nodes that are only a prefix of other teams can be picked too (not the tree's root)
+        const value = node.value || (options.groups && !isRoot ? node.label : null);
 
         const hasChildren = node.children && node.children.length > 0;
         let childrenUl = null;
@@ -112,18 +114,18 @@ function attachTeamPicker(tbody, options) {
 
         const label = document.createElement('span');
         label.textContent = node.label;
-        if (node.value) {
+        if (value) {
             label.className = 'tree-label tree-selectable';
             label.addEventListener('click', function () {
                 if (!activeInput) return;
                 if (options.multiple) {
-                    const index = chosen.indexOf(node.value);
-                    if (index >= 0) chosen.splice(index, 1); else chosen.push(node.value);
+                    const index = chosen.indexOf(value);
+                    if (index >= 0) chosen.splice(index, 1); else chosen.push(value);
                     label.classList.toggle('tree-selected-node', index < 0);
                     countLabel.textContent = chosen.length + ' selected';
                     return;
                 }
-                choose([node.value]);
+                choose([value]);
                 closeModal();
             });
         } else {
@@ -135,7 +137,7 @@ function attachTeamPicker(tbody, options) {
         if (hasChildren) {
             childrenUl = document.createElement('ul');
             childrenUl.className = 'tree-children';
-            node.children.forEach(function (child) { childrenUl.appendChild(makeNode(child)); });
+            node.children.forEach(function (child) { childrenUl.appendChild(makeNode(child, false)); });
             li.appendChild(childrenUl);
         }
         return li;
@@ -149,7 +151,7 @@ function attachTeamPicker(tbody, options) {
             treeContainer.textContent = 'No teams to choose from; type the names instead.';
             return;
         }
-        rootUl.appendChild(makeNode(treeData));
+        rootUl.appendChild(makeNode(treeData, true));
         treeContainer.innerHTML = '';
         treeContainer.appendChild(rootUl);
     }
