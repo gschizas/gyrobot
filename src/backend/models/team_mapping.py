@@ -48,6 +48,19 @@ class TeamMappingTarget(Base):
     position: Mapped[int] = mapped_column(Integer)
 
 
+class TeamSiblingGroup(Base):
+    """A canonical team whose leaf children are peers: the admin of one may request for the others
+    (see ``backend.team_admin``)."""
+    __tablename__ = 'team_sibling_groups'
+    __table_args__ = (
+        PrimaryKeyConstraint('team', name='team_sibling_groups_pkey'),
+    )
+
+    team: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class TeamMappingHistory(Base):
     """Audit trail of edits made through the web UI. The teams before and after are in ``targets`` (none before
     for a create, none after for a delete)."""
