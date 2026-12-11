@@ -2,6 +2,7 @@
 {% block title %}{{ 'New' if is_new else 'Edit' }} team mapping - {{ bot_name() }}{% endblock %}
 {% block content %}
 <h1>{{ 'New' if is_new else 'Edit' }} team mapping</h1>
+<p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
 {% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
 <form method="post" action="{{ request.url_for('teams_edit_submit') }}">
     <label>Resource</label>
@@ -25,7 +26,6 @@
     <div class="hint" id="picker-status"></div>
     <button type="submit">Save</button>
 </form>
-<p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
 {% include "_bulk_grid.html" %}
 {% if crowd_tree %}<div id="crowd-tree-data" data-tree='{{ crowd_tree | tojson }}' hidden></div>{% endif %}
 <script>

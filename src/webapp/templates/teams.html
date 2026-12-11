@@ -3,6 +3,10 @@
 {% block main_class %}wide{% endblock %}
 {% block content %}
 <h1>Canonical teams</h1>
+<p>{% if can_edit %}<a href="{{ request.url_for('teams_edit_form') }}">Add a mapping</a> &middot;
+{% endif %}<a href="{{ request.url_for('teams_history') }}">Change history</a> &middot;
+<a href="{{ request.url_for('siblings_page') }}">Sibling groups</a> &middot;
+<a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a></p>
 {% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
 {% if team_tree_error %}<div class="error">{{ team_tree_error }}</div>{% endif %}
 <p>The canonical team is the GitHub team slug. Each resource below shows the team a canonical team maps to there.
@@ -86,11 +90,7 @@ GitHub needs no mapping, since the canonical team is already its team.</p>
         {% endfor %}
     </tbody>
 </table>
-{% if can_edit %}<p><a href="{{ request.url_for('teams_edit_form') }}">Add a mapping</a> &middot;
-{% else %}<p class="hint">Changing the mapping needs the permission rule <code>webapp.routers.teams:manage</code>. &middot;
-{% endif %}<a href="{{ request.url_for('teams_history') }}">Change history</a> &middot;
-<a href="{{ request.url_for('siblings_page') }}">Sibling groups</a></p>
-<p><a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a></p>
+{% if not can_edit %}<p class="hint">Changing the mapping needs the permission rule <code>webapp.routers.teams:manage</code>.</p>{% endif %}
 <style>
     .warn { color: #9a6700; }
     .inline-check { display: inline; font-weight: normal; margin-left: 1rem; }

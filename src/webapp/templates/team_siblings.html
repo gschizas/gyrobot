@@ -2,6 +2,7 @@
 {% block title %}Sibling groups - {{ bot_name() }}{% endblock %}
 {% block content %}
 <h1>Sibling groups</h1>
+<p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
 {% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
 {% if team_tree_error %}<div class="error">{{ team_tree_error }}</div>{% endif %}
 <p>Mark a team here when the teams directly below it are peers. The admin of a team without sub-teams under a marked
@@ -45,5 +46,4 @@ not marked never create peers, so unrelated teams stay apart.</p>
 {% else %}
 <p class="hint">Changing the groups needs the permission rule <code>webapp.routers.teams:manage</code>.</p>
 {% endif %}
-<p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
 {% endblock %}

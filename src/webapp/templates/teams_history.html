@@ -3,6 +3,7 @@
 {% block main_class %}wide{% endblock %}
 {% block content %}
 <h1>Team mapping history</h1>
+<p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
 <table>
     <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Resource / canonical team</th><th>Before</th><th>After</th></tr></thead>
     <tbody>
@@ -20,5 +21,4 @@
     {% endfor %}
     </tbody>
 </table>
-<p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
 {% endblock %}
