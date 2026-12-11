@@ -49,6 +49,8 @@ Greyed-out entries are not available to you.</p>
      'task': 'Reports', 'system': 'People and teams', 'lifecycle': 'Overview'},
     {'key': None, 'url': request.url_for('teams_overview'), 'label': 'Canonical teams and their Crowd/JetBrains mapping',
      'task': 'Reports', 'system': 'People and teams', 'lifecycle': 'Overview'},
+    {'key': None, 'url': request.url_for('siblings_page'), 'label': 'Sibling groups (teams whose admins may act on peer teams)',
+     'task': 'Administration', 'system': 'People and teams', 'lifecycle': 'Administration'},
     {'key': 'webapp.routers.permissions:manage', 'url': request.url_for('list_rules'), 'label': 'Manage permission rules',
      'task': 'Administration', 'system': 'Administration', 'lifecycle': 'Administration'},
 ] %}
