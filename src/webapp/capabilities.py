@@ -74,8 +74,32 @@ def can(request: Request, key: str) -> bool:
     """Template helper: :func:`can_user` for the request's effective user, evaluated once per request and key."""
     cache = request.scope.setdefault('capabilities', {})
     if key not in cache:
-        cache[key] = can_user(effective_user(request), FORM_CAPABILITIES.get(key, key))
+        key_name = FORM_CAPABILITIES.get(key, key)
+        user = effective_user(request)
+        cache[key] = can_user(user, key_name) or _team_admin_can(user, key_name)
     return cache[key]
+
+
+def _web_ctx(user: str):
+    from types import SimpleNamespace
+    from backend.accounts.requester import WEB_CHANNEL
+    return SimpleNamespace(chat=SimpleNamespace(user_id=user, channel_name=WEB_CHANNEL))
+
+
+def _team_admin_can(user: Optional[str], key: str) -> bool:
+    """Whether ``user`` is a team admin and ``key`` is a team-scoped command whose rule exists and allows the
+    web UI channel: the runtime then lets them request it for their own teams, even when the rule does not list them."""
+    from backend import approval, team_admin
+    try:
+        function_name, access = resolve(key)
+        if not user or (function_name, access) not in approval.TEAM_SCOPED:
+            return False
+        rule = permissions.get_rule(function_name, permissions.GLOBAL_ENVIRONMENT, access)
+        return rule is not None and permissions.channel_allowed(rule['channels'], config.web_channel_name()) \
+            and bool(team_admin.admin_teams(_web_ctx(user)))
+    except Exception as ex:
+        logger.warning(f"Could not evaluate team admin access to {key}: {ex!r}")
+        return False
 
 
 def rule_match(rule: Optional[dict], user: str) -> str:
@@ -97,6 +121,8 @@ def user_rules(user: str) -> list[dict]:
     for function_name, access in sorted(permissions.KNOWN_RULES):
         rule = permissions.get_rule(function_name, permissions.GLOBAL_ENVIRONMENT, access)
         match = rule_match(rule, user)
-        rows.append({'function': function_name, 'access': access, 'allowed': match not in (
-            'no rule', 'channel not allowed', 'not listed'), 'why': match})
+        allowed = match not in ('no rule', 'channel not allowed', 'not listed')
+        if not allowed and match == 'not listed' and _team_admin_can(user, function_name):
+            allowed, match = True, 'team admin (own teams only)'
+        rows.append({'function': function_name, 'access': access, 'allowed': allowed, 'why': match})
     return rows

@@ -43,6 +43,7 @@ if 'DATABASE_URL' not in os.environ:
 # commands vs. who may approve them. These match the `access` column values
 # written by scripts/migrate_permissions.py.
 ACCESS_REQUEST = permissions.ACCESS_RUN
+TEAM_SCOPED: set[tuple[str, str]] = set()  # (function, access) of commands that team admins may request
 ACCESS_APPROVE = permissions.ACCESS_APPROVE
 
 # Sentinel function name for the approval queue's *own* commands
@@ -211,6 +212,8 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
                                  request_notice=request_notice, team_scope=team_scope)
 
     permissions.register_known(permissions.function_full_name(func), ACCESS_REQUEST)
+    if team_scope is not None:
+        TEAM_SCOPED.add((permissions.function_full_name(func), ACCESS_REQUEST))
 
     @functools.wraps(func)
     def wrapper(ctx: ExtendedContext, *args, **kwargs):

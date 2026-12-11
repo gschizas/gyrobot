@@ -29,6 +29,24 @@ class ViewAsTest(unittest.TestCase):
         self.assertEqual(effective_user(SimpleNamespace(session={'user': 'a', 'view_as': 'b'})), 'b')
         self.assertEqual(effective_user(SimpleNamespace(session={'user': 'a'})), 'a')
 
+    def test_team_admin_can_use_team_scoped_commands_not_listed_in_the_rule(self):
+        from unittest import mock
+        from backend import approval
+        from webapp import capabilities
+        name = 'commands.onboarding.github:onboard_github'
+        rule = {'users': ['alice'], 'channels': ['*'], 'extra': {}}
+        with mock.patch.object(approval, 'TEAM_SCOPED', {(name, approval.ACCESS_REQUEST)}), \
+                mock.patch.object(capabilities.permissions, 'KNOWN_RULES', {(name, approval.ACCESS_REQUEST)}), \
+                mock.patch.object(capabilities.permissions, 'get_rule', return_value=rule), \
+                mock.patch('backend.team_admin.admin_teams', return_value=['org-a']):
+            self.assertTrue(capabilities._team_admin_can('mag', name))
+            self.assertFalse(capabilities._team_admin_can('mag', 'commands.other:cmd'))
+        with mock.patch.object(approval, 'TEAM_SCOPED', {(name, approval.ACCESS_REQUEST)}), \
+                mock.patch.object(capabilities.permissions, 'KNOWN_RULES', {(name, approval.ACCESS_REQUEST)}), \
+                mock.patch.object(capabilities.permissions, 'get_rule', return_value=rule), \
+                mock.patch('backend.team_admin.admin_teams', return_value=[]):
+            self.assertFalse(capabilities._team_admin_can('mag', name))
+
 
 class MissingRulesTest(unittest.TestCase):
     def test_only_pairs_without_any_rule_are_missing(self):
