@@ -64,6 +64,12 @@ apply). Every team of the request must be one the person administers or below it
 the rules. Approving is not affected. A command opts in with `team_scope=` on `@requires_approval`
 (see `backend/team_admin.py`).
 
+**Sibling groups.** Teams on the web page `/onboarding/teams/siblings` (changing them needs the rule
+`webapp.routers.teams:manage`) are marked as groups of peers. The admin of a team without sub-teams directly under
+a marked team may also request for the other teams without sub-teams directly under it. Nothing is a group until
+marked, so unrelated teams (even under the same unmarked parent) stay apart. If the groups or the GitHub team list
+cannot be read, only the own teams and below count. Needs migration 0013 (`alembic upgrade head`).
+
 ## Writing a gated command
 
 ```python
