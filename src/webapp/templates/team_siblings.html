@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Sibling groups - {{ bot_name() }}{% endblock %}
+{% block content %}
+<h1>Sibling groups</h1>
+{% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
+{% if team_tree_error %}<div class="error">{{ team_tree_error }}</div>{% endif %}
+<p>Mark a team here when the teams directly below it are peers. The admin of a team without sub-teams under a marked
+team may then also request changes for the other teams without sub-teams under the same team. Teams that are
+not marked never create peers, so unrelated teams stay apart.</p>
+<table>
+    <thead><tr><th>Team</th><th>Marked by</th><th>Marked</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+        {% for g in groups %}
+        <tr>
+            <td>{{ g.team }}</td>
+            <td>{{ g.created_by }}</td>
+            <td class="nowrap">{{ g.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            {% if can_edit %}
+            <td>
+                <form method="post" action="{{ request.url_for('siblings_delete') }}" class="inline"
+                      onsubmit="return confirm('Remove this sibling group?');">
+                    <input type="hidden" name="team" value="{{ g.team }}">
+                    <button type="submit" class="remove-row">Remove</button>
+                </form>
+            </td>
+            {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ 4 if can_edit else 3 }}">No sibling groups: team admins can only act on their own teams.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% if can_edit %}
+<h2>Mark a team</h2>
+<form method="post" action="{{ request.url_for('siblings_add') }}">
+    <label for="team">Team <span class="hint">(comma separated; pick several with the tree)</span></label>
+    <div class="team-cell" id="sibling-team">
+        <input type="text" id="team" name="team" class="team-input" required autocomplete="off">
+        {% if team_tree %}<button type="button" class="browse-team" title="Browse teams">🌳</button>{% endif %}
+    </div>
+    <button type="submit">Add</button>
+</form>
+{% include "_bulk_grid.html" %}
+<script>attachTeamPicker(document.getElementById('sibling-team'), {multiple: true});</script>
+{% else %}
+<p class="hint">Changing the groups needs the permission rule <code>webapp.routers.teams:manage</code>.</p>
+{% endif %}
+<p><a href="{{ request.url_for('teams_overview') }}">&larr; Back to canonical teams</a></p>
+{% endblock %}

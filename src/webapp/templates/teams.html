@@ -88,7 +88,8 @@ GitHub needs no mapping, since the canonical team is already its team.</p>
 </table>
 {% if can_edit %}<p><a href="{{ request.url_for('teams_edit_form') }}">Add a mapping</a> &middot;
 {% else %}<p class="hint">Changing the mapping needs the permission rule <code>webapp.routers.teams:manage</code>. &middot;
-{% endif %}<a href="{{ request.url_for('teams_history') }}">Change history</a></p>
+{% endif %}<a href="{{ request.url_for('teams_history') }}">Change history</a> &middot;
+<a href="{{ request.url_for('siblings_page') }}">Sibling groups</a></p>
 <p><a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a></p>
 <style>
     .warn { color: #9a6700; }

@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from backend import permissions
-from backend.teams import team_mapping_admin
+from backend.teams import sibling_groups, team_mapping_admin
 from backend.integrations.crowd_api import CrowdApi
 from backend.integrations.jetbrains_api import JetBrainsApi
 from webapp.auth import current_user
@@ -154,6 +154,33 @@ async def teams_delete(request: Request, resource: str = Form(''), team: str = F
     except team_mapping_admin.MappingError as ex:
         _flash(request, str(ex), is_error=True)
     return RedirectResponse(request.url_for('teams_overview'), status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.get('/siblings', include_in_schema=False)
+async def siblings_page(request: Request, user: str = Depends(current_user)):
+    return templates.TemplateResponse(request, 'team_siblings.html', {
+        **await run_in_threadpool(_team_picker_context),
+        'user': user, 'flash': request.session.pop('flash', None), 'can_edit': can_user(user, MANAGE_FUNCTION),
+        'groups': await run_in_threadpool(sibling_groups.list_groups)})
+
+
+@router.post('/siblings/add', include_in_schema=False)
+async def siblings_add(request: Request, team: str = Form(''), user: str = Depends(manager)):
+    try:
+        added = await run_in_threadpool(sibling_groups.add_groups, _lines(team), user)
+        _flash(request, f"{added} sibling group(s) added.")
+        logger.info(f"{user} marked {team} as sibling group(s)")
+    except sibling_groups.SiblingGroupError as ex:
+        _flash(request, str(ex), is_error=True)
+    return RedirectResponse(request.url_for('siblings_page'), status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post('/siblings/delete', include_in_schema=False)
+async def siblings_delete(request: Request, team: str = Form(''), user: str = Depends(manager)):
+    removed = await run_in_threadpool(sibling_groups.remove_group, team)
+    _flash(request, 'Sibling group removed.' if removed else 'No such sibling group.', is_error=not removed)
+    logger.info(f"{user} unmarked {team} as a sibling group")
+    return RedirectResponse(request.url_for('siblings_page'), status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get('/history', include_in_schema=False)
