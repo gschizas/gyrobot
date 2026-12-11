@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}View as a user - {{ bot_name() }}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>View as a user</h1>
+<p><a href="{{ request.url_for('list_rules') }}">&larr; Back to permission rules</a></p>
+{% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
+<p class="hint">Shows what a user may do from the web UI, according to the permission rules. "View as" then shows the
+dashboard and its links as that user sees them. It changes only what is displayed: every action still runs, and is
+checked, as you.</p>
+<form method="get" action="{{ request.url_for('view_as_page') }}">
+    <label for="who">User <span class="hint">(LDAP login, Slack member id or API client id; type 2+ letters to search the directory)</span></label>
+    <input type="text" id="who" name="who" value="{{ who }}" list="who-list" autocomplete="off" required>
+    <datalist id="who-list"></datalist>
+    <button type="submit">Show</button>
+</form>
+{% if viewing %}
+<form method="post" action="{{ request.url_for('view_as_stop') }}">
+    <p>Currently viewing as <strong>{{ viewing }}</strong>. <button type="submit">Exit</button></p>
+</form>
+{% endif %}
+{% if who %}
+<h2>{{ who }}</h2>
+<p>
+    Groups: {% if groups %}{% for g in groups %}<code>@{{ g }}</code> {% endfor %}{% else %}<span class="hint">none</span>{% endif %}<br>
+    Email: {{ email or '-' }}{% if account %} &middot; main team: {{ account.team or '-' }}{% endif %}<br>
+    Teams: {{ person_teams | join(', ') or '-' }}<br>
+    Team admin of: {{ admin_teams | join(', ') or '-' }}{% if peer_teams %}<br>
+    Also for sibling teams: {{ peer_teams | join(', ') }}{% endif %}
+</p>
+<form method="post" action="{{ request.url_for('view_as_start') }}">
+    <input type="hidden" name="who" value="{{ who }}">
+    <button type="submit">View the web UI as {{ who }}</button>
+</form>
+<table>
+    <thead><tr><th>Function</th><th>Access</th><th>May use</th><th>Why</th></tr></thead>
+    <tbody>
+    {% for r in rules %}
+    <tr>
+        <td>{{ r.function }}</td>
+        <td>{{ r.access }}</td>
+        <td>{{ 'yes' if r.allowed else 'no' }}</td>
+        <td class="hint">{{ r.why }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+<script>
+(function () {
+    const input = document.getElementById('who');
+    const list = document.getElementById('who-list');
+    const url = "{{ request.url_for('list_rules') }}/options/ldap-users";
+    let timer = null;
+    input.addEventListener('input', function () {
+        clearTimeout(timer);
+        const q = input.value.trim();
+        if (q.length < 2) return;
+        timer = setTimeout(async function () {
+            try {
+                const response = await fetch(url + '?q=' + encodeURIComponent(q));
+                if (!response.ok) return;
+                const data = await response.json();
+                list.replaceChildren();
+                data.options.forEach(function (o) {
+                    const option = document.createElement('option');
+                    option.value = o.value;
+                    option.label = o.label;
+                    list.appendChild(option);
+                });
+            } catch (e) { /* typing the login still works */ }
+        }, 300);
+    });
+})();
+</script>
+{% endblock %}

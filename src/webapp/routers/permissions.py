@@ -20,7 +20,7 @@ from backend.people.ldap_directory import LdapDirectory
 from backend.people.slack_directory import SlackDirectory
 from webapp import config
 from webapp.auth import current_user
-from webapp.capabilities import MANAGE_FUNCTION, can_user, rule_allows
+from webapp.capabilities import MANAGE_FUNCTION, can_user, rule_allows, user_rules
 from webapp.templating import templates
 
 logger = logging.getLogger('webapp.routers.permissions')
@@ -181,6 +181,52 @@ def history(request: Request, function_name: Optional[str] = None, user: str = D
     return templates.TemplateResponse(request, 'permissions_history.html', {
         'user': user, 'entries': admin.list_history(function_name or None),
         'function_name': function_name})
+
+
+@router.get('/as', include_in_schema=False)
+def view_as_page(request: Request, who: str = '', user: str = Depends(manager)):
+    """What ``who`` may do and see: groups, the rules that let them in, and their team admin teams."""
+    who = who.strip().lower()
+    context = {'user': user, 'who': who, 'flash': request.session.pop('flash', None),
+               'viewing': request.session.get('view_as')}
+    if who:
+        context.update(_user_report(who))
+    return templates.TemplateResponse(request, 'permission_as.html', context)
+
+
+def _user_report(who: str) -> dict:
+    from types import SimpleNamespace
+    from backend import team_admin
+    from backend.accounts import storage
+    from backend.accounts.requester import WEB_CHANNEL, requester_email
+    ctx = SimpleNamespace(chat=SimpleNamespace(user_id=who, channel_name=WEB_CHANNEL))
+    groups = sorted(name for name in (admin_group['name'] for admin_group in admin.list_groups())
+                    if permissions.user_in_groups(who, [name]))
+    rules = user_rules(who)
+    email = requester_email(ctx)
+    account = storage.find_account_by_any_email(email) if email else None
+    admin_teams = team_admin.admin_teams(ctx)
+    return {'groups': groups, 'rules': rules, 'email': email, 'account': account, 'admin_teams': admin_teams,
+            'peer_teams': team_admin.peer_teams(admin_teams) if admin_teams else [],
+            'person_teams': storage.get_person_teams(account.id) if account else []}
+
+
+@router.post('/as/start', include_in_schema=False)
+def view_as_start(request: Request, who: str = Form(''), user: str = Depends(manager)):
+    who = who.strip().lower()
+    if not who:
+        _flash(request, "Give a user.", is_error=True)
+        return RedirectResponse(request.url_for('view_as_page'), status_code=status.HTTP_303_SEE_OTHER)
+    request.session['view_as'] = who
+    logger.info(f"{user} is viewing the web UI as {who}")
+    return RedirectResponse(request.url_for('dashboard'), status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post('/as/stop', include_in_schema=False)
+def view_as_stop(request: Request, user: str = Depends(manager)):
+    if who := request.session.pop('view_as', None):
+        logger.info(f"{user} stopped viewing the web UI as {who}")
+    return RedirectResponse(request.url_for('view_as_page'), status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get('/new', include_in_schema=False)

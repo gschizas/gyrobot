@@ -47,6 +47,8 @@
         .tree-label.tree-folder { color: #57606a; }
         .tree-label.tree-selectable { cursor: pointer; color: #0969da; }
         .tree-label.tree-selectable:hover { background: #ddf4ff; }
+        .view-as-banner { background: #fff8c5; border-bottom: 1px solid #d4a72c; padding: .4rem 1rem; }
+        .view-as-banner form { display: inline; margin-left: .5rem; }
         .tree-label.tree-selected-node { background: #2ea44f; color: #fff; }
         .tree-selected { margin-top: 0.4rem; font-size: 0.9rem; color: #57606a; }
         .bulk-row { border: 1px solid #d0d7de; border-radius: 6px; padding: 1rem; margin-bottom: 1rem; }
@@ -74,6 +76,12 @@
     </style>
 </head>
 <body>
+{% if request.session.get('view_as') %}
+<div class="view-as-banner">
+    Viewing as <strong>{{ request.session.get('view_as') }}</strong> (display only: actions still run as {{ user }}).
+    <form method="post" action="{{ request.url_for('view_as_stop') }}"><button type="submit">Exit</button></form>
+</div>
+{% endif %}
 <header>
     <a href="{{request.url_for('dashboard')}}"><img src="{{ request.url_for('static', path='logo.svg') }}" alt="Eurobank"><span>{{ bot_name() }} Onboarding</span></a>
     {% if user %}<span>{{ user }} &middot; <a href="{{request.url_for('logout')}}">Log out</a></span>{% endif %}

@@ -65,9 +65,38 @@ def required_permission(key: str) -> str:
     return f"Requires the permission rule {function_name} (access {access})"
 
 
+def effective_user(request: Request) -> str | None:
+    """The user the pages are shown for: the one an admin is viewing as (display only), else the logged-in one."""
+    return request.session.get('view_as') or session_user(request)
+
+
 def can(request: Request, key: str) -> bool:
-    """Template helper: :func:`can_user` for the request's user, evaluated once per request and key."""
+    """Template helper: :func:`can_user` for the request's effective user, evaluated once per request and key."""
     cache = request.scope.setdefault('capabilities', {})
     if key not in cache:
-        cache[key] = can_user(session_user(request), FORM_CAPABILITIES.get(key, key))
+        cache[key] = can_user(effective_user(request), FORM_CAPABILITIES.get(key, key))
     return cache[key]
+
+
+def rule_match(rule: Optional[dict], user: str) -> str:
+    """Why ``rule`` lets ``user`` act from the web UI, or what is missing: the matching entry (``*``, the user's
+    id or ``@group``), or 'no rule' / 'channel not allowed' / 'not listed'."""
+    if rule is None:
+        return 'no rule'
+    if not permissions.channel_allowed(rule['channels'], config.web_channel_name()):
+        return 'channel not allowed'
+    for entry in rule['users']:
+        if user_allowed(config.web_team_name(), user, [entry]):
+            return entry
+    return 'not listed'
+
+
+def user_rules(user: str) -> list[dict]:
+    """For every function that looks up a rule: whether ``user`` may use it from the web UI and why."""
+    rows = []
+    for function_name, access in sorted(permissions.KNOWN_RULES):
+        rule = permissions.get_rule(function_name, permissions.GLOBAL_ENVIRONMENT, access)
+        match = rule_match(rule, user)
+        rows.append({'function': function_name, 'access': access, 'allowed': match not in (
+            'no rule', 'channel not allowed', 'not listed'), 'why': match})
+    return rows

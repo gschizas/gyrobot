@@ -15,6 +15,21 @@ from webapp import main
 from webapp.routers import permissions as page
 
 
+class ViewAsTest(unittest.TestCase):
+    def test_rule_match_says_why(self):
+        from webapp.capabilities import rule_match
+        rule = {'users': ['alice'], 'channels': ['*'], 'extra': {}}
+        self.assertEqual(rule_match(rule, 'alice'), 'alice')
+        self.assertEqual(rule_match(rule, 'bob'), 'not listed')
+        self.assertEqual(rule_match(None, 'alice'), 'no rule')
+
+    def test_effective_user_prefers_view_as(self):
+        from types import SimpleNamespace
+        from webapp.capabilities import effective_user
+        self.assertEqual(effective_user(SimpleNamespace(session={'user': 'a', 'view_as': 'b'})), 'b')
+        self.assertEqual(effective_user(SimpleNamespace(session={'user': 'a'})), 'a')
+
+
 class MissingRulesTest(unittest.TestCase):
     def test_only_pairs_without_any_rule_are_missing(self):
         rules = [{'function_name': 'a:one', 'access': 'run'}, {'function_name': 'a:two', 'access': 'run'}]
@@ -82,6 +97,24 @@ class PickersTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ViewAsPageTest(PickersTest):
+    REPORT = {'groups': ['devs'], 'rules': [{'function': 'a:b', 'access': 'run', 'allowed': True, 'why': '*'}],
+              'email': 'x@y', 'account': None, 'admin_teams': ['org-a'], 'peer_teams': ['org-c'], 'person_teams': []}
+
+    def test_report_page(self):
+        with mock.patch.object(page, '_user_report', return_value=self.REPORT):
+            response = self.client.get('/admin/permissions/as?who=Alice')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('org-c', response.text)
+        self.assertIn('View the web UI as alice', response.text)
+
+    def test_start_and_stop_set_the_banner(self):
+        self.assertEqual(self.client.post('/admin/permissions/as/start', data={'who': 'Alice'}).status_code, 303)
+        self.assertIn('Viewing as <strong>alice</strong>', self.client.get('/onboarding').text)
+        self.client.post('/admin/permissions/as/stop')
+        self.assertNotIn('Viewing as', self.client.get('/onboarding').text)
 
 
 class GroupsPageTest(PickersTest):
