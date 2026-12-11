@@ -5,7 +5,7 @@
 <h1>Onboarding</h1>
 <p>Choose what to onboard/offboard a colleague for. Each request is queued for
 approval, exactly like the chat bot's <code>onboard</code>/<code>offboard</code> commands.
-Greyed-out entries are not available to you.</p>
+Greyed-out entries are not available to you. 🛡️ marks administration actions that affect all users, not just your own teams.</p>
 <link rel="stylesheet" href="{{ request.url_for('static', path='dashboard.css') }}">
 <div class="view-picker">
     <span id="view-label">Group by</span>
@@ -35,13 +35,13 @@ Greyed-out entries are not available to you.</p>
      'task': 'Change or remove', 'system': 'People and teams', 'lifecycle': 'Movers'},
     {'key': 'onboard_role', 'url': request.url_for('roles_page'), 'label': 'Roles of team members (filter by canonical team)',
      'task': 'Change or remove', 'system': 'People and teams', 'lifecycle': 'Movers'},
-    {'key': 'onboard_role_save', 'url': request.url_for('role_definitions_page'), 'label': 'Role definitions',
+    {'key': 'onboard_role_save', 'url': request.url_for('role_definitions_page'), 'label': '🛡️ Role definitions',
      'task': 'Administration', 'system': 'Administration', 'lifecycle': 'Movers'},
     {'key': 'offboard', 'url': request.url_for('onboarding_form', action='offboard'), 'label': forms['offboard'].title,
      'task': 'Change or remove', 'system': 'People and teams', 'lifecycle': 'Leavers'},
     {'key': None, 'url': request.url_for('slack_pending_page'), 'label': 'Slack accounts to deactivate',
      'task': 'Fix-ups', 'system': 'Slack', 'lifecycle': 'Leavers'},
-    {'key': 'github_set_email', 'url': request.url_for('missing_emails_form'), 'label': 'Fill in missing emails of GitHub members',
+    {'key': 'github_set_email', 'url': request.url_for('missing_emails_form'), 'label': '🛡️ Fill in missing emails of GitHub members',
      'task': 'Fix-ups', 'system': 'GitHub', 'lifecycle': 'Data quality'},
     {'key': None, 'url': request.url_for('slack_unlinked_form'), 'label': 'Slack members without an account',
      'task': 'Fix-ups', 'system': 'Slack', 'lifecycle': 'Data quality'},
@@ -49,9 +49,9 @@ Greyed-out entries are not available to you.</p>
      'task': 'Reports', 'system': 'People and teams', 'lifecycle': 'Overview'},
     {'key': None, 'url': request.url_for('teams_overview'), 'label': 'Canonical teams and their Crowd/JetBrains mapping',
      'task': 'Reports', 'system': 'People and teams', 'lifecycle': 'Overview'},
-    {'key': None, 'url': request.url_for('siblings_page'), 'label': 'Sibling groups (teams whose admins may act on peer teams)',
+    {'key': None, 'url': request.url_for('siblings_page'), 'label': '🛡️ Sibling groups (teams whose admins may act on peer teams)',
      'task': 'Administration', 'system': 'People and teams', 'lifecycle': 'Administration'},
-    {'key': 'webapp.routers.permissions:manage', 'url': request.url_for('list_rules'), 'label': 'Manage permission rules',
+    {'key': 'webapp.routers.permissions:manage', 'url': request.url_for('list_rules'), 'label': '🛡️ Manage permission rules',
      'task': 'Administration', 'system': 'Administration', 'lifecycle': 'Administration'},
 ] %}
 <div id="dashboard" data-orders='{{ {
