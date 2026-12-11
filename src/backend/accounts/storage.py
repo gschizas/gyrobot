@@ -290,6 +290,13 @@ def list_accounts_with_provisions() -> List[tuple[Account, List[Provision]]]:
         return [(_to_account(a), by_account.get(a.id, [])) for a in accounts]
 
 
+def list_accounts() -> List[Account]:
+    """Every account, by name."""
+    with _session() as session:
+        rows = session.scalars(select(AccountRow).order_by(func.lower(AccountRow.name), AccountRow.primary_email))
+        return [_to_account(a) for a in rows]
+
+
 def get_provisions(resource: str) -> List[Provision]:
     """All provisions of a resource, whatever their status."""
     return _provisions(ProvisionRow.resource == resource)

@@ -145,6 +145,16 @@ class LdapDirectory:
         address = escape_filter_chars(f"{query}@{self.settings.ldap.mail_domain}")
         return self._search(f"(&(objectclass=person)(mail={address}))")
 
+    def find_people_by_emails(self, emails: list[str], chunk: int = 40) -> dict[str, list[Person]]:
+        """People per (lowercase) email address, looked up in batches; addresses nobody has are absent."""
+        found: dict[str, list[Person]] = {}
+        wanted = list(dict.fromkeys(e.strip().lower() for e in emails if e and e.strip()))
+        for start in range(0, len(wanted), chunk):
+            clauses = ''.join(f"(mail={escape_filter_chars(e)})" for e in wanted[start:start + chunk])
+            for person in self._search(f"(&(objectclass=person)(|{clauses}))"):
+                found.setdefault(person.mail, []).append(person)
+        return found
+
     def search_people(self, query: str, limit: int = 20) -> list[Person]:
         """People whose login, name or email starts with ``query`` (for typeahead pickers)."""
         text = escape_filter_chars(query.strip())
