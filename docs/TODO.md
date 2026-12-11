@@ -377,6 +377,14 @@ Done for the commands that concern teams (per team, see [APPROVALS.md](APPROVALS
 `approvals list`/`cancel` treat team admins, and the commands without a team (`role-save`, `azdo link`,
 `slack unlink`, `github cancel`, `github set-email`).
 
+## Consistent handling of long tables
+
+Long tables are handled differently from page to page (`/onboarding/slack/unlinked`, `/onboarding/github/missing-emails`,
+users, reinvite, roles, the account names page and its "Not compared" list). All of them should get the same handling:
+client-side paging, a filter per column (`TableFilter`), sorting, state kept in the URL, and only the changed or ticked
+rows sent on submit (as one JSON field), so Starlette's limit of 1000 form fields is never reached. Ideally one shared
+script/macro instead of a copy per page.
+
 ## Several teams per person
 
 Preliminary check and options (primary plus extra teams recommended): [TODO-multiple-teams.md](TODO-multiple-teams.md).
