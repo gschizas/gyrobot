@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Account names - {{ bot_name() }}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Account names</h1>
+<p><a href="{{ request.url_for('dashboard') }}">&larr; Back to the dashboard</a></p>
+{% if flash %}<div class="{{ 'error' if flash.is_error else 'message' }}">{{ flash.text }}</div>{% endif %}
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<p>Accounts whose name differs from the directory (LDAP), matched by primary email. The proposed name is the Latin
+name, or the romanized Greek one when the two disagree (the same rule as the Crowd import). Tick the accounts to
+rename; the directory is read again when you apply, and each change is kept in the account history.</p>
+<p>
+    {% if all %}Showing every account. <a href="{{ request.url_for('names_page') }}">Only accounts whose name has no space</a> (faster)
+    {% else %}Showing only accounts whose name has no space (a login or one word). <a href="{{ request.url_for('names_page') }}?all=true">Show every account</a> (slower){% endif %}
+</p>
+<p class="hint">{{ report.differs | length }} differ &middot; {{ report.same }} already match &middot;
+{{ report.missing | length }} not in the directory &middot; {{ report.ambiguous | length }} ambiguous (several
+people have the address).</p>
+{% if report.differs %}
+<form method="post" action="{{ request.url_for('names_apply') }}" id="rename-form">
+    <table>
+        <thead><tr>
+            <th><input type="checkbox" id="select-all" title="Select all"></th>
+            <th>Email</th><th>Current name</th><th>Directory name</th>
+        </tr></thead>
+        <tbody>
+        {% for row in report.differs %}
+        <tr>
+            <td><input type="checkbox" name="account" value="{{ row.id }}" class="pick"></td>
+            <td>{{ row.email }}</td>
+            <td>{{ row.current or '-' }}</td>
+            <td>{{ row.proposed }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <button type="submit">Rename the selected accounts</button>
+</form>
+<script src="{{ request.url_for('static', path='account_names.js') }}"></script>
+{% else %}
+<p>No differences.</p>
+{% endif %}
+{% if report.missing or report.ambiguous %}
+<details>
+    <summary>Not compared ({{ report.missing | length + report.ambiguous | length }})</summary>
+    <table>
+        <thead><tr><th>Email</th><th>Name</th><th>Why</th></tr></thead>
+        <tbody>
+        {% for row in report.missing %}<tr><td>{{ row.email }}</td><td>{{ row.current or '-' }}</td><td>not in the directory</td></tr>{% endfor %}
+        {% for row in report.ambiguous %}<tr><td>{{ row.email }}</td><td>{{ row.current or '-' }}</td><td>several people</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</details>
+{% endif %}
+{% endblock %}

@@ -31,7 +31,7 @@ from webapp.auth import LoginRequired, login_redirect
 from webapp.bootstrap import ensure_commands_imported
 from webapp.config import session_secret
 from webapp.logging_setup import setup_logging
-from webapp.routers import api, odata, permissions, teams, web
+from webapp.routers import account_names, api, odata, permissions, teams, web
 
 setup_logging()
 
@@ -104,5 +104,6 @@ app.include_router(teams.router)  # before web.router, whose /onboarding/{action
 app.include_router(web.router)
 app.include_router(web.json_router)
 app.include_router(permissions.router)
+app.include_router(account_names.router)
 app.include_router(api.router)
 app.include_router(odata.router)
