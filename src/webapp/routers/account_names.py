@@ -1,8 +1,10 @@
 """Web UI page that compares the names of the accounts with the directory (LDAP) and renames the ones picked.
 
 Needs the permission rule :data:`MANAGE_FUNCTION` (global environment, access ``run``, web UI channel).
-The final name of each ticked account comes from the (editable) name field, validated by ``clean_name``.
+The final name of each ticked account comes from the (editable) name field, validated by ``clean_name``. The browser
+sends only the changed rows, as one JSON field (``changes``), so long tables stay under the form field limit.
 """
+import json
 import logging
 from uuid import UUID
 
@@ -52,13 +54,16 @@ async def names_page(request: Request, all: bool = False, user: str = Depends(ma
 @router.post('', include_in_schema=False)
 async def names_apply(request: Request, user: str = Depends(manager)):
     ids = {}
-    form = await request.form()
-    for value in form.getlist('account'):
-        try:
-            account_id = UUID(str(value))
-        except ValueError:
-            continue
-        ids[account_id] = str(form.get(f'name_{account_id}') or '')
+    try:
+        changes = json.loads(str((await request.form()).get('changes') or '{}'))
+    except ValueError:
+        changes = None
+    if isinstance(changes, dict):
+        for key, value in changes.items():
+            try:
+                ids[UUID(str(key))] = str(value or '')
+            except ValueError:
+                continue
     if not ids:
         request.session['flash'] = {'text': 'Nothing selected.', 'is_error': True}
     else:

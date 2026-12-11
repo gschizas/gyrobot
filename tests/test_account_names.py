@@ -69,5 +69,40 @@ class BuildReportTest(unittest.TestCase):
         ldap.find_people_by_emails.assert_called_once_with(['jdoe@example.com', 'blank@example.com'])
 
 
+class ApplyEndpointTest(unittest.TestCase):
+    def setUp(self):
+        import os
+        os.environ.setdefault('WEBAPP_SESSION_SECRET', 'test-secret')
+        os.environ.setdefault('DATABASE_URL', 'postgresql://u:p@localhost/x')
+        from unittest import mock
+        from fastapi.testclient import TestClient
+        from webapp import main
+        from webapp.routers import account_names as router
+        self.router = router
+        self.client = TestClient(main.app, base_url='http://localhost', follow_redirects=False)
+        with mock.patch('webapp.routers.web.ldap_authenticate', return_value='bob'):
+            self.client.post('/login', data={'username': 'bob', 'password': 'x'})
+        patch = mock.patch.object(router, 'can_user', return_value=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def post(self, changes):
+        from unittest import mock
+        with mock.patch.object(self.router.account_names, 'apply_names', return_value=([], [])) as apply:
+            response = self.client.post('/admin/account-names', data={'changes': changes})
+        self.assertEqual(response.status_code, 303)
+        return apply
+
+    def test_only_valid_ids_are_applied(self):
+        import json
+        good = uuid4()
+        apply = self.post(json.dumps({str(good): 'Jane Doe', 'not-an-id': 'x'}))
+        apply.assert_called_once_with({good: 'Jane Doe'})
+
+    def test_invalid_json_applies_nothing(self):
+        self.post('{bad').assert_not_called()
+        self.post('[1]').assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()
