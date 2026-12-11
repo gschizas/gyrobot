@@ -1,0 +1,57 @@
+import unittest
+from types import SimpleNamespace
+from uuid import uuid4
+
+from backend.people.account_names import compare, directory_name
+from backend.people.ldap_directory import Person
+
+
+def person(first, last, mail, greek_first='', greek_last=''):
+    return Person(cn=f"{first} {last}", login='x', mail=mail, first_name=first, last_name=last,
+                  greek_first_name=greek_first, greek_last_name=greek_last)
+
+
+def account(name, email):
+    return SimpleNamespace(id=uuid4(), name=name, primary_email=email)
+
+
+class CompareTest(unittest.TestCase):
+    def test_sorts_accounts_by_what_the_directory_says(self):
+        same, differs = account('Jane Doe', 'jane@example.com'), account('J. Doe', 'jd@example.com')
+        gone, twice = account('Gone', 'gone@example.com'), account('Dup', 'dup@example.com')
+        people = {'jane@example.com': [person('Jane', 'Doe', 'jane@example.com')],
+                  'jd@example.com': [person('Jane', 'Doe', 'jd@example.com')],
+                  'dup@example.com': [person('A', 'B', 'dup@example.com'), person('C', 'D', 'dup@example.com')]}
+        result = compare([same, differs, gone, twice], people)
+        self.assertEqual(result['same'], 1)
+        self.assertEqual([(r['email'], r['proposed']) for r in result['differs']], [('jd@example.com', 'Jane Doe')])
+        self.assertEqual([r['email'] for r in result['missing']], ['gone@example.com'])
+        self.assertEqual([r['email'] for r in result['ambiguous']], ['dup@example.com'])
+
+    def test_extra_whitespace_is_not_a_difference(self):
+        result = compare([account(' Jane  Doe ', 'jane@example.com')],
+                         {'jane@example.com': [person('Jane', 'Doe', 'jane@example.com')]})
+        self.assertEqual(result['differs'], [])
+        self.assertEqual(result['same'], 1)
+
+    def test_romanized_greek_name_wins_when_the_latin_one_disagrees(self):
+        wrong = person('Wrong', 'Name', 'g@example.com', 'Γιώργος', 'Παπαδόπουλος')
+        self.assertTrue(wrong.name_mismatch)
+        self.assertEqual(directory_name(wrong), f"{wrong.expected_first_name} {wrong.expected_last_name}")
+
+
+class BuildReportTest(unittest.TestCase):
+    def test_only_unspaced_looks_up_just_the_accounts_without_a_space_in_the_name(self):
+        from unittest import mock
+        accounts = [account('jdoe', 'jdoe@example.com'), account('Jane Doe', 'jane@example.com'),
+                    account(None, 'blank@example.com')]
+        ldap = mock.Mock()
+        ldap.find_people_by_emails.return_value = {}
+        with mock.patch('backend.people.account_names.storage.list_accounts', return_value=accounts):
+            from backend.people.account_names import build_report
+            build_report(ldap, only_unspaced=True)
+        ldap.find_people_by_emails.assert_called_once_with(['jdoe@example.com', 'blank@example.com'])
+
+
+if __name__ == '__main__':
+    unittest.main()

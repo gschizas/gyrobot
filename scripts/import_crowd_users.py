@@ -25,6 +25,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'src'))
 
 from backend.cli import gyrobot_env  # noqa: E402
 from backend.integrations.crowd_api import CrowdApi, epoch_ms_to_iso  # noqa: E402
+from backend.people.account_names import directory_name  # noqa: E402
 from backend.people.ldap_directory import LdapDirectory  # noqa: E402
 from backend.teams.names import title_case  # noqa: E402
 
@@ -32,9 +33,7 @@ from backend.teams.names import title_case  # noqa: E402
 def account_name(person, crowd_user: dict) -> str:
     """The display name for a new account."""
     if person:
-        if person.name_mismatch and person.expected_first_name and person.expected_last_name:
-            return f"{person.expected_first_name} {person.expected_last_name}"
-        return person.display_name
+        return directory_name(person)
     return f"{title_case(crowd_user.get('first-name') or '')} {title_case(crowd_user.get('last-name') or '')}".strip()
 
 
