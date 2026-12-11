@@ -92,8 +92,10 @@ compares the names of the accounts with the directory (LDAP), matched by primary
 name has no space are checked (a login or one word, most likely never filled in), which is also much faster; "Show every
 account" checks all. The proposed name follows the Crowd import rule (the Latin name, or the romanized Greek one when the
 two disagree). The table shows the Latin, Greek and romanized names; the proposal is prefilled in an editable final name
-column (editing a name ticks its row). Tick the accounts to rename: the final names are taken from the form (trimmed,
-at most 200 characters, no control characters), and each change is kept in `account_history`. Accounts not in the
+column (editing a name ticks its row). The table has paging, a filter per column and sorting; "select all" ticks every
+row matching the filters, on all pages. Only the ticked rows are sent, as one JSON field, so long lists do not hit the
+form field limit. The final names are validated (trimmed, at most 200 characters, no control characters), and each
+change is kept in `account_history`. Accounts not in the
 directory, or whose address several people share, are listed but never renamed.
 
 ## REST API
