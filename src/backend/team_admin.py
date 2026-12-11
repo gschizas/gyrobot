@@ -7,10 +7,12 @@ permission rule does not list them (the rule's channels still apply). A command 
 concern teams (those stay with the permission rules).
 """
 import logging
+import time
 from collections.abc import Callable
 
 from backend.accounts import storage
 from backend.accounts.requester import requester_email
+from backend.teams import sibling_groups
 from backend.teams.team_mapping import is_under, normalize
 
 logger = logging.getLogger(__name__)
@@ -29,9 +31,42 @@ def admin_teams(ctx) -> list[str]:
         return []
 
 
+_TEAM_CACHE_SECONDS = 300
+_all_teams_cache: tuple[float, set[str]] | None = None
+
+
+def _all_teams() -> set[str]:
+    global _all_teams_cache
+    if _all_teams_cache is None or time.monotonic() - _all_teams_cache[0] > _TEAM_CACHE_SECONDS:
+        from backend.integrations.github_api import GitHubApi
+        _all_teams_cache = (time.monotonic(), {normalize(t['slug']) for t in GitHubApi().get_ent_teams()})
+    return _all_teams_cache[1]
+
+
+def _sibling_scope(admin: list[str], teams: list[str]) -> list[str]:
+    """The teams of ``teams`` that are leaf peers of a leaf admin team under a marked sibling group. Nothing
+    when the groups or the team list cannot be read (only the own teams and below then count)."""
+    try:
+        groups = sibling_groups.group_names()
+        if not groups:
+            return []
+        everything = _all_teams()
+        own = {sibling_groups.parent_of(a) for a in admin
+               if sibling_groups.parent_of(a) in groups and sibling_groups.is_leaf(a, everything)}
+        return [t for t in teams if sibling_groups.parent_of(t) in own and normalize(t) in everything
+                and sibling_groups.is_leaf(t, everything)]
+    except Exception as ex:
+        logger.warning(f"Could not check the sibling groups: {ex!r}")
+        return []
+
+
 def covers(admin: list[str], teams: list[str] | None) -> bool:
-    """Whether every one of ``teams`` is an admin team or below one (false for no teams at all)."""
-    return bool(admin and teams) and all(any(is_under(team, root) for root in admin) for team in teams)
+    """Whether every one of ``teams`` is an admin team or below one, or a leaf peer of a leaf admin team in a
+    sibling group (false for no teams at all)."""
+    if not (admin and teams):
+        return False
+    rest = [team for team in teams if not any(is_under(team, root) for root in admin)]
+    return not rest or set(rest) <= set(_sibling_scope(admin, rest))
 
 
 def teams_of(*keys: str) -> TeamScope:
