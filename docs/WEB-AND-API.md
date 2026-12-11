@@ -77,6 +77,14 @@ Every route of the web routers requires a login by default: `webapp/auth.py` pro
 anonymous request. The dashboard greys out the actions you have no permission rule for, and hides the administration
 links (`webapp/capabilities.py` reuses the real rules); this is only a hint, the commands and pages still enforce.
 
+### Viewing another user's permissions
+
+`/admin/permissions/as` (link on the permissions page; needs the `webapp.routers.permissions:manage` rule) reports
+what a given user may do: their groups, every known rule with allowed/denied and why (matching entry, channel, no
+rule), their account, team admin teams, sibling teams they may act on and their teams. "View the web UI as X" stores
+the user in the session and renders the dashboard and links as that user, with a yellow banner and an Exit button.
+It is display only: pages and actions still run and are enforced as the real, logged-in admin.
+
 ## REST API
 
 Interactive documentation is at `/docs`.
