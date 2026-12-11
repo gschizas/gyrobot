@@ -88,10 +88,12 @@ It is display only: pages and actions still run and are enforced as the real, lo
 ### Account names
 
 `/admin/account-names` (needs the rule `webapp.routers.account_names:manage`, global environment, access `run`)
-compares the names of the accounts with the directory (LDAP), matched by primary email. By default only accounts whose
-name has no space are checked (a login or one word, most likely never filled in), which is also much faster; "Show every
-account" checks all. The proposed name follows the Crowd import rule (the Latin name, or the romanized Greek one when the
-two disagree). The table shows the Latin, Greek and romanized names; the proposal is prefilled in an editable final name
+compares the names of the accounts with the directory (LDAP), matched by primary email. A selector of buttons chooses
+what is listed: **No space** (default: names that are a login or one word, most likely never filled in; also much
+faster), **Differing** (every account whose name differs from the proposal), **Everyone** (all accounts, even the ones
+that match), **Latin mismatch** (name differs from the Latin directory name) and **Greek mismatch** (name differs from
+the romanized Greek one). The proposed name follows the Crowd import rule (the Latin name, or the romanized Greek one
+when the two disagree). The table shows the Latin, Greek and romanized names; the proposal is prefilled in an editable final name
 column (editing a name ticks its row). The table has paging, a filter per column and sorting; "select all" ticks every
 row matching the filters, on all pages. Only the ticked rows are sent, as one JSON field, so long lists do not hit the
 form field limit. The final names are validated (trimmed, at most 200 characters, no control characters), and each
