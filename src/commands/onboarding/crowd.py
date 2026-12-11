@@ -24,7 +24,8 @@ if 'DATABASE_URL' not in os.environ:
 def _crowd_summary(params: dict) -> str:
     extra = f" (+ groups {', '.join(params['group'])})" if params.get('group') else ''
     name = f" ({params['given_name']} {params['surname']})" if params.get('given_name') and params.get('surname') else ''
-    return f"onboard {params['user']}{name} to Crowd, canonical team {params['team']}{extra}"
+    kind = 'canonical team' if resolve_teams('crowd', params['team']) else 'Crowd group'
+    return f"onboard {params['user']}{name} to Crowd, {kind} {params['team']}{extra}"
 
 
 def _crowd_validate(params: dict, ctx: ExtendedContext) -> str | None:
@@ -93,10 +94,13 @@ def onboard_crowd(ctx: ExtendedContext, user: str, team: str, group: tuple, give
     message = PROVIDERS['crowd'].provision(ctx, account_obj)
 
     data = account_obj.provision_data
-    account = get_or_create_account(primary_email=data['email'], name=display_name, team=team)
+    # A Crowd group picked directly is not a canonical team, so it must not become the person's team
+    canonical = team if resolve_teams('crowd', team) else None
+    account = get_or_create_account(primary_email=data['email'], name=display_name, team=canonical)
     refresh_manager(account)
     set_provision_status(account.id, 'crowd', 'active', data)
-    set_membership(account.id, team, None)
+    if canonical:
+        set_membership(account.id, canonical, None)
     note_onboarding(ctx, 'crowd', RESOURCE_LABELS['crowd'], message, data['email'], account.name)
 
     ctx.chat.send_table(title=f'Onboarded {display_name}', table=[{'Resource': RESOURCE_LABELS['crowd'], 'Result': message}])
