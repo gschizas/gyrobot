@@ -108,6 +108,41 @@ class SecurityCheckTest(unittest.TestCase):
         self.assertFalse(result)
 
 
+class ValidateRewriteTest(unittest.TestCase):
+    def request(self, requested_team):
+        """A team admin of 'org-a' requests a command whose validation swaps the team for another name."""
+        def validate(params, ctx):
+            params['team'] = 'license-team'  # as the JetBrains validation does
+            return None
+
+        def body(ctx, team):
+            pass
+
+        wrapper = approval.requires_approval(body, summarize=lambda p: 'x', validate=validate,
+                                             team_scope=team_admin.teams_of('team'))
+        ctx, sent = make_ctx()
+        ctx.chat.team_id = ctx.chat.channel_id = 'T'
+        ctx.params = {'team': requested_team}
+        with mock.patch.object(approval, 'security_check', side_effect=lambda c, *a: c.obj.update(
+                team_admin_teams=['org-a']) or True), \
+                mock.patch.object(approval, 'enqueue', return_value=7) as enqueue, \
+                mock.patch.object(approval, 'requester_email', return_value=None), \
+                mock.patch.object(approval, '_notify_channel', return_value=None), \
+                mock.patch.object(approval, '_requester_name', return_value='bob'):
+            wrapper(ctx)
+        return enqueue, sent
+
+    def test_scope_uses_the_team_as_requested(self):
+        enqueue, _ = self.request('org-a')
+        enqueue.assert_called_once()
+        self.assertEqual(enqueue.call_args.kwargs['params'], {'team': 'license-team'})
+
+    def test_other_team_is_still_refused(self):
+        enqueue, sent = self.request('org-b')
+        enqueue.assert_not_called()
+        self.assertIn('own teams', sent[0])
+
+
 class OffboardOnlyTest(unittest.TestCase):
     def test_summary_lists_chosen_resources(self):
         from commands.onboarding import _offboard_resources, _offboard_summary

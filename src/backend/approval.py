@@ -225,13 +225,16 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
             return
 
         params = dict(ctx.params)
+        # Taken before validation, which may replace a team with its resource's own name (e.g. the JetBrains team
+        # holding the licenses of a canonical team and its siblings)
+        requested_teams = team_scope(params) if team_scope else None
 
         if validate is not None and (error := validate(params, ctx)):
             ctx.chat.send_text(error, is_error=True)
             return
 
         if admin := ctx.obj.pop('team_admin_teams', None):
-            if not team_admin.covers(admin, team_scope(params)):
+            if not team_admin.covers(admin, requested_teams):
                 ctx.chat.send_text(f"You don't have permission to request {command_name}: team admins may only "
                                    f"request it for their own teams ({', '.join(admin)}) and the teams below.",
                                    is_error=True)
