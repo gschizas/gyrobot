@@ -27,6 +27,8 @@ from backend.accounts.storage import LIVE_STATUSES, find_account_by_any_email, f
 from backend.integrations.crowd_api import CrowdApi
 from backend.integrations.crowd_config import load_settings as load_crowd_settings
 from backend.people.crowd_accounts import unlinked_users as unlinked_crowd_users
+from backend.people.jetbrains_accounts import holders as jetbrains_holders
+from backend.people.jetbrains_accounts import unlinked_holders as unlinked_jetbrains_holders
 from backend.people.email_domains import allowed_email_domains, email_domain, is_allowed_email
 from backend.integrations.github_api import GitHubApi
 from backend.integrations.jetbrains_api import JetBrainsApi
@@ -730,6 +732,51 @@ async def crowd_unlinked_submit(request: Request):
                 channel_name=config.web_channel_name(), team_name=config.web_team_name())
         rows.append({'label': username, 'target': target, 'result': result})
     return templates.TemplateResponse(request, 'crowd_unlinked_result.html', {'user': user, 'rows': rows})
+
+
+_JETBRAINS_HOLDERS_TTL = 600
+_jetbrains_holders: dict = {'time': 0.0, 'holders': None}
+_jetbrains_holders_lock = threading.Lock()
+
+
+def _load_jetbrains_holders(refresh: bool) -> list[dict]:
+    """The people holding a JetBrains license, cached for 10 minutes per process (every license is listed)."""
+    with _jetbrains_holders_lock:
+        if (refresh or _jetbrains_holders['holders'] is None
+                or time.time() - _jetbrains_holders['time'] > _JETBRAINS_HOLDERS_TTL):
+            _jetbrains_holders['holders'] = jetbrains_holders(JetBrainsApi().get_licenses(assigned=True))
+            _jetbrains_holders['time'] = time.time()
+        return _jetbrains_holders['holders']
+
+
+@router.get('/onboarding/jetbrains/unlinked', include_in_schema=False)
+def jetbrains_unlinked_form(request: Request, refresh: bool = False):
+    holders, error = [], None
+    try:
+        holders = unlinked_jetbrains_holders(_load_jetbrains_holders(refresh))
+    except Exception as ex:
+        logger.warning(f"Failed to list the JetBrains licenses: {ex!r}")
+        error = f'Could not load the JetBrains licenses ({ex}).'
+    return templates.TemplateResponse(request, 'jetbrains_unlinked.html', {
+        'user': _current_user(request), 'holders': holders, 'error': error})
+
+
+@router.post('/onboarding/jetbrains/unlinked', include_in_schema=False)
+@batched_queue
+async def jetbrains_unlinked_submit(request: Request):
+    form_data = await request.form()
+    user = _current_user(request)
+    rows = []
+    for holder in dict.fromkeys(form_data.getlist('holder')):
+        target = (form_data.get(f'account_{holder}') or '').strip()
+        if not target:
+            result = CommandRunResult(False, 1, '', [], 'Pick the account to link this license to.')
+        else:
+            result = run_bot_command(
+                ['onboard', 'jetbrains', 'link', target, holder], user_id=user,
+                channel_name=config.web_channel_name(), team_name=config.web_team_name())
+        rows.append({'label': holder, 'target': target, 'result': result})
+    return templates.TemplateResponse(request, 'jetbrains_unlinked_result.html', {'user': user, 'rows': rows})
 
 
 @router.get('/onboarding/crowd/bulk', include_in_schema=False)
