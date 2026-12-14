@@ -5,6 +5,7 @@
     <title>{% block title %}{{ bot_name() }} Onboarding{% endblock %}</title>
     <script src="{{ request.url_for('static', path='tablefilter.js') }}"></script>
     <script src="{{ request.url_for('static', path='shiftselect.js') }}"></script>
+    <script src="{{ request.url_for('static', path='stream_submit.js') }}"></script>
     {% if user %}<script src="{{ request.url_for('static', path='emailsuggest.js') }}" data-url="{{ request.url_for('ldap_suggest') }}" defer></script>{% endif %}
     <style>
         body { font-family: Segoe UI, Arial, sans-serif; margin: 0; background: #f4f5f7; color: #1b1f23; }
@@ -53,6 +54,10 @@
         .tree-selected { margin-top: 0.4rem; font-size: 0.9rem; color: #57606a; }
         .bulk-row { border: 1px solid #d0d7de; border-radius: 6px; padding: 1rem; margin-bottom: 1rem; }
         .bulk-row h2 { font-size: 1rem; margin-bottom: 0.25rem; }
+        ul.bulk-results { list-style: none; padding: 0; }
+        ul.bulk-results > li { padding: 0.5rem 0; border-bottom: 1px solid #eaeef2; }
+        ul.bulk-results ul { margin: 0.2rem 0 0 1.6rem; padding: 0; color: #57606a; }
+        ul.bulk-results .line-error { color: #cf222e; }
         #bulk-table input[type=text], #bulk-table select { width: 100%; padding: 0.35rem; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
         #bulk-table th, #bulk-table td { padding: 0.35rem; }
         .team-cell { display: flex; align-items: center; gap: 0.35rem; }

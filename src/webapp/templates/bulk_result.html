@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} - Result{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p>{{ rows|length }} {{ count_label }}.</p>
+
+<ul class="bulk-results">
+    {% for row in rows %}
+    <li class="{{ 'ok' if row.ok else 'failed' }}">
+        <strong>{{ '\u2705' if row.ok else '\u274c' }} {{ row.title }}</strong>
+        {% if row.detail %}<span class="hint">{{ row.detail }}</span>{% endif %}
+        {% if row.lines %}
+        <ul>{% for line in row.lines %}<li{% if line.error %} class="line-error"{% endif %}>{{ line.text }}</li>{% endfor %}</ul>
+        {% endif %}
+    </li>
+    {% endfor %}
+</ul>
+
+<p>
+    <a href="{{ back }}">&larr; {{ back_label }}</a> |
+    <a href="{{ request.url_for('dashboard') }}">Back to onboarding</a>
+</p>
+{% endblock %}

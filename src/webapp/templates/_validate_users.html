@@ -166,7 +166,7 @@ function attachGithubUserValidation(form, url, beforeSubmit) {
         }
         if (!form.reportValidity()) return;
         if (beforeSubmit && beforeSubmit() === false) return;
-        HTMLFormElement.prototype.submit.call(form);
+        window.submitForm(form);
     });
 }
 </script>

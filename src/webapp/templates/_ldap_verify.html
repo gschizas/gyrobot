@@ -220,7 +220,7 @@ function attachLdapVerification(form, url, beforeSubmit, alreadyHas, options) {
         }
         if (!form.reportValidity()) return;
         if (beforeSubmit && beforeSubmit() === false) return;
-        HTMLFormElement.prototype.submit.call(form);
+        window.submitForm(form);
     });
 }
 </script>
