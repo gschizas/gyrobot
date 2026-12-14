@@ -243,9 +243,30 @@ def reload_permissions(request: Request):
 
 @router.get('/onboarding/users', include_in_schema=False)
 def users_page(request: Request):
-    people = [{'account': account, 'provisions': provisions} for account, provisions in
-              list_accounts_with_provisions()]
-    return templates.TemplateResponse(request, 'users.html', {'user': _current_user(request), 'people': people})
+    role_names = {r.key: r.display_name for r in list_roles(active_only=False)}
+    roles: dict = {}
+    for member in list_team_members():
+        if member['role_key']:
+            roles.setdefault(member['account_id'], []).append((member['team'], role_names.get(member['role_key'],
+                                                                                              member['role_key'])))
+    people = [{'account': account, 'provisions': provisions, 'roles': roles.get(account.id, [])}
+              for account, provisions in list_accounts_with_provisions()]
+    return templates.TemplateResponse(request, 'users.html', {
+        'user': _current_user(request), 'people': people, 'slack_url': _slack_workspace_url()})
+
+
+@functools.lru_cache(maxsize=1)
+def _slack_workspace_url_cached(bucket: int) -> str | None:
+    try:
+        return SlackDirectory().workspace_url()
+    except Exception as ex:
+        logger.warning(f"Could not get the Slack workspace address: {ex!r}")
+        return None
+
+
+def _slack_workspace_url() -> str | None:
+    """The Slack workspace address for profile links, looked up at most once an hour (``None`` if unavailable)."""
+    return _slack_workspace_url_cached(int(time.time() // 3600))
 
 
 ROLES_PAGE_SIZE = 100

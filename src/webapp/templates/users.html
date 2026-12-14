@@ -30,11 +30,14 @@
         <tr>
             <td>{{ p.account.name or '' }}</td>
             <td>{{ p.account.primary_email }}{% for e in p.account.metadata.get('additional_emails', []) %}<br><small>{{ e }}</small>{% endfor %}</td>
-            <td>{{ p.account.team or '' }}</td>
+            <td>{{ p.account.team or '' }}{% for team, role in p.roles %}<br><small>{% if team != p.account.team %}{{ team }}: {% endif %}{{ role }}</small>{% endfor %}</td>
             <td>
                 {% for pr in p.provisions %}
                 <div class="prov" data-resource="{{ pr.resource }}" data-status="{{ pr.status }}">
-                    <strong>{{ pr.resource }}</strong>: {{ pr.status }}{% if pr.data.get('username') %} ({{ pr.data.username }}){% endif %}
+                    <strong>{{ pr.resource }}</strong>: {{ pr.status }}
+                    {%- if pr.resource == 'github' and pr.data.get('username') %} (<a href="https://github.com/{{ pr.data.username }}" target="_blank" rel="noopener">{{ pr.data.username }}</a>)
+                    {%- elif pr.resource == 'slack' and pr.data.get('member_ids') %} ({% for m in pr.data.member_ids %}{% if slack_url %}<a href="{{ slack_url }}/team/{{ m }}" target="_blank" rel="noopener">{{ m }}</a>{% else %}{{ m }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})
+                    {%- elif pr.data.get('username') %} ({{ pr.data.username }}){% endif %}
                 </div>
                 {% else %}<em>none</em>{% endfor %}
             </td>
