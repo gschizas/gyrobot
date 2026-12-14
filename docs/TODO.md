@@ -217,6 +217,9 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
     Instead, each chat platform (Slack, Teams, Discord, Mattermost...) should own its markup: a formatting helper on
     `ChatWrapper`/`Conversation` (bold, code, link) used by the commands, and the web UI should render from the same
     neutral form rather than parsing Slack syntax.
+24. **Deep link to a JetBrains license (low priority)**: the users page shows the license ids as text, because the
+    JetBrains Licensing Console (`https://console.jetbrains.cloud/`) has no known deep link to one license or user.
+    Revisit if the console gets stable URLs (a license or a team page), and link from the id then.
 
 ## Per-instance configuration and data
 
