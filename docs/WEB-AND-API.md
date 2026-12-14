@@ -79,6 +79,16 @@ Every route of the web routers requires a login by default: `webapp/auth.py` pro
 anonymous request. The dashboard greys out the actions you have no permission rule for, and hides the administration
 links (`webapp/capabilities.py` reuses the real rules); this is only a hint, the commands and pages still enforce.
 
+### Bulk results
+
+The bulk forms (GitHub, Crowd, move, missing emails, reinvite, roles, and the Slack/Crowd/JetBrains link pages) queue
+one request per row, which can take a while. Their forms carry `data-stream`: `static/stream_submit.js` posts them
+with `fetch` and header `X-Stream: 1`, and `webapp/streaming.py` answers with one JSON line (NDJSON) per row as soon as
+it is queued, so the page shows a plain list that grows row by row (✅/❌, the details and what the command said).
+The approvers still get one notification and one email for the whole batch, sent after the last row. Without the
+header (no JavaScript) the same list is rendered at the end by `bulk_result.html`. Behind a reverse proxy, response
+buffering must be off for the streaming to show (the response sends `X-Accel-Buffering: no`).
+
 ### Viewing another user's permissions
 
 `/admin/permissions/as` (link on the permissions page; needs the `webapp.routers.permissions:manage` rule) reports
