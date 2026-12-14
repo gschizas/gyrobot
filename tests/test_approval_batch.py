@@ -92,6 +92,11 @@ class QueueBatchTest(unittest.TestCase):
         self.assertIn('2 new approval requests *#5-6*', header)
         self.assertIn('approvals approve 5-6', header)
 
+    def test_channel_table_lists_every_request(self):
+        batch = QueueBatch([queued(i, f'r{i}') for i in range(1, 41)])
+        self.assertEqual(len(batch.channel_rows()), 40)
+        self.assertNotIn('not listed', batch.channel_header())
+
     def test_announce_sends_a_table_or_falls_back_to_text(self):
         from backend import approval
         batch = QueueBatch([queued(5, 'one')])

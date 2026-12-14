@@ -166,14 +166,14 @@ class QueueBatch:
             return None
         ids = compress_ids(r.request_id for r in self.requests)
         spaced = compress_ids((r.request_id for r in self.requests), ' ')
-        more = f" ({len(self.requests) - MAX_LISTED} more not listed)" if len(self.requests) > MAX_LISTED else ''
         noun = 'request' if len(self.requests) == 1 else 'requests'
-        return (f":inbox_tray: {len(self.requests)} new approval {noun} *#{ids}*{more}. "
+        return (f":inbox_tray: {len(self.requests)} new approval {noun} *#{ids}*. "
                 f"Use `{self.requests[0].bot_name} approvals approve {spaced}` to approve.")
 
     def channel_rows(self) -> list[dict]:
+        """Every request; a long table becomes an Excel file in the chat platform's ``send_table``."""
         return [{'Request': f"#{r.request_id}", 'Summary': r.summary, 'Requested by': r.requester_name}
-                for r in self.requests[:MAX_LISTED]]
+                for r in self.requests]
 
     def channel_message(self) -> str | None:
         """The plain-text form of the notification, for when no table can be sent."""
