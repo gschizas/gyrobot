@@ -5,8 +5,10 @@ A bulk submit queues one approval request per row, which can take a while. When 
 been queued; otherwise the same rows are rendered at the end by ``bulk_result.html``.
 """
 import asyncio
+import html
 import json
 import logging
+import re
 import threading
 from typing import Callable, Iterable, Optional
 
@@ -24,8 +26,36 @@ logger = logging.getLogger('webapp.streaming')
 STREAM_HEADER = 'X-Stream'
 
 
+_MRKDWN = re.compile(
+    r'<(?P<url>https?://[^<>|\s]+)(?:\|(?P<label>[^<>]+))?>'
+    r'|`(?P<code>[^`\n]+)`'
+    r'|(?<![\w*])\*(?P<bold>(?=\S)[^*\n]+?(?<=\S))\*(?![\w*])'
+    r'|(?<![\w_])_(?P<italic>(?=\S)[^_\n]+?(?<=\S))_(?![\w_])')
+
+
+def mrkdwn_to_html(text: str) -> str:
+    """Slack mrkdwn (bold, italic, code, links) as safe HTML; everything else is escaped."""
+    def convert(m: re.Match) -> str:
+        if m['url']:
+            url = html.escape(m['url'])
+            return f'<a href="{url}" target="_blank" rel="noopener">{html.escape(m["label"] or m["url"])}</a>'
+        if m['code']:
+            return f'<code>{html.escape(m["code"])}</code>'
+        if m['bold']:
+            return f'<strong>{html.escape(m["bold"])}</strong>'
+        return f'<em>{html.escape(m["italic"])}</em>'
+
+    parts, pos = [], 0
+    for m in _MRKDWN.finditer(text):
+        parts.append(html.escape(text[pos:m.start()]))
+        parts.append(convert(m))
+        pos = m.end()
+    parts.append(html.escape(text[pos:]))
+    return ''.join(parts)
+
+
 def _line(text: str, error: bool = False) -> dict:
-    return {'text': text, 'error': error}
+    return {'text': text, 'html': mrkdwn_to_html(text), 'error': error}
 
 
 def result_lines(result: CommandRunResult) -> list[dict]:

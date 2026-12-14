@@ -20,6 +20,14 @@ def fake_run(args, **kwargs):
     return CommandRunResult(True, 0, '', [{'type': 'text', 'text': f'Queued {args[-1]}', 'is_error': False}])
 
 
+class MrkdwnTest(unittest.TestCase):
+    def test_converts_and_escapes(self):
+        html = streaming.mrkdwn_to_html('*#1234* `x` <https://a.test/?q=1&b=2|link> _it_ <script> snake_case_name')
+        self.assertEqual(
+            '<strong>#1234</strong> <code>x</code> <a href="https://a.test/?q=1&amp;b=2" target="_blank" '
+            'rel="noopener">link</a> <em>it</em> &lt;script&gt; snake_case_name', html)
+
+
 class BulkStreamTest(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(main.app, base_url='http://localhost', follow_redirects=False)
@@ -37,7 +45,7 @@ class BulkStreamTest(unittest.TestCase):
         rows = [json.loads(line) for line in response.text.splitlines()]
         self.assertEqual([r.get('title') for r in rows], ['a@x.test', 'bad@x.test', None])
         self.assertEqual([r.get('ok') for r in rows[:2]], [True, False])
-        self.assertEqual(rows[0]['lines'], [{'text': 'Queued a@x.test', 'error': False}])
+        self.assertEqual(rows[0]['lines'], [{'text': 'Queued a@x.test', 'html': 'Queued a@x.test', 'error': False}])
         self.assertEqual(rows[2], {'done': True, 'count': 2})
         flush.assert_not_called()  # nothing was really queued by the fake command
 

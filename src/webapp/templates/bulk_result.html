@@ -10,7 +10,7 @@
         <strong>{{ '\u2705' if row.ok else '\u274c' }} {{ row.title }}</strong>
         {% if row.detail %}<span class="hint">{{ row.detail }}</span>{% endif %}
         {% if row.lines %}
-        <ul>{% for line in row.lines %}<li{% if line.error %} class="line-error"{% endif %}>{{ line.text }}</li>{% endfor %}</ul>
+        <ul>{% for line in row.lines %}<li{% if line.error %} class="line-error"{% endif %}>{{ line.html|safe }}</li>{% endfor %}</ul>
         {% endif %}
     </li>
     {% endfor %}

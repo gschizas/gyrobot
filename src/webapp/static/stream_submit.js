@@ -18,7 +18,11 @@
         }
         if (row.lines && row.lines.length) {
             const lines = el('ul');
-            row.lines.forEach(line => lines.appendChild(el('li', line.error ? 'line-error' : '', line.text)));
+            row.lines.forEach(line => {
+                const li = el('li', line.error ? 'line-error' : '');
+                li.innerHTML = line.html;
+                lines.appendChild(li);
+            });
             item.appendChild(lines);
         }
         return item;
