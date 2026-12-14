@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from datetime import datetime
 
 
 def compress_ids(ids: Iterable[int], separator: str = ', ') -> str:
@@ -153,6 +154,26 @@ class QueuedRequest:
     requester_name: str
     bot_name: str
     notice: bool
+    command: str = ''
+    created_at: datetime = field(default_factory=datetime.now)
+
+    def as_row(self) -> dict:
+        """The same shape as a row of the ``approval_requests`` table, for :func:`request_table`."""
+        return {'id': self.request_id, 'created_at': self.created_at, 'requested_by_name': self.requester_name,
+                'command': self.command, 'summary': self.summary}
+
+
+def request_table(rows: Iterable[dict], with_status: bool = False) -> list[dict]:
+    """The table of approval requests shared by ``approvals list`` and the notify-channel notice; ``rows`` are
+    ``approval_requests`` rows (see :meth:`QueuedRequest.as_row`)."""
+    return [{
+        'ID': row['id'],
+        'When': row['created_at'].strftime('%Y-%m-%d %H:%M'),
+        **({'Status': row['status']} if with_status else {}),
+        'Requested by': row['requested_by_name'],
+        'Command': row['command'],
+        'Summary': row['summary'],
+    } for row in rows]
 
 
 @dataclass
@@ -172,8 +193,7 @@ class QueueBatch:
 
     def channel_rows(self) -> list[dict]:
         """Every request; a long table becomes an Excel file in the chat platform's ``send_table``."""
-        return [{'Request': f"#{r.request_id}", 'Summary': r.summary, 'Requested by': r.requester_name}
-                for r in self.requests]
+        return request_table(r.as_row() for r in self.requests)
 
     def channel_message(self) -> str | None:
         """The plain-text form of the notification, for when no table can be sent."""

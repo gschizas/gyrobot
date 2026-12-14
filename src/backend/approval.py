@@ -255,11 +255,11 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
         if notify_channel and collector is not None:
             collector.requests.append(QueuedRequest(
                 request_id, summary, params, requester, _requester_name(ctx) or requester or ctx.chat.user_id,
-                ctx.chat.bot_name, request_notice))
+                ctx.chat.bot_name, request_notice, command_name))
         elif notify_channel:
             announce_requests(notify_channel, QueueBatch([QueuedRequest(
                 request_id, summary, params, requester, _requester_name(ctx) or requester or ctx.chat.user_id,
-                ctx.chat.bot_name, request_notice)]))
+                ctx.chat.bot_name, request_notice, command_name)]))
             if request_notice:
                 _send_request_notice(ctx, params, requester)
         return None

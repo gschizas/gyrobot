@@ -88,7 +88,9 @@ class QueueBatchTest(unittest.TestCase):
         with queue_batch(lambda b: None) as batch:
             batch.requests.extend([queued(5, 'one'), queued(6, 'two')])
             rows, header = batch.channel_rows(), batch.channel_header()
-        self.assertEqual([(r['Request'], r['Summary']) for r in rows], [('#5', 'one'), ('#6', 'two')])
+        self.assertEqual([(r['ID'], r['Summary'], r['Requested by']) for r in rows],
+                         [(5, 'one', 'Ann'), (6, 'two', 'Ann')])
+        self.assertEqual(list(rows[0]), ['ID', 'When', 'Requested by', 'Command', 'Summary'])
         self.assertIn('2 new approval requests *#5-6*', header)
         self.assertIn('approvals approve 5-6', header)
 

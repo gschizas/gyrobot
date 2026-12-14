@@ -22,7 +22,7 @@ from backend.approval import (ACCESS_APPROVE, DIGEST_KEY, check_approval_securit
                               get, list_pending, set_decision, set_result,
                               _allow_self_approval, _notify_channel)
 from backend.accounts.identities import slack_aliases
-from backend.approval_batch import Batch, ResultTables, compress_ids
+from backend.approval_batch import Batch, ResultTables, compress_ids, request_table
 from backend.messaging.email_logging import send_email_log
 from backend.messaging.outcome_mail import send_digest
 from chat.chat_wrapper import Message
@@ -110,28 +110,13 @@ def list_approvals(ctx: ExtendedContext, ids: tuple):
             ctx.chat.send_text(f"Not found: *#{compress_ids(missing)}*.", is_error=True)
         if not rows:
             return
-        table = [{
-            'ID': row['id'],
-            'When': row['created_at'].strftime('%Y-%m-%d %H:%M'),
-            'Status': row['status'],
-            'Requested by': row['requested_by_name'],
-            'Command': row['command'],
-            'Summary': row['summary'],
-        } for row in rows]
-        ctx.chat.send_table(title='Approval requests', table=table)
+        ctx.chat.send_table(title='Approval requests', table=request_table(rows, with_status=True))
         return
     pending = list_pending()
     if not pending:
         ctx.chat.send_text("No pending approval requests.")
         return
-    table = [{
-        'ID': row['id'],
-        'When': row['created_at'].strftime('%Y-%m-%d %H:%M'),
-        'Requested by': row['requested_by_name'],
-        'Command': row['command'],
-        'Summary': row['summary'],
-    } for row in pending]
-    ctx.chat.send_table(title='Pending approvals', table=table)
+    ctx.chat.send_table(title='Pending approvals', table=request_table(pending))
 
 
 @approvals.command('show')
