@@ -25,6 +25,7 @@ from backend.accounts.storage import LIVE_STATUSES, find_account_by_any_email, f
 from backend.integrations.crowd_api import CrowdApi
 from backend.integrations.crowd_config import load_settings as load_crowd_settings
 from backend.people.crowd_accounts import unlinked_users as unlinked_crowd_users
+from backend.people.jetbrains_accounts import account_license_ids
 from backend.people.jetbrains_accounts import holders as jetbrains_holders
 from backend.people.jetbrains_accounts import unlinked_holders as unlinked_jetbrains_holders
 from backend.people.email_domains import allowed_email_domains, email_domain, is_allowed_email
@@ -244,8 +245,21 @@ def users_page(request: Request):
         if member['role_key']:
             roles.setdefault(member['account_id'], []).append((member['team'], role_names.get(member['role_key'],
                                                                                               member['role_key'])))
-    people = [{'account': account, 'provisions': provisions, 'roles': roles.get(account.id, [])}
-              for account, provisions in list_accounts_with_provisions()]
+    accounts = list_accounts_with_provisions()
+    holder_rows = None
+    if any(pr.resource == 'jetbrains' for _, provisions in accounts for pr in provisions):
+        try:
+            holder_rows = _load_jetbrains_holders(False)
+        except Exception as ex:
+            logger.info(f"No live JetBrains licenses for the users page: {ex!r}")
+    people = []
+    for account, provisions in accounts:
+        licenses = account_license_ids(account, provisions, holder_rows) if holder_rows is not None else None
+        if not licenses:  # no live data (or none under the account's addresses): the id stored in the provision
+            licenses = [pr.data['license_id'] for pr in provisions if pr.resource == 'jetbrains'
+                        and pr.data.get('license_id')]
+        people.append({'account': account, 'provisions': provisions, 'roles': roles.get(account.id, []),
+                       'jetbrains_licenses': licenses})
     return templates.TemplateResponse(request, 'users.html', {
         'user': _current_user(request), 'people': people, 'slack_url': _slack_workspace_url(),
         'crowd_url': _crowd_url()})

@@ -29,7 +29,16 @@ class HoldersTest(unittest.TestCase):
     def test_one_row_per_person_and_only_people(self):
         rows = jetbrains_accounts.holders([licence('A@x.test'), licence('a@x.test', licence_id='L2'),
                                            licence('ci@x.test', kind='TEAM'), {'licenseId': 'L3', 'team': None}])
-        self.assertEqual([(r['email'], r['licenses'], r['license_id']) for r in rows], [('a@x.test', 2, 'L1')])
+        self.assertEqual([(r['email'], r['licenses'], r['license_id'], r['license_ids']) for r in rows],
+                         [('a@x.test', 2, 'L1', ['L1', 'L2'])])
+
+    def test_account_license_ids_span_every_address(self):
+        rows = jetbrains_accounts.holders([licence('a@x.test'), licence('a@out.test', licence_id='L2'),
+                                           licence('b@x.test', licence_id='L3')])
+        acc = account('a@x.test', additional_emails=['A@out.test'])
+        self.assertEqual(sorted(jetbrains_accounts.account_license_ids(acc, [], rows)), ['L1', 'L2'])
+        recorded = Provision(account_id=acc.id, resource='jetbrains', status='active', data={'email': 'b@x.test'})
+        self.assertEqual(sorted(jetbrains_accounts.account_license_ids(acc, [recorded], rows)), ['L1', 'L2', 'L3'])
 
 
 class UnlinkedHoldersTest(unittest.TestCase):

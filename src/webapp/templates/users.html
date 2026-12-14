@@ -38,6 +38,7 @@
                     {%- if pr.resource == 'github' and pr.data.get('username') %} (<a href="https://github.com/{{ pr.data.username }}" target="_blank" rel="noopener">{{ pr.data.username }}</a>)
                     {%- elif pr.resource == 'slack' and pr.data.get('member_ids') %} ({% for m in pr.data.member_ids %}{% if slack_url %}<a href="{{ slack_url }}/team/{{ m }}" target="_blank" rel="noopener">{{ m }}</a>{% else %}{{ m }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})
                     {%- elif pr.resource == 'crowd' and pr.data.get('username') %} ({% if crowd_url %}<a href="{{ crowd_url }}/console/secure/user/view.action?name={{ pr.data.username|urlencode }}" target="_blank" rel="noopener">{{ pr.data.username }}</a>{% else %}{{ pr.data.username }}{% endif %})
+                    {%- elif pr.resource == 'jetbrains' and p.jetbrains_licenses %} ({{ p.jetbrains_licenses | join(', ') }}){% if p.jetbrains_licenses | length > 1 %} <span title="{{ p.jetbrains_licenses | length }} JetBrains licenses are held under this person's addresses">⚠️</span>{% endif %}
                     {%- elif pr.data.get('username') %} ({{ pr.data.username }}){% endif %}
                 </div>
                 {% else %}<em>none</em>{% endfor %}

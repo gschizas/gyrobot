@@ -15,7 +15,8 @@ from backend.accounts.storage import (
 
 def holders(licenses: list[dict]) -> list[dict]:
     """One row per person holding an assigned license: ``email``, ``name``, ``team_name``, ``team_id``,
-    ``license_id`` (the first one) and ``licenses`` (how many). Licenses not held by a person are skipped."""
+    ``license_id`` (the first one), ``license_ids`` (all of them) and ``licenses`` (how many). Licenses not held by a
+    person are skipped."""
     by_email: dict[str, dict] = {}
     for lic in licenses:
         assignee = lic.get('assignee') or {}
@@ -24,9 +25,19 @@ def holders(licenses: list[dict]) -> list[dict]:
             continue
         row = by_email.setdefault(email, {
             'email': email, 'name': assignee.get('name') or '', 'team_name': lic['team']['name'],
-            'team_id': lic['team']['id'], 'license_id': lic['licenseId'], 'licenses': 0})
+            'team_id': lic['team']['id'], 'license_id': lic['licenseId'], 'license_ids': [], 'licenses': 0})
         row['licenses'] += 1
+        row['license_ids'].append(lic['licenseId'])
     return sorted(by_email.values(), key=lambda row: row['email'])
+
+
+def account_license_ids(account, provisions: list, holder_rows: list[dict]) -> list[str]:
+    """The ids of every license held under any address of ``account`` (primary, additional and the one a
+    ``jetbrains`` provision recorded), so a person holding licenses under two addresses shows more than one."""
+    emails = {account.primary_email.lower(), *(e.lower() for e in account.metadata.get('additional_emails', []))}
+    emails.update((p.data.get('email') or '').lower() for p in provisions if p.resource == 'jetbrains')
+    emails.discard('')
+    return [license_id for holder in holder_rows if holder['email'] in emails for license_id in holder['license_ids']]
 
 
 def link(email: str, holder: dict, *, by: str = '', name: str | None = None):
