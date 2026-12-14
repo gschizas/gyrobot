@@ -148,6 +148,28 @@ def _jetbrains_teams() -> tuple[Optional[list], Optional[str]]:
         return None, f"Could not load the JetBrains teams ({ex}); enter the team name manually."
 
 
+def _jetbrains_options(user: str, teams: list) -> list[dict] | None:
+    """For a team admin the rule does not list: one option per team they may request for (their own and the sibling
+    peers), with the canonical team as the value (so the request stays within their scope) and the JetBrains team
+    that holds its licenses in the label. ``None`` (the full list) for anyone the rule lists, or without admin teams."""
+    from backend import team_admin
+    from backend.teams.team_mapping import resolve_team
+    from webapp import capabilities
+    if capabilities.can_user(user, 'onboard_jetbrains'):
+        return None
+    admin = capabilities.web_admin_teams(user)
+    if not admin:
+        return None
+    by_name = {t.name.lower(): t for t in teams}
+    options = []
+    for canonical in dict.fromkeys([*admin, *team_admin.peer_teams(admin)]):
+        mapped = resolve_team('jetbrains', canonical)
+        team = by_name.get((mapped or '').lower())
+        if team:
+            options.append({'value': canonical, 'team': team, 'label': f"{canonical} → {team.name}"})
+    return options
+
+
 def _github_email_placeholder() -> str:
     """Example email address for the bulk onboarding form, derived from the
     ``allowed_email_domains`` configured in ``config/github.yml`` (falls back
@@ -325,6 +347,8 @@ def onboarding_form(request: Request, action: str):
         context['team_tree'], context['team_tree_error'] = _crowd_group_tree()
     if action == 'jetbrains':
         context['jetbrains_teams'], context['jetbrains_teams_error'] = _jetbrains_teams()
+        if context['jetbrains_teams']:
+            context['jetbrains_options'] = _jetbrains_options(_current_user(request), context['jetbrains_teams'])
     return templates.TemplateResponse(request, 'form.html', context)
 
 

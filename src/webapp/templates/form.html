@@ -35,7 +35,15 @@
             </div>
         {% elif f.type == 'jetbrains_team' %}
             <label for="{{ f.name }}">{{ f.label }}</label>
-            {% if jetbrains_teams %}
+            {% if jetbrains_options is not none and jetbrains_options is defined %}
+            <select id="{{ f.name }}" name="{{ f.name }}" {% if f.required %}required{% endif %}>
+                <option value="">(select your team)</option>
+                {% for o in jetbrains_options %}
+                <option value="{{ o.value }}" {% if not o.team.unassigned_licenses %}disabled{% endif %}>{{ o.label }} ({{ o.team.unassigned_licenses }} free of {{ o.team.total_licenses }})</option>
+                {% endfor %}
+            </select>
+            {% if not jetbrains_options %}<div class="error">No JetBrains team is mapped to the teams you administer.</div>{% endif %}
+            {% elif jetbrains_teams %}
             <select id="{{ f.name }}" name="{{ f.name }}" {% if f.required %}required{% endif %}>
                 <option value="">(select a team)</option>
                 {% for t in jetbrains_teams %}

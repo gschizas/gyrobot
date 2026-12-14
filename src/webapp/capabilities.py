@@ -86,6 +86,12 @@ def _web_ctx(user: str):
     return SimpleNamespace(chat=SimpleNamespace(user_id=user, channel_name=WEB_CHANNEL))
 
 
+def web_admin_teams(user: Optional[str]) -> list[str]:
+    """The canonical teams ``user`` administers (empty when none or unknown), as seen from the web UI."""
+    from backend import team_admin
+    return team_admin.admin_teams(_web_ctx(user)) if user else []
+
+
 def _team_admin_can(user: Optional[str], key: str) -> bool:
     """Whether ``user`` is a team admin and ``key`` is a team-scoped command whose rule exists and allows the
     web UI channel: the runtime then lets them request it for their own teams, even when the rule does not list them."""
