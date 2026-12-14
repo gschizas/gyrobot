@@ -1,14 +1,15 @@
 (function () {
     const PAGE = 50;
-    const body = document.querySelector('#crowd-users tbody');
+    const table = document.querySelector('table[data-accounts-url]');
+    const body = table.tBodies[0];
     const rows = Array.from(body.rows);
     const form = document.getElementById('unlinked-form');
     const filter = document.getElementById('filter');
     const suggestion = document.getElementById('suggestion');
-    const inactive = document.getElementById('inactive');
+    const inactive = document.getElementById('inactive') || {checked: true, addEventListener() {}};
     const list = document.getElementById('accounts');
-    const accountsUrl = document.getElementById('crowd-users').dataset.accountsUrl;
-    const tick = r => r.querySelector('input[name=crowd_user]');
+    const accountsUrl = table.dataset.accountsUrl;
+    const tick = r => r.querySelector('input[type=checkbox]');
     const account = r => r.querySelector('input[type=text]');
     const ticked = () => rows.filter(r => tick(r).checked).length;
     let timer = null, page = 1;
@@ -17,7 +18,7 @@
     const params = new URLSearchParams(location.search);
     filter.value = params.get('q') || '';
     suggestion.value = params.get('suggestion') || '';
-    inactive.checked = params.get('inactive') === '1';
+    inactive.checked = !document.getElementById('inactive') || params.get('inactive') === '1';
     page = parseInt(params.get('page'), 10) || 1;
 
     function saveState() {
