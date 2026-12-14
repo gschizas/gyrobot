@@ -45,6 +45,8 @@ Greyed-out entries are not available to you. 🛡️ marks administration action
      'task': 'Fix-ups', 'system': 'GitHub', 'lifecycle': 'Data quality'},
     {'key': None, 'url': request.url_for('slack_unlinked_form'), 'label': 'Slack members without an account',
      'task': 'Fix-ups', 'system': 'Slack', 'lifecycle': 'Data quality'},
+    {'key': 'crowd_link', 'url': request.url_for('crowd_unlinked_form'), 'label': 'Crowd users without an account',
+     'task': 'Fix-ups', 'system': 'Crowd', 'lifecycle': 'Data quality'},
     {'key': None, 'url': request.url_for('users_page'), 'label': 'All users and their provisions',
      'task': 'Reports', 'system': 'People and teams', 'lifecycle': 'Overview'},
     {'key': None, 'url': request.url_for('teams_overview'), 'label': 'Canonical teams and their Crowd/JetBrains mapping',

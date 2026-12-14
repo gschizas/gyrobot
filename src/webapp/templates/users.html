@@ -3,7 +3,7 @@
 {% block main_class %}wide{% endblock %}
 {% block content %}
 <h1>{{ bot_name() }} users</h1>
-<p>Every known account with all its provisions (any status).</p>
+<p>Every known account with all its provisions (any status). <a href="{{ request.url_for('crowd_unlinked_form') }}">Link existing Crowd users</a>.</p>
 {% if people %}
 <p>
     <input type="search" id="filter" placeholder="Filter by name, email, team, resource, login or status" size="50">

@@ -26,6 +26,7 @@ from backend.accounts.storage import LIVE_STATUSES, find_account_by_any_email, f
     list_team_members, role_offered, search_accounts
 from backend.integrations.crowd_api import CrowdApi
 from backend.integrations.crowd_config import load_settings as load_crowd_settings
+from backend.people.crowd_accounts import unlinked_users as unlinked_crowd_users
 from backend.people.email_domains import allowed_email_domains, email_domain, is_allowed_email
 from backend.integrations.github_api import GitHubApi
 from backend.integrations.jetbrains_api import JetBrainsApi
@@ -684,6 +685,51 @@ async def slack_unlinked_submit(request: Request):
                 channel_name=config.web_channel_name(), team_name=config.web_team_name())
         rows.append({'label': label, 'target': target, 'result': result})
     return templates.TemplateResponse(request, 'slack_unlinked_result.html', {'user': user, 'rows': rows})
+
+
+_CROWD_USERS_TTL = 600
+_crowd_users: dict = {'time': 0.0, 'users': None}
+_crowd_users_lock = threading.Lock()
+
+
+def _load_crowd_users(refresh: bool) -> list[dict]:
+    """All Crowd users, cached for 10 minutes per process (listing them takes one request per 1000 users)."""
+    with _crowd_users_lock:
+        if refresh or _crowd_users['users'] is None or time.time() - _crowd_users['time'] > _CROWD_USERS_TTL:
+            _crowd_users['users'] = sorted(CrowdApi().list_users(), key=lambda u: (not u.get('active', True),
+                                                                                 u.get('name', '').lower()))
+            _crowd_users['time'] = time.time()
+        return _crowd_users['users']
+
+
+@router.get('/onboarding/crowd/unlinked', include_in_schema=False)
+def crowd_unlinked_form(request: Request, refresh: bool = False):
+    users, error = [], None
+    try:
+        users = unlinked_crowd_users(_load_crowd_users(refresh))
+    except Exception as ex:
+        logger.warning(f"Failed to list the Crowd users: {ex!r}")
+        error = f'Could not load the Crowd users ({ex}).'
+    return templates.TemplateResponse(request, 'crowd_unlinked.html', {
+        'user': _current_user(request), 'users': users, 'error': error})
+
+
+@router.post('/onboarding/crowd/unlinked', include_in_schema=False)
+@batched_queue
+async def crowd_unlinked_submit(request: Request):
+    form_data = await request.form()
+    user = _current_user(request)
+    rows = []
+    for username in dict.fromkeys(form_data.getlist('crowd_user')):
+        target = (form_data.get(f'account_{username}') or '').strip()
+        if not target:
+            result = CommandRunResult(False, 1, '', [], 'Pick the account to link this Crowd user to.')
+        else:
+            result = run_bot_command(
+                ['onboard', 'crowd', 'link', target, username], user_id=user,
+                channel_name=config.web_channel_name(), team_name=config.web_team_name())
+        rows.append({'label': username, 'target': target, 'result': result})
+    return templates.TemplateResponse(request, 'crowd_unlinked_result.html', {'user': user, 'rows': rows})
 
 
 @router.get('/onboarding/crowd/bulk', include_in_schema=False)

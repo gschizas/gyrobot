@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Unlinked Crowd users - {{ bot_name() }} Onboarding{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<p><a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a> | <a href="{{ request.url_for('users_page') }}">All users</a></p>
+<h1>Crowd users without an account</h1>
+<p>These Crowd users are not linked to any gyrobot account. The account is suggested when it has the user's email, or an
+email whose part before the <code>@</code> is the username. Tick the ones to link and check the account of each (an email, or
+search by name); an unknown email creates a new account. Nothing is created in Crowd. Each is queued for approval like
+<code>onboard crowd link</code> in chat.</p>
+{% if error %}
+<div class="error">{{ error }}</div>
+{% elif users %}
+<p>
+    <input type="search" id="filter" placeholder="Filter by username, name or email" size="40">
+    <label>Suggestion
+        <select id="suggestion">
+            <option value="">all</option>
+            <option value="yes">with a suggested account</option>
+            <option value="no">without</option>
+        </select>
+    </label>
+    <label><input type="checkbox" id="inactive"> Show inactive</label>
+    <a href="{{ request.url_for('crowd_unlinked_form') }}?refresh=true">Refresh from Crowd</a>
+    <span id="count"></span>
+    <span id="selected"></span>
+</p>
+<datalist id="accounts"></datalist>
+<form method="post" id="unlinked-form" action="{{ request.url_for('crowd_unlinked_submit') }}">
+<table id="crowd-users" data-accounts-url="{{ request.url_for('slack_find_accounts') }}">
+    <thead>
+        <tr><th></th><th>Username</th><th>Name</th><th>Email</th><th>Link to account (email, or search by name)</th></tr>
+    </thead>
+    <tbody>
+        {% for u in users %}
+        <tr data-inactive="{{ 0 if u.get('active', True) else 1 }}" data-suggested="{{ 'yes' if u.suggestion else 'no' }}">
+            <td><input type="checkbox" name="crowd_user" value="{{ u.name }}"></td>
+            <td>{{ u.name }}{% if not u.get('active', True) %} <small>(inactive)</small>{% endif %}</td>
+            <td>{{ u.get('display-name') or ((u.get('first-name') or '') ~ ' ' ~ (u.get('last-name') or ''))|trim }}</td>
+            <td>{{ u.get('email') or '' }}</td>
+            <td><input type="text" name="account_{{ u.name }}" list="accounts" size="40" autocomplete="off"
+                       value="{{ u.suggestion or '' }}" placeholder="required"
+                       {% if u.matched_by %}title="Matched by {{ u.matched_by }}"{% endif %}></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<p>
+    <button type="button" id="prev">&larr; Previous</button>
+    <span id="pageinfo"></span>
+    <button type="button" id="next">Next &rarr;</button>
+    <button type="button" id="tick-shown">Tick the shown users that have an account</button>
+</p>
+<p><button type="submit">Link the selected users</button></p>
+</form>
+<script src="{{ request.url_for('static', path='crowd_unlinked.js') }}"></script>
+{% else %}
+<p>Every Crowd user is already linked to an account.</p>
+{% endif %}
+{% endblock %}
