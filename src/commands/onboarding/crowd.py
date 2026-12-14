@@ -14,6 +14,7 @@ from backend.people import crowd_accounts
 from backend.people.ldap_directory import LdapDirectory
 from backend.accounts.manager import refresh_manager
 from backend.messaging.outcome_mail import note_onboarding
+from backend.messaging.outcomes import DONE, Outcome
 from backend.providers import ProvisionRequest, PROVIDERS, RESOURCE_LABELS
 from backend.teams.team_mapping import resolve_teams
 from commands import DefaultCommandGroup
@@ -136,7 +137,7 @@ def _link_validate(params: dict, ctx: ExtendedContext) -> str | None:
 @click.argument('email')
 @click.argument('username', required=False)
 @click.pass_context
-@requires_approval(summarize=_link_summary, validate=_link_validate, team_scope=person_teams())
+@requires_approval(summarize=_link_summary, validate=_link_validate, request_notice=True, team_scope=person_teams())
 def crowd_link(ctx: ExtendedContext, email: str, username: str | None = None):
     """Record that an existing Crowd user belongs to the account with this email. Creates nothing in Crowd.
 
@@ -149,9 +150,12 @@ def crowd_link(ctx: ExtendedContext, email: str, username: str | None = None):
     username = username or email.split('@')[0]
     crowd_user = CrowdApi(load_settings()).get_user(username) or {}
     account = crowd_accounts.link(email, username, crowd_user, by=ctx.chat.user_id)
-    message = f"Linked Crowd user {crowd_user.get('name', username)} to {account.primary_email}"
-    ctx.chat.send_text(message)
-    return message
+    message = f"linked Crowd user {crowd_user.get('name', username)} to {account.primary_email}"
+    note_onboarding(ctx, 'crowd', RESOURCE_LABELS['crowd'], Outcome(message, DONE, 'linked'), account.primary_email,
+                    account.name)
+    ctx.chat.send_table(title=f'Crowd user of {account.primary_email}',
+                        table=[{'Resource': RESOURCE_LABELS['crowd'], 'Result': message}])
+    return f"{RESOURCE_LABELS['crowd']}: {message}"
 
 
 @crowd_group.command('lookup')
