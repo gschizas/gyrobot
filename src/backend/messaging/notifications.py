@@ -13,12 +13,32 @@ from typing import Callable, Optional
 logger = logging.getLogger(__name__)
 
 _sender: Optional[Callable[[str, str], None]] = None
+_table_sender: Optional[Callable[[str, str, list], None]] = None
 
 
 def set_sender(sender: Optional[Callable[[str, str], None]]) -> None:
     """Register ``sender(channel, text)``; pass ``None`` to disable."""
     global _sender
     _sender = sender
+
+
+def set_table_sender(sender: Optional[Callable[[str, str, list], None]]) -> None:
+    """Register ``sender(channel, title, rows)`` for tables; pass ``None`` to disable."""
+    global _table_sender
+    _table_sender = sender
+
+
+def send_table(channel: str, title: str, rows: list) -> bool:
+    """Send a table (a list of dicts) to an explicit chat channel. Returns False when there is no table sender, so
+    the caller can fall back to text; a failure to send is logged and also returns False."""
+    if _table_sender is None:
+        return False
+    try:
+        _table_sender(channel, title, rows)
+        return True
+    except Exception:
+        logger.exception("Failed to send notification table")
+        return False
 
 
 def send(channel: str, text: str) -> bool:

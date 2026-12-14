@@ -45,10 +45,11 @@ ensure_commands_imported()
 def _register_notification_sender():
     """Let commands run from the web/API post to the chat platform (e.g. the approvals notify channel)."""
     from backend.messaging import notifications
-    from chat import get_notification_sender
+    from chat import get_notification_sender, get_notification_table_sender
     try:
         from backend import bot_identity
         notifications.set_sender(get_notification_sender(bot_identity.bot_name()))
+        notifications.set_table_sender(get_notification_table_sender(bot_identity.bot_name()))
     except Exception as e:
         print(f"Chat notifications disabled for the web application: {e}")
 
