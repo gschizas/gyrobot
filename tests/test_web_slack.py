@@ -77,16 +77,19 @@ class SlackFormTest(unittest.TestCase):
         account = Account(id=uuid4(), name='Alice Smith', primary_email='alice@x.test', team='team-a')
         github = Provision(account_id=account.id, resource='github', status='active', data={'username': 'alice-gh'})
         slack = Provision(account_id=account.id, resource='slack', status='active', data={'member_ids': ['U1AAAAA']})
+        crowd = Provision(account_id=account.id, resource='crowd', status='active', data={'username': 'v-alice'})
         members = [{'account_id': account.id, 'team': 'team-a', 'role_key': 'lead'},
                    {'account_id': account.id, 'team': 'team-b', 'role_key': 'lead'}]
         role = mock.Mock(key='lead', display_name='Team Lead')
-        with mock.patch.object(web, 'list_accounts_with_provisions', return_value=[(account, [github, slack])]), \
+        with mock.patch.object(web, 'list_accounts_with_provisions', return_value=[(account, [github, slack, crowd])]), \
+                mock.patch.object(web, '_crowd_url', return_value='https://c.test/crowd'), \
                 mock.patch.object(web, 'list_team_members', return_value=members), \
                 mock.patch.object(web, 'list_roles', return_value=[role]), \
                 mock.patch.object(web, '_slack_workspace_url', return_value='https://w.slack.com'):
             text = self.client.get('/onboarding/users').text
         self.assertIn('href="https://github.com/alice-gh"', text)
         self.assertIn('href="https://w.slack.com/team/U1AAAAA"', text)
+        self.assertIn('href="https://c.test/crowd/console/secure/user/view.action?name=v-alice"', text)
         self.assertIn('<small>Team Lead</small>', text)
         self.assertIn('<small>team-b: Team Lead</small>', text)
 

@@ -25,6 +25,7 @@ from backend.accounts.storage import LIVE_STATUSES, find_account_by_any_email, f
     get_account_by_email, get_provision, list_accounts_with_provisions, list_reinvitable_github, list_roles, \
     list_team_members, role_offered, search_accounts
 from backend.integrations.crowd_api import CrowdApi
+from backend.integrations.crowd_config import load_settings as load_crowd_settings
 from backend.people.email_domains import allowed_email_domains, email_domain, is_allowed_email
 from backend.integrations.github_api import GitHubApi
 from backend.integrations.jetbrains_api import JetBrainsApi
@@ -252,7 +253,17 @@ def users_page(request: Request):
     people = [{'account': account, 'provisions': provisions, 'roles': roles.get(account.id, [])}
               for account, provisions in list_accounts_with_provisions()]
     return templates.TemplateResponse(request, 'users.html', {
-        'user': _current_user(request), 'people': people, 'slack_url': _slack_workspace_url()})
+        'user': _current_user(request), 'people': people, 'slack_url': _slack_workspace_url(),
+        'crowd_url': _crowd_url()})
+
+
+def _crowd_url() -> str | None:
+    """The Crowd address for admin console links (``None`` when Crowd is not configured)."""
+    try:
+        return load_crowd_settings().crowd_url
+    except Exception as ex:
+        logger.info(f"No Crowd address for the users page: {ex!r}")
+        return None
 
 
 @functools.lru_cache(maxsize=1)
