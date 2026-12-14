@@ -10,7 +10,7 @@ or use the browse (🌳) button to pick one from the team tree.</p>
 order) from Excel and paste it directly into any cell below &mdash; it will fill that cell and
 the following rows/columns automatically, adding rows as needed.</p>
 {% if team_tree_error %}<div class="error">{{ team_tree_error }}</div>{% endif %}
-<form method="post" action="{{ request.url_for('github_bulk_submit') }}" id="bulk-form">
+<form method="post" data-stream action="{{ request.url_for('github_bulk_submit') }}" id="bulk-form">
 <table id="bulk-table">
     <thead>
         <tr><th>GitHub username</th><th></th><th>Email address</th><th>Team</th><th>Role</th><th></th></tr>

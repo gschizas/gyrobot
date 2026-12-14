@@ -33,7 +33,7 @@ poll();
     <span id="count"></span>
     <span id="filled"></span>
 </p>
-<form method="post" action="{{ request.url_for('missing_emails_submit') }}">
+<form method="post" data-stream action="{{ request.url_for('missing_emails_submit') }}">
 <table id="members">
     <thead>
         <tr>

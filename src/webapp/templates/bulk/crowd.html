@@ -9,7 +9,7 @@ directory and the person's name is shown; when it disagrees with the Greek name,
 Entirely blank rows are ignored.</p>
 <p class="hint">Tip: you can copy a range of cells (email / team columns, in that order) from Excel and paste it
 into any cell below.</p>
-<form method="post" action="{{ request.url_for('crowd_bulk_submit') }}" id="bulk-form">
+<form method="post" data-stream action="{{ request.url_for('crowd_bulk_submit') }}" id="bulk-form">
 <table id="bulk-table">
     <thead>
         <tr><th>Email address</th><th></th><th>Name</th><th>Team</th><th></th></tr>

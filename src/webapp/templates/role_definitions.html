@@ -22,7 +22,7 @@ on the people that hold them. Only changed rows are queued for approval, like <c
 </datalist>
 {% endif %}
 
-<form method="post" action="{{ request.url_for('role_definitions_submit') }}" id="defs-form">
+<form method="post" data-stream action="{{ request.url_for('role_definitions_submit') }}" id="defs-form">
 <table>
     <thead><tr><th>Key</th><th>Display name</th><th>Team admin</th><th>Active</th><th>Team prefix</th></tr></thead>
     <tbody id="defs-body">

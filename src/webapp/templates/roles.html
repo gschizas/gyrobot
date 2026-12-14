@@ -24,7 +24,7 @@ Only changed rows are queued for approval, like <code>onboard role</code> in cha
 {% endif %}
 
 <p>{{ total }} membership(s){% if pages > 1 %}, page {{ page }} of {{ pages }}{% endif %}.</p>
-<form method="post" action="{{ request.url_for('roles_submit') }}">
+<form method="post" data-stream action="{{ request.url_for('roles_submit') }}">
 <table>
     <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Team</th><th>Role</th></tr></thead>
     <tbody>

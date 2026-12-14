@@ -23,7 +23,7 @@ like <code>onboard slack add</code> in chat.</p>
     <span id="selected"></span>
 </p>
 <datalist id="accounts"></datalist>
-<form method="post" id="unlinked-form" action="{{ request.url_for('slack_unlinked_submit') }}">
+<form method="post" data-stream id="unlinked-form" action="{{ request.url_for('slack_unlinked_submit') }}">
 <table id="members" data-accounts-url="{{ request.url_for('slack_find_accounts') }}">
     <thead>
         <tr><th></th><th>Name</th><th>Slack id</th><th>Email</th><th>Add to account (email, or search by name)</th></tr>

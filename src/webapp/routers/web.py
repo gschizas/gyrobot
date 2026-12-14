@@ -19,8 +19,6 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
-from backend.approval import flush_queue_batch
-from backend.approval_batch import queue_batch
 from backend.accounts.storage import LIVE_STATUSES, find_account_by_any_email, find_provisions_by_username, \
     get_account_by_email, get_provision, list_accounts_with_provisions, list_reinvitable_github, list_roles, \
     list_team_members, role_offered, search_accounts
@@ -39,18 +37,11 @@ from backend.teams.team_mapping import normalize
 from webapp import config
 from webapp.auth import current_user, current_user_json, session_user
 from webapp.auth_ldap import ldap_authenticate, login_placeholder
-from webapp.command_runner import CommandRunResult, run_bot_command
+from webapp.command_runner import CommandRunResult, run_bot_command  # noqa: F401 - the tests build results with it
 from webapp.favicons import get_favicon
+from webapp.streaming import bulk_response, row_view
 from webapp.templating import templates
 
-
-def batched_queue(handler):
-    """Collect the approval requests a bulk handler queues, so the approvers get one notification and one email."""
-    @functools.wraps(handler)
-    async def wrapper(*args, **kwargs):
-        with queue_batch(flush_queue_batch):
-            return await handler(*args, **kwargs)
-    return wrapper
 
 logger = logging.getLogger('webapp.routers.web')
 
@@ -311,21 +302,20 @@ def roles_page(request: Request, team: str = '', no_role: bool = False, page: in
 
 
 @router.post('/onboarding/roles', include_in_schema=False)
-@batched_queue
 async def roles_submit(request: Request):
     form_data = await request.form()
     user = _current_user(request)
-    rows = []
-    for email, team, old, role in zip(form_data.getlist('email'), form_data.getlist('team'),
-                                      form_data.getlist('old'), form_data.getlist('role')):
-        if role == old:
-            continue  # unchanged rows are submitted too, only the changed ones are acted on
-        result = run_bot_command(['onboard', 'role', email, team, role or 'none'], user_id=user,
-                                 channel_name=config.web_channel_name(), team_name=config.web_team_name())
-        rows.append({'title': email, 'detail': f"{team}: {old or 'no role'} \u2192 {role or 'no role'}",
-                     'result': result})
-    return templates.TemplateResponse(request, 'roles_result.html', {
-        'user': user, 'rows': rows, 'back': request.url_for('roles_page'), 'back_label': 'Back to the roles'})
+
+    def rows():
+        for email, team, old, role in zip(form_data.getlist('email'), form_data.getlist('team'),
+                                          form_data.getlist('old'), form_data.getlist('role')):
+            if role == old:
+                continue  # unchanged rows are submitted too, only the changed ones are acted on
+            result = run_bot_command(['onboard', 'role', email, team, role or 'none'], user_id=user,
+                                     channel_name=config.web_channel_name(), team_name=config.web_team_name())
+            yield row_view(email, f"{team}: {old or 'no role'} \u2192 {role or 'no role'}", result)
+    return await bulk_response(request, user, rows, title='Roles', count_label='change(s) submitted',
+                               back=request.url_for('roles_page'), back_label='Back to the roles')
 
 
 @router.get('/onboarding/roles/definitions', include_in_schema=False)
@@ -338,32 +328,32 @@ def role_definitions_page(request: Request, team: str = ''):
 
 
 @router.post('/onboarding/roles/definitions', include_in_schema=False)
-@batched_queue
 async def role_definitions_submit(request: Request):
     form_data = await request.form()
     user = _current_user(request)
     existing = {r.key: r for r in list_roles(active_only=False)}
-    rows = []
-    for i in form_data.getlist('row'):
-        key, name = str(form_data.get(f'key_{i}', '')).strip().lower(), str(form_data.get(f'name_{i}', '')).strip()
-        admin, active = f'admin_{i}' in form_data, f'active_{i}' in form_data
-        prefix = normalize(str(form_data.get(f'prefix_{i}', '')))
-        if not (key or name):
-            continue  # blank new row
-        old = existing.get(key)
-        if old and (old.display_name, old.is_team_admin, old.active, old.team_prefix or '') == \
-                (name, admin, active, prefix):
-            continue
-        args = ['onboard', 'role-save', key, name, '--team-admin' if admin else '--no-team-admin',
-                '--active' if active else '--retired']
-        if prefix:
-            args += ['--prefix', prefix]
-        result = run_bot_command(args, user_id=user, channel_name=config.web_channel_name(),
-                                 team_name=config.web_team_name())
-        rows.append({'title': key or '(no key)', 'detail': name, 'result': result})
-    return templates.TemplateResponse(request, 'roles_result.html', {
-        'user': user, 'rows': rows, 'back': request.url_for('role_definitions_page'),
-        'back_label': 'Back to the role definitions'})
+
+    def rows():
+        for i in form_data.getlist('row'):
+            key, name = str(form_data.get(f'key_{i}', '')).strip().lower(), str(form_data.get(f'name_{i}', '')).strip()
+            admin, active = f'admin_{i}' in form_data, f'active_{i}' in form_data
+            prefix = normalize(str(form_data.get(f'prefix_{i}', '')))
+            if not (key or name):
+                continue  # blank new row
+            old = existing.get(key)
+            if old and (old.display_name, old.is_team_admin, old.active, old.team_prefix or '') == \
+                    (name, admin, active, prefix):
+                continue
+            args = ['onboard', 'role-save', key, name, '--team-admin' if admin else '--no-team-admin',
+                    '--active' if active else '--retired']
+            if prefix:
+                args += ['--prefix', prefix]
+            result = run_bot_command(args, user_id=user, channel_name=config.web_channel_name(),
+                                     team_name=config.web_team_name())
+            yield row_view(key or '(no key)', name, result)
+    return await bulk_response(request, user, rows, title='Roles', count_label='change(s) submitted',
+                               back=request.url_for('role_definitions_page'),
+                               back_label='Back to the role definitions')
 
 
 @router.get('/onboarding/{action}', include_in_schema=False)
@@ -666,27 +656,28 @@ def slack_unlinked_form(request: Request, refresh: bool = False):
 
 
 @router.post('/onboarding/slack/unlinked', include_in_schema=False)
-@batched_queue
 async def slack_unlinked_submit(request: Request):
     form_data = await request.form()
     user = _current_user(request)
     by_id = {m['id']: m for m in await run_in_threadpool(_load_slack_members, False)}
     domains = allowed_email_domains()
-    rows = []
-    for member_id in dict.fromkeys(form_data.getlist('member')):
-        member = by_id.get(member_id)
-        target = (form_data.get(f'account_{member_id}') or '').strip()
-        if not target and member and member['email'] and is_allowed_email(member['email'], domains):
-            target = member['email']  # no account chosen: a new account with the company email
-        label = f"{member['name']} ({member_id})" if member else member_id
-        if member is None or not target:
-            result = CommandRunResult(False, 1, '', [], 'Pick the account to add this Slack member to.')
-        else:
-            result = run_bot_command(
-                ['onboard', 'slack', 'add', target, member_id], user_id=user,
-                channel_name=config.web_channel_name(), team_name=config.web_team_name())
-        rows.append({'label': label, 'target': target, 'result': result})
-    return templates.TemplateResponse(request, 'slack_unlinked_result.html', {'user': user, 'rows': rows})
+
+    def rows():
+        for member_id in dict.fromkeys(form_data.getlist('member')):
+            member = by_id.get(member_id)
+            target = (form_data.get(f'account_{member_id}') or '').strip()
+            if not target and member and member['email'] and is_allowed_email(member['email'], domains):
+                target = member['email']  # no account chosen: a new account with the company email
+            label = f"{member['name']} ({member_id})" if member else member_id
+            if member is None or not target:
+                yield row_view(label, error='Pick the account to add this Slack member to.')
+            else:
+                yield row_view(label, f"\u2192 {target}", run_bot_command(
+                    ['onboard', 'slack', 'add', target, member_id], user_id=user,
+                    channel_name=config.web_channel_name(), team_name=config.web_team_name()))
+    return await bulk_response(request, user, rows, title='Slack members without an account',
+                               count_label='request(s) submitted', back=request.url_for('slack_unlinked_form'),
+                               back_label='Back to the list')
 
 
 _CROWD_USERS_TTL = 600
@@ -717,21 +708,22 @@ def crowd_unlinked_form(request: Request, refresh: bool = False):
 
 
 @router.post('/onboarding/crowd/unlinked', include_in_schema=False)
-@batched_queue
 async def crowd_unlinked_submit(request: Request):
     form_data = await request.form()
     user = _current_user(request)
-    rows = []
-    for username in dict.fromkeys(form_data.getlist('crowd_user')):
-        target = (form_data.get(f'account_{username}') or '').strip()
-        if not target:
-            result = CommandRunResult(False, 1, '', [], 'Pick the account to link this Crowd user to.')
-        else:
-            result = run_bot_command(
-                ['onboard', 'crowd', 'link', target, username], user_id=user,
-                channel_name=config.web_channel_name(), team_name=config.web_team_name())
-        rows.append({'label': username, 'target': target, 'result': result})
-    return templates.TemplateResponse(request, 'crowd_unlinked_result.html', {'user': user, 'rows': rows})
+
+    def rows():
+        for username in dict.fromkeys(form_data.getlist('crowd_user')):
+            target = (form_data.get(f'account_{username}') or '').strip()
+            if not target:
+                yield row_view(username, error='Pick the account to link this Crowd user to.')
+            else:
+                yield row_view(username, f"\u2192 {target}", run_bot_command(
+                    ['onboard', 'crowd', 'link', target, username], user_id=user,
+                    channel_name=config.web_channel_name(), team_name=config.web_team_name()))
+    return await bulk_response(request, user, rows, title='Crowd users without an account',
+                               count_label='request(s) submitted', back=request.url_for('crowd_unlinked_form'),
+                               back_label='Back to the list')
 
 
 _JETBRAINS_HOLDERS_TTL = 600
@@ -762,21 +754,22 @@ def jetbrains_unlinked_form(request: Request, refresh: bool = False):
 
 
 @router.post('/onboarding/jetbrains/unlinked', include_in_schema=False)
-@batched_queue
 async def jetbrains_unlinked_submit(request: Request):
     form_data = await request.form()
     user = _current_user(request)
-    rows = []
-    for holder in dict.fromkeys(form_data.getlist('holder')):
-        target = (form_data.get(f'account_{holder}') or '').strip()
-        if not target:
-            result = CommandRunResult(False, 1, '', [], 'Pick the account to link this license to.')
-        else:
-            result = run_bot_command(
-                ['onboard', 'jetbrains', 'link', target, holder], user_id=user,
-                channel_name=config.web_channel_name(), team_name=config.web_team_name())
-        rows.append({'label': holder, 'target': target, 'result': result})
-    return templates.TemplateResponse(request, 'jetbrains_unlinked_result.html', {'user': user, 'rows': rows})
+
+    def rows():
+        for holder in dict.fromkeys(form_data.getlist('holder')):
+            target = (form_data.get(f'account_{holder}') or '').strip()
+            if not target:
+                yield row_view(holder, error='Pick the account to link this license to.')
+            else:
+                yield row_view(holder, f"\u2192 {target}", run_bot_command(
+                    ['onboard', 'jetbrains', 'link', target, holder], user_id=user,
+                    channel_name=config.web_channel_name(), team_name=config.web_team_name()))
+    return await bulk_response(request, user, rows, title='JetBrains licenses without an account',
+                               count_label='request(s) submitted', back=request.url_for('jetbrains_unlinked_form'),
+                               back_label='Back to the list')
 
 
 @router.get('/onboarding/crowd/bulk', include_in_schema=False)
@@ -788,28 +781,29 @@ def crowd_bulk_form(request: Request):
 
 
 @router.post('/onboarding/crowd/bulk', include_in_schema=False)
-@batched_queue
 async def crowd_bulk_submit(request: Request):
     form_data = await request.form()
     user = _current_user(request)
-    rows = []
-    for email, team, given_name, surname in zip(*(form_data.getlist(k) for k in ('email', 'team', 'given_name',
-                                                                                 'surname'))):
-        email, team, given_name, surname = email.strip(), team.strip(), given_name.strip(), surname.strip()
-        if not (email or team):
-            continue  # fully blank row - silently skipped
-        if not (email and team):
-            rows.append({'email': email, 'team': team, 'result': None, 'error': 'Missing email or team.'})
-            continue
-        args = ['onboard', 'crowd', email, team]
-        for option, value in (('--given-name', given_name), ('--surname', surname)):
-            if value:
-                args += [option, value]
-        result = run_bot_command(args, user_id=user, channel_name=config.web_channel_name(),
-                                 team_name=config.web_team_name())
-        rows.append({'email': email, 'team': team, 'name': f'{given_name} {surname}'.strip(), 'result': result,
-                     'error': None})
-    return templates.TemplateResponse(request, 'bulk/crowd_result.html', {'user': user, 'rows': rows})
+
+    def rows():
+        for email, team, given_name, surname in zip(*(form_data.getlist(k) for k in (
+                'email', 'team', 'given_name', 'surname'))):
+            email, team, given_name, surname = email.strip(), team.strip(), given_name.strip(), surname.strip()
+            if not (email or team):
+                continue  # fully blank row - silently skipped
+            if not (email and team):
+                yield row_view(email or '(no email)', f'Team: {team}', error='Missing email or team.')
+                continue
+            args = ['onboard', 'crowd', email, team]
+            for option, value in (('--given-name', given_name), ('--surname', surname)):
+                if value:
+                    args += [option, value]
+            result = run_bot_command(args, user_id=user, channel_name=config.web_channel_name(),
+                                     team_name=config.web_team_name())
+            name = f'{given_name} {surname}'.strip()
+            yield row_view(email, f"Team: {team}" + (f" \u00b7 Name: {name}" if name else ''), result)
+    return await bulk_response(request, user, rows, title='Bulk onboard: Crowd', count_label='row(s) processed',
+                               back=request.url_for('crowd_bulk_form'), back_label='Add more')
 
 
 @router.get('/onboarding/github/bulk', include_in_schema=False)
@@ -824,7 +818,6 @@ def github_bulk_form(request: Request):
 
 
 @router.post('/onboarding/github/bulk', include_in_schema=False)
-@batched_queue
 async def github_bulk_submit(request: Request):
 
     form_data = await request.form()
@@ -834,27 +827,27 @@ async def github_bulk_submit(request: Request):
     roles = form_data.getlist('role')
 
     user = _current_user(request)
-    rows = []
-    for username, email, team, role in zip(usernames, emails, teams, roles):
-        username, email, team, role = username.strip(), email.strip(), team.strip(), role.strip()
-        if not (username or email or team):
-            continue  # fully blank row - silently skipped
 
-        if not (username and email and team):
-            rows.append({'username': username, 'email': email, 'team': team, 'role': role, 'result': None,
-                        'error': 'Missing GitHub username, email, or team.'})
-            continue
+    def rows():
+        for username, email, team, role in zip(usernames, emails, teams, roles):
+            username, email, team, role = username.strip(), email.strip(), team.strip(), role.strip()
+            if not (username or email or team):
+                continue  # fully blank row - silently skipped
 
-        args = ['onboard', 'github', username, email, team]
-        if role:
-            args += ['--role', role]
-        result = run_bot_command(
-            args, user_id=user,
-            channel_name=config.web_channel_name(), team_name=config.web_team_name())
-        rows.append({'username': username, 'email': email, 'team': team, 'role': role, 'result': result,
-                     'error': None})
+            detail = f"Email: {email} \u00b7 Team: {team}" + (f" \u00b7 Role: {role}" if role else '')
+            if not (username and email and team):
+                yield row_view(username or '(no username)', detail,
+                               error='Missing GitHub username, email, or team.')
+                continue
 
-    return templates.TemplateResponse(request, 'bulk/github_result.html', {'user': user, 'rows': rows})
+            args = ['onboard', 'github', username, email, team]
+            if role:
+                args += ['--role', role]
+            yield row_view(username, detail, run_bot_command(
+                args, user_id=user, channel_name=config.web_channel_name(), team_name=config.web_team_name()))
+    return await bulk_response(request, user, rows, title='Bulk onboard: GitHub Copilot',
+                               count_label='row(s) processed', back=request.url_for('github_bulk_form'),
+                               back_label='Add more')
 
 
 MISSING_EMAILS_TTL = 30 * 60  # seconds a finished scan stays cached
@@ -907,27 +900,28 @@ def missing_emails_form(request: Request, refresh: bool = False):
 
 
 @router.post('/onboarding/github/missing-emails', include_in_schema=False)
-@batched_queue
 async def missing_emails_submit(request: Request):
 
     form_data = await request.form()
     user = _current_user(request)
-    rows = []
-    for username, email in zip(form_data.getlist('username'), form_data.getlist('email')):
-        username, email = username.strip(), email.strip()
-        if not (username and email):
-            continue  # nothing filled in for this user
-        result = run_bot_command(
-            ['onboard', 'github', 'set-email', username, email], user_id=user,
-            channel_name=config.web_channel_name(), team_name=config.web_team_name())
-        rows.append({'username': username, 'email': email, 'result': result})
+    submitted = set()
 
-    submitted = {r['username'].lower() for r in rows}
-    with _missing_lock:
-        if _missing_job.get('status') == 'done':
-            _missing_job['members'] = [m for m in _missing_job['members'] if m['login'].lower() not in submitted]
-
-    return templates.TemplateResponse(request, 'missing_emails_result.html', {'user': user, 'rows': rows})
+    def rows():
+        for username, email in zip(form_data.getlist('username'), form_data.getlist('email')):
+            username, email = username.strip(), email.strip()
+            if not (username and email):
+                continue  # nothing filled in for this user
+            result = run_bot_command(
+                ['onboard', 'github', 'set-email', username, email], user_id=user,
+                channel_name=config.web_channel_name(), team_name=config.web_team_name())
+            submitted.add(username.lower())
+            yield row_view(username, f"Email: {email}", result)
+        with _missing_lock:
+            if _missing_job.get('status') == 'done':
+                _missing_job['members'] = [m for m in _missing_job['members']
+                                           if m['login'].lower() not in submitted]
+    return await bulk_response(request, user, rows, title='Missing emails', count_label='request(s) submitted',
+                               back=request.url_for('missing_emails_form'), back_label='Back to the list')
 
 
 @router.get('/onboarding/github/reinvite', include_in_schema=False)
@@ -937,20 +931,21 @@ def reinvite_form(request: Request):
 
 
 @router.post('/onboarding/github/reinvite', include_in_schema=False)
-@batched_queue
 async def reinvite_submit(request: Request):
 
     form_data = await request.form()
     user = _current_user(request)
-    rows = []
-    for email in dict.fromkeys(e.strip() for e in form_data.getlist('email')):
-        if not email:
-            continue
-        result = run_bot_command(
-            ['onboard', 'github', 'reinvite', email], user_id=user,
-            channel_name=config.web_channel_name(), team_name=config.web_team_name())
-        rows.append({'email': email, 'result': result})
-    return templates.TemplateResponse(request, 'reinvite_result.html', {'user': user, 'rows': rows})
+
+    def rows():
+        for email in dict.fromkeys(e.strip() for e in form_data.getlist('email')):
+            if not email:
+                continue
+            yield row_view(email, '', run_bot_command(
+                ['onboard', 'github', 'reinvite', email], user_id=user,
+                channel_name=config.web_channel_name(), team_name=config.web_team_name()))
+    return await bulk_response(request, user, rows, title='Reinvite GitHub users',
+                               count_label='request(s) submitted', back=request.url_for('reinvite_form'),
+                               back_label='Back to the list')
 
 
 @router.get('/onboarding/move/bulk', include_in_schema=False)
@@ -964,27 +959,27 @@ def move_bulk_form(request: Request):
 
 
 @router.post('/onboarding/move/bulk', include_in_schema=False)
-@batched_queue
 async def move_bulk_submit(request: Request):
 
     form_data = await request.form()
     user = _current_user(request)
-    rows = []
-    for email, team in zip(form_data.getlist('email'), form_data.getlist('team')):
-        email, team = email.strip(), team.strip()
-        if not (email or team):
-            continue  # fully blank row - silently skipped
 
-        if not (email and team):
-            rows.append({'email': email, 'team': team, 'result': None, 'error': 'Missing email or team.'})
-            continue
+    def rows():
+        for email, team in zip(form_data.getlist('email'), form_data.getlist('team')):
+            email, team = email.strip(), team.strip()
+            if not (email or team):
+                continue  # fully blank row - silently skipped
 
-        result = run_bot_command(
-            ['onboard', 'move', email, team], user_id=user,
-            channel_name=config.web_channel_name(), team_name=config.web_team_name())
-        rows.append({'email': email, 'team': team, 'result': result, 'error': None})
+            if not (email and team):
+                yield row_view(email or '(no email)', f'New team: {team}', error='Missing email or team.')
+                continue
 
-    return templates.TemplateResponse(request, 'bulk/move_result.html', {'user': user, 'rows': rows})
+            yield row_view(email, f'New team: {team}', run_bot_command(
+                ['onboard', 'move', email, team], user_id=user,
+                channel_name=config.web_channel_name(), team_name=config.web_team_name()))
+    return await bulk_response(request, user, rows, title='Bulk move to another team',
+                               count_label='row(s) processed', back=request.url_for('move_bulk_form'),
+                               back_label='Move more')
 
 
 def _build_args(action: str, form_data) -> list[str] | None:

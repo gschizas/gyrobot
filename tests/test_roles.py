@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from backend.approval_batch import QueuedRequest, active_queue_batch
 from backend.models.accounts import RoleRow
 from backend.teams.team_mapping import is_under
-from webapp import main
+from webapp import main, streaming
 from webapp.routers import web
 
 
@@ -79,7 +79,7 @@ class RolesPagesTest(unittest.TestCase):
             active_queue_batch().requests.append(QueuedRequest(1, 's', {}, None, 'n', 'bot', False))
             return web.CommandRunResult(True, 0, '', [])
         with mock.patch.object(web, 'run_bot_command', side_effect=queue), \
-                mock.patch.object(web, 'flush_queue_batch') as flush:
+                mock.patch.object(streaming, 'flush_queue_batch') as flush:
             self.client.post('/onboarding/roles', data={
                 'email': ['alice@x.test', 'bob@x.test'], 'team': ['mobile-ios', 'web'],
                 'old': ['', ''], 'role': ['dev', 'dev']})

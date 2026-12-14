@@ -91,7 +91,8 @@ class CrowdPagesTest(unittest.TestCase):
             client.post('/login', data={'username': 'bob', 'password': 'x'})
         self.assertEqual(client.get('/onboarding/crowd/bulk').status_code, 200)
         self.assertIn('attachLdapVerification', client.get('/onboarding/crowd').text)
-        with mock.patch('webapp.routers.web.run_bot_command', return_value=[]) as run:
+        with mock.patch('webapp.routers.web.run_bot_command',
+                        return_value=web.CommandRunResult(True, 0, '', [])) as run:
             response = client.post('/onboarding/crowd/bulk', data={
                 'email': ['a@x.test', 'b@x.test', ''], 'team': ['pay', 'pay', ''],
                 'given_name': ['', 'Eleni', ''], 'surname': ['', '', '']})
