@@ -212,6 +212,11 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
 22. **Full localization (later)**: the notification emails get gettext first (Babel, `locales/<lang>/LC_MESSAGES`,
     one language per email chosen in `config/email_texts.yml`). Later the same mechanism could cover the web UI
     templates, the chat messages and the command help texts, with a per-user or per-instance language.
+23. **Chat markup per chat backend**: command and notice texts are written in hardcoded Slack mrkdwn (`*bold*`,
+    `` `code` ``, `<url|label>`), and the web bulk result list converts it to HTML with `webapp.streaming.mrkdwn_to_html`.
+    Instead, each chat platform (Slack, Teams, Discord, Mattermost...) should own its markup: a formatting helper on
+    `ChatWrapper`/`Conversation` (bold, code, link) used by the commands, and the web UI should render from the same
+    neutral form rather than parsing Slack syntax.
 
 ## Per-instance configuration and data
 
