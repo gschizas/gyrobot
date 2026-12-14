@@ -61,10 +61,15 @@ class SlackDirectory:
                 return None
             raise
 
+    def workspace_url(self) -> str | None:
+        """The workspace's address (``https://<workspace>.slack.com``), from ``auth.test``."""
+        url = self.client.auth_test().get('url')
+        return url.rstrip('/') if url else None
+
     def admin_url(self) -> str | None:
         """The workspace's admin page (``https://<workspace>.slack.com/admin``), from ``auth.test``."""
-        url = self.client.auth_test().get('url')
-        return url.rstrip('/') + '/admin' if url else None
+        url = self.workspace_url()
+        return url + '/admin' if url else None
 
     def list_channels(self) -> list[str]:
         """Display names (``#public``, ``🔒private``, as the chat bot reports them) of the channels the bot is in."""
