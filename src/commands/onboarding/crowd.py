@@ -3,12 +3,14 @@ import os
 import click
 from treelib import Tree
 
-from backend.accounts.storage import LIVE_STATUSES, get_account_by_email, get_or_create_account, get_provision, \
-    set_membership, set_provision_status
+from backend.accounts.storage import LIVE_STATUSES, find_account_by_any_email, find_provisions_by_username, \
+    get_account_by_email, get_or_create_account, get_provision, set_membership, set_provision_status
 from backend.approval import requires_approval
-from backend.team_admin import teams_of
+from backend.arguments import extract_email
+from backend.team_admin import person_teams, teams_of
 from backend.integrations.crowd_api import CrowdApi
 from backend.integrations.crowd_config import load_settings
+from backend.people import crowd_accounts
 from backend.people.ldap_directory import LdapDirectory
 from backend.accounts.manager import refresh_manager
 from backend.messaging.outcome_mail import note_onboarding
@@ -66,7 +68,7 @@ def _crowd_validate(params: dict, ctx: ExtendedContext) -> str | None:
 
 @click.group('crowd', cls=DefaultCommandGroup)
 def crowd_group():
-    """Crowd users: add (default), lookup, groups, teams"""
+    """Crowd users: add (default), link, lookup, groups, teams"""
 
 
 @crowd_group.command('add', default_command=True)
@@ -105,6 +107,51 @@ def onboard_crowd(ctx: ExtendedContext, user: str, team: str, group: tuple, give
 
     ctx.chat.send_table(title=f'Onboarded {display_name}', table=[{'Resource': RESOURCE_LABELS['crowd'], 'Result': message}])
     return f"{RESOURCE_LABELS['crowd']}: {message}"
+
+
+def _link_summary(params: dict) -> str:
+    return f"link existing Crowd user {params['username']} to {params['email']}"
+
+
+def _link_validate(params: dict, ctx: ExtendedContext) -> str | None:
+    email = extract_email(ctx, params['email'])
+    if not email:
+        return f"'{params['email']}' is not a valid email address."
+    params['email'] = email
+    params['username'] = (params.get('username') or email.split('@')[0]).strip()
+    crowd_user = CrowdApi(load_settings()).get_user(params['username'])
+    if crowd_user is None:
+        return f"Crowd has no user {params['username']}."
+    params['username'] = crowd_user.get('name') or params['username']
+    if held := find_provisions_by_username('crowd', [params['username']]):
+        return f"Crowd user {params['username']} is already linked (status: {held[0].status})."
+    account = find_account_by_any_email(email)
+    existing = get_provision(account.id, 'crowd') if account else None
+    if existing and existing.status in LIVE_STATUSES:
+        return f"{email} already has a Crowd user ({existing.data.get('username', 'unknown')})."
+    return None
+
+
+@crowd_group.command('link')
+@click.argument('email')
+@click.argument('username', required=False)
+@click.pass_context
+@requires_approval(summarize=_link_summary, validate=_link_validate, team_scope=person_teams())
+def crowd_link(ctx: ExtendedContext, email: str, username: str | None = None):
+    """Record that an existing Crowd user belongs to the account with this email. Creates nothing in Crowd.
+
+    USAGE: bot onboard crowd link <email> [<username>]
+
+    USERNAME defaults to the part of the email before the @; give it when the Crowd username differs.
+    The Crowd user's own email is kept as another address of the account. Without an account, one is created.
+    """
+    email = extract_email(ctx, email) or email
+    username = username or email.split('@')[0]
+    crowd_user = CrowdApi(load_settings()).get_user(username) or {}
+    account = crowd_accounts.link(email, username, crowd_user, by=ctx.chat.user_id)
+    message = f"Linked Crowd user {crowd_user.get('name', username)} to {account.primary_email}"
+    ctx.chat.send_text(message)
+    return message
 
 
 @crowd_group.command('lookup')
