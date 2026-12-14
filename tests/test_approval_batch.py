@@ -1,6 +1,8 @@
 import unittest
-
-from backend.approval_batch import Batch, QueuedRequest, active_queue_batch, ResultTables, compress_ids, queue_batch
+from unittest import mock
+from backend.approval_batch import (
+    Batch, QueueBatch, QueuedRequest, active_queue_batch, ResultTables, compress_ids, queue_batch
+)
 
 
 def row(request_id, channel='C1', summary='onboard github x'):
@@ -81,6 +83,27 @@ class QueueBatchTest(unittest.TestCase):
             text = batch.channel_message()
         self.assertIn('2 new approval requests *#5-6*', text)
         self.assertIn('approvals approve 5-6', text)
+
+    def test_channel_table_and_header(self):
+        with queue_batch(lambda b: None) as batch:
+            batch.requests.extend([queued(5, 'one'), queued(6, 'two')])
+            rows, header = batch.channel_rows(), batch.channel_header()
+        self.assertEqual([(r['Request'], r['Summary']) for r in rows], [('#5', 'one'), ('#6', 'two')])
+        self.assertIn('2 new approval requests *#5-6*', header)
+        self.assertIn('approvals approve 5-6', header)
+
+    def test_announce_sends_a_table_or_falls_back_to_text(self):
+        from backend import approval
+        batch = QueueBatch([queued(5, 'one')])
+        with mock.patch.object(approval.notifications, 'send_table', return_value=True) as table, \
+                mock.patch.object(approval.notifications, 'send') as send:
+            approval.announce_requests('C1', batch)
+        table.assert_called_once()
+        self.assertIn('new approval request *#5*', send.call_args.args[1])
+        with mock.patch.object(approval.notifications, 'send_table', return_value=False), \
+                mock.patch.object(approval.notifications, 'send') as send:
+            approval.announce_requests('C1', batch)
+        self.assertIn('New approval request *#5*: one', send.call_args.args[1])
 
 class ResultTablesTest(unittest.TestCase):
     def test_resource_result_tables_are_merged(self):

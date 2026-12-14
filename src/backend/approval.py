@@ -257,10 +257,9 @@ def requires_approval(func: Callable = None, *, summarize: Callable = None,
                 request_id, summary, params, requester, _requester_name(ctx) or requester or ctx.chat.user_id,
                 ctx.chat.bot_name, request_notice))
         elif notify_channel:
-            ctx.chat.send_text(
-                f":inbox_tray: New approval request *#{request_id}*: {summary}\n"
-                f"Use `{ctx.chat.bot_name} approvals approve {request_id}` to approve.",
-                channel=notify_channel)
+            announce_requests(notify_channel, QueueBatch([QueuedRequest(
+                request_id, summary, params, requester, _requester_name(ctx) or requester or ctx.chat.user_id,
+                ctx.chat.bot_name, request_notice)]))
             if request_notice:
                 _send_request_notice(ctx, params, requester)
         return None
@@ -283,12 +282,23 @@ def _send_request_notice(ctx: ExtendedContext, params: dict, requester: str | No
         ctx.logger.warning(f"Could not send the request notice: {e!r}")
 
 
+def announce_requests(channel: str, batch: QueueBatch) -> None:
+    """Tell the notify channel about newly queued requests: a header line and a table, or text if no table can be
+    sent."""
+    header = batch.channel_header()
+    if not header:
+        return
+    if notifications.send_table(channel, 'New approval requests', batch.channel_rows()):
+        notifications.send(channel, header)
+    else:
+        notifications.send(channel, batch.channel_message())
+
+
 def flush_queue_batch(batch: QueueBatch) -> None:
     """Send the notify-channel message and the request-notice email for a batch of queued requests."""
     channel = _notify_channel()
-    text = batch.channel_message()
-    if channel and text:
-        notifications.send(channel, text)
+    if channel:
+        announce_requests(channel, batch)
     noticed = [r for r in batch.requests if r.notice]
     if not noticed:
         return
