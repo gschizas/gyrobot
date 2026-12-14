@@ -3,17 +3,20 @@ import os
 
 import click
 
-from backend.accounts.storage import LIVE_STATUSES, get_account_by_email, get_or_create_account, get_provision, \
-    set_provision_status
+from backend.accounts.storage import LIVE_STATUSES, find_account_by_any_email, get_account_by_email, \
+    get_or_create_account, get_provision, get_provisions, set_provision_status
 from backend.approval import requires_approval
-from backend.team_admin import teams_of
+from backend.team_admin import person_teams, teams_of
 from backend.messaging.outcome_mail import note_onboarding
+from backend.messaging.outcomes import DONE, Outcome
 from backend.arguments import extract_email
 from backend.integrations.crowd_config import load_settings
 from backend.integrations.jetbrains_api import JetBrainsApi
+from backend.people import jetbrains_accounts
 from backend.people.ldap_directory import LdapDirectory
 from backend.providers import ProvisionRequest, PROVIDERS, RESOURCE_LABELS
 from backend.teams.team_mapping import resolve_team
+from commands import DefaultCommandGroup
 from commands.extended_context import ExtendedContext
 
 if 'DATABASE_URL' not in os.environ:
@@ -77,7 +80,12 @@ def _fill_names(params: dict) -> None:
     params['surname'] = surname or (person.last_name if person else '')
 
 
-@click.command('jetbrains')
+@click.group('jetbrains', cls=DefaultCommandGroup)
+def jetbrains_group():
+    """JetBrains licenses: add (default), link"""
+
+
+@jetbrains_group.command('add', default_command=True)
 @click.argument('email')
 @click.argument('team_name')
 @click.option('--given-name', default=None, help='Given name, if the directory has it wrong')
@@ -107,3 +115,59 @@ def onboard_jetbrains(ctx: ExtendedContext, email: str, team_name: str, given_na
     result = [{'Resource': RESOURCE_LABELS['jetbrains'], 'Result': message}]
     ctx.chat.send_table(title=f'Onboarded {email}', table=result)
     return f"{RESOURCE_LABELS['jetbrains']}: {message}"
+
+
+def _link_summary(params: dict) -> str:
+    holder = params.get('holder') or params['email']
+    return f"link the JetBrains license of {holder} to {params['email']}"
+
+
+def _holder_of(holder: str) -> dict | None:
+    return next(iter(jetbrains_accounts.holders(JetBrainsApi().get_assigned_licenses(holder))), None)
+
+
+def _link_validate(params: dict, ctx: ExtendedContext) -> str | None:
+    email = extract_email(ctx, params['email'])
+    if not email:
+        return f"'{params['email']}' is not a valid email address."
+    holder = (params.get('holder') or '').strip().lower() or email
+    params['email'], params['holder'] = email, holder
+    if _holder_of(holder) is None:
+        return f"JetBrains has no license assigned to {holder}."
+    if any((p.data.get('email') or '').lower() == holder for p in get_provisions('jetbrains')):
+        return f"The license of {holder} is already linked to an account."
+    account = find_account_by_any_email(email)
+    existing = get_provision(account.id, 'jetbrains') if account else None
+    if existing and existing.status in LIVE_STATUSES:
+        return f"{email} already has a JetBrains license ({existing.data.get('email', 'unknown')})."
+    return None
+
+
+@jetbrains_group.command('link')
+@click.argument('email')
+@click.argument('holder', required=False)
+@click.pass_context
+@requires_approval(summarize=_link_summary, validate=_link_validate, request_notice=True, team_scope=person_teams())
+def jetbrains_link(ctx: ExtendedContext, email: str, holder: str | None = None):
+    """Record that a JetBrains license holder is the person with this account email. Assigns nothing in JetBrains.
+
+    USAGE: bot onboard jetbrains link <email> [<holder>]
+
+    HOLDER is the email the license is assigned to; it defaults to EMAIL. It is kept as another address of the
+    account when it differs. Without an account, one is created.
+    """
+    email = extract_email(ctx, email) or email
+    holder = (holder or email).strip().lower()
+    license_holder = _holder_of(holder)
+    if license_holder is None:
+        message = f"JetBrains has no license assigned to {holder}."
+        ctx.chat.send_text(message, is_error=True)
+        return f"Error: {message}"
+    account = jetbrains_accounts.link(email, license_holder, by=ctx.chat.user_id)
+    message = f"linked the license of {holder} (team {license_holder['team_name']}) to {account.primary_email}"
+    note_onboarding(ctx, 'jetbrains', RESOURCE_LABELS['jetbrains'], Outcome(message, DONE, 'linked'),
+                    account.primary_email, account.name)
+    ctx.chat.send_table(title=f'JetBrains license of {account.primary_email}',
+                        table=[{'Resource': RESOURCE_LABELS['jetbrains'], 'Result': message}])
+    return f"{RESOURCE_LABELS['jetbrains']}: {message}"
+
