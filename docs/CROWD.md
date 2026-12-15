@@ -55,7 +55,8 @@ kinds of search it runs (`login`, `mail`, `given_name`, `surname`, `name`, `pref
 logged (`Typeahead search [...] took N ms`); `suggest_separate: true` runs one query per kind so each is timed. If the file is missing, the old `ldap:`
 block of `config/crowd.yml` is still read.
 
-`config/team_mapping.yml`, section `crowd:`, maps a canonical team to one group or a list of groups:
+The team mapping (`/onboarding/teams`), resource `crowd`, maps a canonical team to one group or a list of groups. Shown
+as the old file form, which `scripts/import_team_mapping.py` loads:
 
 ```yaml
 crowd:

@@ -5,7 +5,7 @@ vendor documentation and must be confirmed on the real servers before the plan i
 
 Goals:
 
-1. Rename some Crowd groups so they line up with the canonical teams (see `team_mapping.yml`).
+1. Rename some Crowd groups so they line up with the canonical teams (see the team mapping).
 2. Stop depending on special groups such as `erb-ocp-dev-anonymous` (under `erb-ocp-anonymous`), used to give
    Bitbucket access, and the similar one for Confluence (licensing), by using something more explicit.
 
@@ -43,7 +43,7 @@ I can only see this repository, not the servers. Known consumers:
 | Subversion | Group references in the `authz` file (`@group = ...`), resolved through the Apache module authenticating against Crowd | The `authz` file(s) on the Subversion host |
 | Fisheye/Crucible, Jira Service Management, plugins | Their own permission schemes and license rules | Admin UI of each |
 | Other things that may use Crowd (Jenkins, Artifactory, Nexus, SonarQube, OpenShift OAuth/group sync, the wiki, ...) | Same: group names, often in role-mapping or group-sync settings | To be found, see the discovery step |
-| **This bot** | `team_mapping.yml` (`crowd:` section: canonical team → Crowd groups), `provisions` rows of the `crowd` resource, `crowd_users.yml` (`@group` permission rules, which come from Crowd group names), the Crowd group tree cache | The repository |
+| **This bot** | The team mapping (`crowd` resource: canonical team → Crowd groups), `provisions` rows of the `crowd` resource, `crowd_users.yml` (`@group` permission rules, which come from Crowd group names), the Crowd group tree cache | The repository |
 
 ### Discovery (first step, read-only)
 
@@ -86,7 +86,7 @@ Use **group nesting** so that the new name works immediately, with nothing lost:
    Bamboo and Subversion **verify**). If an application does not resolve nested groups, approach B does not work
    for it and it needs a direct copy of the memberships in step 4 instead.
 4. Copy memberships: add every *direct* member of the old group to the new one. (The bot can do this; see §4.)
-5. Move the **bot** to the new name: update `team_mapping.yml` (`crowd:` canonical team → new group); from then on
+5. Move the **bot** to the new name: update the team mapping (`/onboarding/teams`, `crowd` resource: canonical team → new group); from then on
    `onboard crowd` and `onboard move` only touch the new group. Existing members stay in the old one through
    step 7.
 6. Per application, re-point each reference from the old name to the new one at a convenient moment (this is
@@ -113,7 +113,7 @@ Special cases:
 ### C. Use an alias layer instead of renaming
 
 If the objective is only that *the bot and people* use the canonical names while applications keep the legacy names,
-don't rename: keep the Crowd names and put the canonical name in `team_mapping.yml`. This is what the bot already
+don't rename: keep the Crowd names and put the canonical name in the team mapping. This is what the bot already
 does. A rename is only worth it where the legacy name is actively confusing or wrong.
 
 Decision rule suggestion: rename only groups whose name appears in a *person-facing* place (welcome email, repo
@@ -138,7 +138,7 @@ list, `onboard crowd teams`), and alias the rest.
    warnings in the application logs (Jira/Confluence/Bitbucket report unresolved groups in their admin health
    checks).
 7. **Retire**: delete (or archive by emptying and renaming to `zz-retired-...` if Crowd allows) the old group,
-   remove it from `team_mapping.yml`, and refresh the group tree cache (`CrowdApi` caches it).
+   remove it from the team mapping, and refresh the group tree cache (`CrowdApi` caches it).
 8. **Communicate**: the welcome email and docs name groups; update them. The bot's own `crowd_users.yml`
    `@group` permissions must be updated before the old group disappears (otherwise users lose chat permissions).
 
@@ -156,7 +156,7 @@ and stop using the new group.
 - A **reference finder** for the places we can read ourselves: Bitbucket's permission REST API (the bot already has
   a read-only `bitbucket_api.py` listing repositories by group), Jira/Confluence REST (`/rest/api/2/...`
   permission scheme and space permission endpoints), so the inventory in §3 step 1 is partly automatic. Read-only.
-- Update `team_mapping.yml` is a hand edit (the file is private config); the script only prints the line.
+- Updating the team mapping is a manual edit on `/onboarding/teams`; the script only prints the line.
 
 ## 5. Replacing the special access groups
 
@@ -181,7 +181,7 @@ not literally*. What we can do is get rid of the *special-purpose, per-team* gro
 |---|---|---|---|
 | **1. Capability groups, flat** | One small set of groups named for the *capability*: `app-bitbucket-users`, `app-confluence-users`, `app-jira-users`, ... Applications grant license/login to these groups only. Team groups (`dev-payments`) are used only for team permissions. | Very few special groups (one per application) instead of one per team. Meaning is obvious from the name. License counts are one query. | The bot has to put people into both their team group and the capability groups. Every team's repositories must be granted to the team group, not to the `-anonymous` one. |
 | **2. Restrict by Crowd application mapping** | In Crowd, each application's directory mapping can limit *which groups may authenticate* to that application. Make "may log in to Bitbucket" = a capability group (option 1), and keep permissions on team groups. | Login/license control lives in one place (Crowd), not duplicated in each application's permission scheme. Removing someone from the capability group blocks the login. | Applies to authentication only, not to what they can do once in. Configure and test per application (**verify** the exact setting names in your Crowd version). |
-| **3. Derived membership** | Don't hand-maintain the special groups: the bot adds a person to the capability groups when a canonical team says they need them (a new column in `team_mapping.yml`, e.g. `crowd.capabilities: [bitbucket]`), and removes them on offboarding/move. | The `-dev-anonymous` hierarchy disappears; one rule per canonical team. | New bot code; the mapping file gets a new concept. |
+| **3. Derived membership** | Don't hand-maintain the special groups: the bot adds a person to the capability groups when a canonical team says they need them (a new column in the team mapping, e.g. `crowd.capabilities: [bitbucket]`), and removes them on offboarding/move. | The `-dev-anonymous` hierarchy disappears; one rule per canonical team. | New bot code; the mapping file gets a new concept. |
 | **4. Keep as is, only rename** | Leave the special groups; rename/align them using §2. | Nothing new to learn. | Keeps the duplicated hierarchy and the confusing names. |
 
 Recommendation: **1 + 2 (+ 3 when the bot work is scheduled)**.

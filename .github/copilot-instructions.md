@@ -416,7 +416,7 @@ def onboard_crowd(ctx, username, team):
 | `onboard role-save <key> <name> [--team-admin] [--active/--retired] [--prefix P]` | Queue creating/updating a role definition; a `--prefix` limits it to that canonical team and the teams below it |
 | `onboard whois <email>` | Show everything stored about a person (account, provisions, history); aliases `info`, `show`, `lookup`; not gated by approval |
 | `onboard crowd <username> <team>` | Queue a Crowd entry |
-| `onboard jetbrains <email> <team_name>` | Queue a JetBrains IntelliJ IDEA license; `team_name` is a canonical team (mapped via `config/team_mapping.yml`) or a JetBrains team name/slug/id; validation checks the team has a free license |
+| `onboard jetbrains <email> <team_name>` | Queue a JetBrains IntelliJ IDEA license; `team_name` is a canonical team (mapped via the team mapping) or a JetBrains team name/slug/id; validation checks the team has a free license |
 | `jetbrains teams` / `jetbrains members [team] [-x]` | List JetBrains teams / the licenses (assigned and free, with a status column) of a team or of all teams; JetBrains has no invitations |
 | `onboard slack <email> <member_id...>` | Queue Slack workspace membership |
 | `offboard <email>` | Queue removal of all active provisions for the account (looked up by email) **and** Slack deactivation |
