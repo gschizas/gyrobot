@@ -2,7 +2,6 @@
 from dataclasses import dataclass
 from typing import Callable
 
-from webapp import config
 from webapp.streaming import row_view
 
 
@@ -43,14 +42,12 @@ def page_context(page: LinkPage, user: str, load: Callable[[], list[dict]], to_r
     return {'user': user, 'page': page, 'rows': rows, 'error': error}
 
 
-def submit_rows(page: LinkPage, form_data, user: str, run: Callable):
+def submit_rows(page: LinkPage, form_data, user: str, run: Callable[[list[str], str], object]):
     """The result rows of a submitted page: one queued ``<command> <account> <item>`` per ticked item. ``run`` is
-    ``run_bot_command``."""
+    ``run_as_user``."""
     for item in dict.fromkeys(form_data.getlist(page.field)):
         target = (form_data.get(f'account_{item}') or '').strip()
         if not target:
             yield row_view(item, error=page.pick_error)
         else:
-            yield row_view(item, f"\u2192 {target}", run(
-                [*page.command, target, item], user_id=user,
-                channel_name=config.web_channel_name(), team_name=config.web_team_name()))
+            yield row_view(item, f"\u2192 {target}", run([*page.command, target, item], user))
