@@ -115,8 +115,8 @@ async def _ndjson(rows: Callable[[], Iterable[dict]]):
         yield json.dumps(item) + '\n'
 
 
-async def bulk_response(request: Request, user: str, rows: Callable[[], Iterable[dict]], *, title: str,
-                        count_label: str, back: str, back_label: str):
+async def bulk_response(request: Request, user: str, rows: Callable[[], Iterable[dict]], *, title: str, back: str,
+                        count_label: str = 'request(s) submitted', back_label: str = 'Back to the list'):
     """Answer a bulk submit; ``rows`` is a (blocking) generator of :func:`row_view` dicts."""
     if request.headers.get(STREAM_HEADER) == '1':
         return StreamingResponse(_ndjson(rows), media_type='application/x-ndjson',
