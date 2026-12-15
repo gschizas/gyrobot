@@ -3,7 +3,7 @@ import logging
 import pathlib
 import threading
 import time
-from typing import Dict, Any, Iterable, Optional
+from typing import Dict, Any, Iterable, Iterator, Optional
 
 import jwt
 import requests
@@ -266,29 +266,8 @@ class GitHubApi():
           }
         }
         """
-        cursor = None
-        all_members = []
-
-        while True:
-            response = self.ses_usr.post(
-                GRAPHQL_URL,
-                json={"query": QUERY,
-                      "variables": {"entLogin": self.enterprise, "orgLogin": self.organization, "cursor": cursor}},
-            )
-            response.raise_for_status()
-            data = response.json()
-
-            if "errors" in data:
-                raise RuntimeError(f"GraphQL errors: {data['errors']}")
-
-            members_data = data["data"]["enterprise"]["members"]
-            all_members.extend(members_data["nodes"])
-
-            if not members_data["pageInfo"]["hasNextPage"]:
-                break
-            cursor = members_data["pageInfo"]["endCursor"]
-
-        return all_members
+        variables = {"entLogin": self.enterprise, "orgLogin": self.organization}
+        return list(self._graphql_nodes(self.ses_usr, QUERY, variables, "enterprise", "members"))
 
     def enterprise_member_logins(self, logins: list[str]) -> set[str]:
         """The lowercased logins among ``logins`` that are members of the enterprise.
@@ -363,16 +342,8 @@ class GitHubApi():
           }
         }
         """
-        cursor = None
-        nodes = []
-
-        while True:
-            data = self._graphql(self.ses_usr, QUERY, {"slug": self.enterprise, "cursor": cursor})
-            invitations = data["enterprise"]["ownerInfo"]["pendingUnaffiliatedMemberInvitations"]
-            nodes.extend(invitations["nodes"])
-            if not invitations["pageInfo"]["hasNextPage"]:
-                return nodes
-            cursor = invitations["pageInfo"]["endCursor"]
+        return [node for node in self._graphql_nodes(self.ses_usr, QUERY, {"slug": self.enterprise}, "enterprise",
+                                                     "ownerInfo", "pendingUnaffiliatedMemberInvitations")]
 
     def get_pending_invitations(self):
         def pretty_timedelta(td):
@@ -479,23 +450,8 @@ class GitHubApi():
           }
         }
         """
-        cursor = None
-        logins = []
-        while True:
-            response = ses.post(
-                GRAPHQL_URL,
-                json={"query": ORG_QUERY, "variables": {"slug": self.enterprise, "cursor": cursor}},
-            )
-            response.raise_for_status()
-            data = response.json()
-            if "errors" in data:
-                raise RuntimeError(f"GraphQL errors: {data['errors']}")
-            orgs = data["data"]["enterprise"]["organizations"]
-            logins.extend(o["login"] for o in orgs["nodes"])
-            if not orgs["pageInfo"]["hasNextPage"]:
-                break
-            cursor = orgs["pageInfo"]["endCursor"]
-        return logins
+        return [o["login"] for o in self._graphql_nodes(ses, ORG_QUERY, {"slug": self.enterprise}, "enterprise",
+                                                         "organizations")]
 
     def list_enterprise_members_with_orgs(self, ses: requests.Session | None = None) -> list[dict]:
         """Enterprise members as ``[{"login", "name", "orgs"}]``, ``orgs`` being their enterprise organizations.
@@ -520,18 +476,14 @@ class GitHubApi():
           }
         }
         """
-        members, cursor = [], None
-        while True:
-            page = self._graphql(ses, query, {"slug": self.enterprise, "cursor": cursor})["enterprise"]["members"]
-            for node in page["nodes"]:
-                if not node or not node.get("login"):
-                    continue
-                orgs = [o["login"] for o in ((node.get("user") or {}).get("organizations") or {}).get("nodes", [])
-                        if o and o["login"].lower() in enterprise_orgs]
-                members.append({"login": node["login"], "name": node.get("name") or "", "orgs": orgs})
-            if not page["pageInfo"]["hasNextPage"]:
-                return members
-            cursor = page["pageInfo"]["endCursor"]
+        members = []
+        for node in self._graphql_nodes(ses, query, {"slug": self.enterprise}, "enterprise", "members"):
+            if not node or not node.get("login"):
+                continue
+            orgs = [o["login"] for o in ((node.get("user") or {}).get("organizations") or {}).get("nodes", [])
+                    if o and o["login"].lower() in enterprise_orgs]
+            members.append({"login": node["login"], "name": node.get("name") or "", "orgs": orgs})
+        return members
 
     def extract_verified_emails(self, node: dict, num_orgs: int) -> list[str]:
         """Collect and deduplicate verified domain emails across all org aliases."""
@@ -548,43 +500,46 @@ class GitHubApi():
             raise RuntimeError("No organizations found in enterprise.")
 
         query = self.build_member_query(org_logins)
-        cursor = None
         all_members = []
-
-        while True:
-            response = ses.post(
-                GRAPHQL_URL,
-                json={"query": query, "variables": {"slug": self.enterprise, "cursor": cursor}},
-            )
-            response.raise_for_status()
-            data = response.json()
-            if "errors" in data:
-                raise RuntimeError(f"GraphQL errors: {data['errors']}")
-
-            members_data = data["data"]["enterprise"]["members"]
-            for node in members_data["nodes"]:
-                # For EnterpriseUserAccount, emails are on the nested user object
-                email_source = (node.get("user") or node)
-                verified_emails = self.extract_verified_emails(email_source, len(org_logins))
-                all_members.append({
-                    "login": node["login"],
-                    "name": node.get("name") or "",
-                    "verified_emails": verified_emails,
-                })
-
-            if not members_data["pageInfo"]["hasNextPage"]:
-                break
-            cursor = members_data["pageInfo"]["endCursor"]
-
+        for node in self._graphql_nodes(ses, query, {"slug": self.enterprise}, "enterprise", "members"):
+            # For EnterpriseUserAccount, emails are on the nested user object
+            email_source = (node.get("user") or node)
+            verified_emails = self.extract_verified_emails(email_source, len(org_logins))
+            all_members.append({
+                "login": node["login"],
+                "name": node.get("name") or "",
+                "verified_emails": verified_emails,
+            })
         return all_members
 
     def _graphql(self, ses: requests.Session, query: str, variables: dict) -> dict:
-        response = ses.post(GRAPHQL_URL, json={"query": query, "variables": variables})
+        """Run a GraphQL query and return its ``data``; retries gateway errors, which GitHub gives when busy."""
+        for attempt in range(3):
+            response = ses.post(GRAPHQL_URL, json={"query": query, "variables": variables})
+            if response.status_code not in (502, 503, 504) or attempt == 2:
+                break
+            time.sleep(2 * (attempt + 1))
         response.raise_for_status()
         data = response.json()
         if "errors" in data:
             raise RuntimeError(f"GraphQL errors: {data['errors']}")
         return data["data"]
+
+    def _graphql_nodes(self, ses: requests.Session, query: str, variables: dict, *path: str) -> Iterator[dict]:
+        """Yield the ``nodes`` of a paged connection, following ``pageInfo``.
+
+        ``query`` takes a ``$cursor``; ``path`` leads from the ``data`` to the connection, e.g.
+        ``("enterprise", "members")``.
+        """
+        cursor = None
+        while True:
+            page = self._graphql(ses, query, {**variables, "cursor": cursor})
+            for key in path:
+                page = page[key]
+            yield from page["nodes"]
+            if not page["pageInfo"]["hasNextPage"]:
+                return
+            cursor = page["pageInfo"]["endCursor"]
 
     def get_verified_emails(self, logins: list[str], ses: requests.Session | None = None,
                             progress=None) -> dict[str, list[str]]:
@@ -655,29 +610,20 @@ class GitHubApi():
 
         if progress:
             progress("Listing the enterprise teams", 0, 0)
-        matching, cursor = [], None
-        while True:
-            teams = self._graphql(ses, teams_query, {"slug": self.enterprise, "cursor": cursor}
-                                  )["enterprise"]["enterpriseTeams"]
-            matching.extend(t["slug"] for t in teams["nodes"] if t["slug"].lower().removeprefix("ent:").startswith(prefix))
-            if not teams["pageInfo"]["hasNextPage"]:
-                break
-            cursor = teams["pageInfo"]["endCursor"]
+        matching = [t["slug"] for t in self._graphql_nodes(ses, teams_query, {"slug": self.enterprise}, "enterprise",
+                                                           "enterpriseTeams")
+                    if t["slug"].lower().removeprefix("ent:").startswith(prefix)]
 
         rows = []
         for done, slug in enumerate(sorted(matching)):
             if progress:
                 progress("Reading the members of each team", done, len(matching))
-            cursor = None
-            while True:
-                members = self._graphql(ses, members_query, {"slug": self.enterprise, "team": slug, "cursor": cursor}
-                                        )["enterprise"]["enterpriseTeam"]["enterpriseTeamMembers"]
-                rows.extend({"login": m["login"], "team": slug.removeprefix("ent:")}
-                            for m in members["nodes"] if m and m.get("login"))
-                if not members["pageInfo"]["hasNextPage"]:
-                    break
-                cursor = members["pageInfo"]["endCursor"]
+            members = self._graphql_nodes(ses, members_query, {"slug": self.enterprise, "team": slug}, "enterprise",
+                                          "enterpriseTeam", "enterpriseTeamMembers")
+            rows.extend({"login": m["login"], "team": slug.removeprefix("ent:")} for m in members
+                        if m and m.get("login"))
         return rows
+
     def get_members_without_email(self, progress=None) -> list[dict]:
         """Enterprise members with no verified email on GitHub and none recorded in the database.
 
@@ -737,16 +683,7 @@ class GitHubApi():
         """
 
         def run(query: str, variables: dict) -> dict:
-            for attempt in range(3):
-                response = ses.post(GRAPHQL_URL, json={"query": query, "variables": variables})
-                if response.status_code not in (502, 503, 504) or attempt == 2:
-                    break
-                time.sleep(2 * (attempt + 1))
-            response.raise_for_status()
-            data = response.json()
-            if "errors" in data:
-                raise RuntimeError(f"GraphQL errors: {data['errors']}")
-            return data["data"]["enterprise"]
+            return self._graphql(ses, query, variables)["enterprise"]
 
         teams_by_login: dict[str, list[str]] = {}
 
