@@ -15,7 +15,7 @@ from starlette.datastructures import FormData
 
 from backend.accounts import Account, Provision
 from backend.people.slack_directory import SlackUser
-from webapp import favicons, main
+from webapp import cache, favicons, main
 from webapp.routers import web
 
 ACCOUNT = Account(name='Alice Smith', primary_email='alice@x.test', team='team-a',
@@ -24,7 +24,7 @@ ACCOUNT = Account(name='Alice Smith', primary_email='alice@x.test', team='team-a
 
 class SlackFormTest(unittest.TestCase):
     def setUp(self):
-        web._slack_members.update(time=0.0, members=None)
+        cache.clear()
         self.client = TestClient(main.app, base_url='http://localhost', follow_redirects=False)
         with mock.patch('webapp.routers.web.ldap_authenticate', return_value='bob'):
             self.client.post('/login', data={'username': 'bob', 'password': 'x'})

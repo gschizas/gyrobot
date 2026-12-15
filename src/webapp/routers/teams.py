@@ -5,8 +5,6 @@ environment, access ``run``, web UI channel), like the permission rules page. Ev
 ``team_mappings_history``.
 """
 import logging
-import threading
-import time
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
@@ -17,6 +15,7 @@ from backend.teams import sibling_groups, team_mapping_admin
 from backend.integrations.crowd_api import CrowdApi
 from backend.integrations.jetbrains_api import JetBrainsApi
 from webapp.auth import current_user
+from webapp.cache import cached
 from webapp.capabilities import can_user
 from webapp.routers.web import _crowd_group_tree, _github_team_tree, _team_picker_context
 from webapp.templating import templates
@@ -28,10 +27,6 @@ permissions.register_known(MANAGE_FUNCTION)
 
 # Resources offered as radio buttons; GitHub is left out because its team is the canonical team itself
 RESOURCES = ('crowd', 'jetbrains')
-JETBRAINS_TTL_SECONDS = 600  # the JetBrains API has no cheap team list, and the bot's own API object does not cache
-
-_jetbrains_cache: tuple[float, list[dict]] | None = None
-_jetbrains_lock = threading.Lock()
 
 
 def manager(user: str = Depends(current_user)) -> str:
@@ -70,18 +65,18 @@ async def teams_overview(request: Request, user: str = Depends(current_user)):
         'can_edit': can_user(user, MANAGE_FUNCTION)})
 
 
+@cached('jetbrains_teams')
+def _jetbrains_team_options() -> list[dict]:
+    return [{'value': t.name, 'label': f"{t.unassigned_licenses} of {t.total_licenses} licenses free"}
+            for t in JetBrainsApi().get_teams()]
+
+
 def _resource_options(resource: str) -> list[dict]:
     """The existing teams of ``resource`` as ``{'value', 'label'}`` dicts for the picker (cached by the APIs)."""
-    global _jetbrains_cache
     if resource == 'crowd':
         return [{'value': name, 'label': description} for name, description in CrowdApi().get_groups().items()]
     if resource == 'jetbrains':
-        with _jetbrains_lock:
-            if _jetbrains_cache is None or time.monotonic() - _jetbrains_cache[0] > JETBRAINS_TTL_SECONDS:
-                _jetbrains_cache = (time.monotonic(), [
-                    {'value': t.name, 'label': f"{t.unassigned_licenses} of {t.total_licenses} licenses free"}
-                    for t in JetBrainsApi().get_teams()])
-            return _jetbrains_cache[1]
+        return _jetbrains_team_options()
     return []
 
 

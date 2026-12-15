@@ -38,6 +38,7 @@ from backend.teams.team_mapping import normalize
 from webapp import config
 from webapp.auth import current_user, current_user_json, session_user
 from webapp.auth_ldap import ldap_authenticate, login_placeholder
+from webapp.cache import cached
 from webapp.command_runner import CommandRunResult, run_bot_command  # noqa: F401 - the tests build results with it
 from webapp.favicons import get_favicon
 from webapp.streaming import bulk_response, row_view
@@ -603,22 +604,13 @@ def _slack_account_details(email: str) -> dict:
         'member_ids': list(data.get('member_ids', [])), 'slack_status': provision.status if provision else None}
 
 
-_SLACK_MEMBERS_TTL = 1800
-_slack_members: dict = {'time': 0.0, 'members': None}
-_slack_members_lock = threading.Lock()
-
-
-def _load_slack_members(refresh: bool) -> list[dict]:
+@cached('slack_members', timeout=1800)
+def _load_slack_members() -> list[dict]:
     """Workspace members, cached for 30 minutes per process (listing them takes several API calls)."""
-    with _slack_members_lock:
-        if refresh or _slack_members['members'] is None or time.time() - _slack_members['time'] > _SLACK_MEMBERS_TTL:
-            users = SlackDirectory().list_users()
-            _slack_members['members'] = sorted(
-                ({'id': u.id, 'name': u.name, 'email': u.email, 'deleted': u.deleted}
-                 for u in users if not u.is_bot and u.id != 'USLACKBOT'),
-                key=lambda m: (m['deleted'], m['name'].lower()))
-            _slack_members['time'] = time.time()
-        return _slack_members['members']
+    users = SlackDirectory().list_users()
+    return sorted(({'id': u.id, 'name': u.name, 'email': u.email, 'deleted': u.deleted}
+                   for u in users if not u.is_bot and u.id != 'USLACKBOT'),
+                  key=lambda m: (m['deleted'], m['name'].lower()))
 
 
 @json_router.get('/onboarding/slack/members', include_in_schema=False)
@@ -694,19 +686,10 @@ async def slack_unlinked_submit(request: Request):
                                back_label='Back to the list')
 
 
-_CROWD_USERS_TTL = 600
-_crowd_users: dict = {'time': 0.0, 'users': None}
-_crowd_users_lock = threading.Lock()
-
-
-def _load_crowd_users(refresh: bool) -> list[dict]:
+@cached('crowd_users')
+def _load_crowd_users() -> list[dict]:
     """All Crowd users, cached for 10 minutes per process (listing them takes one request per 1000 users)."""
-    with _crowd_users_lock:
-        if refresh or _crowd_users['users'] is None or time.time() - _crowd_users['time'] > _CROWD_USERS_TTL:
-            _crowd_users['users'] = sorted(CrowdApi().list_users(), key=lambda u: (not u.get('active', True),
-                                                                                 u.get('name', '').lower()))
-            _crowd_users['time'] = time.time()
-        return _crowd_users['users']
+    return sorted(CrowdApi().list_users(), key=lambda u: (not u.get('active', True), u.get('name', '').lower()))
 
 
 @router.get('/onboarding/crowd/unlinked', include_in_schema=False)
@@ -740,19 +723,10 @@ async def crowd_unlinked_submit(request: Request):
                                back_label='Back to the list')
 
 
-_JETBRAINS_HOLDERS_TTL = 600
-_jetbrains_holders: dict = {'time': 0.0, 'holders': None}
-_jetbrains_holders_lock = threading.Lock()
-
-
-def _load_jetbrains_holders(refresh: bool) -> list[dict]:
+@cached('jetbrains_holders')
+def _load_jetbrains_holders() -> list[dict]:
     """The people holding a JetBrains license, cached for 10 minutes per process (every license is listed)."""
-    with _jetbrains_holders_lock:
-        if (refresh or _jetbrains_holders['holders'] is None
-                or time.time() - _jetbrains_holders['time'] > _JETBRAINS_HOLDERS_TTL):
-            _jetbrains_holders['holders'] = jetbrains_holders(JetBrainsApi().get_licenses(assigned=True))
-            _jetbrains_holders['time'] = time.time()
-        return _jetbrains_holders['holders']
+    return jetbrains_holders(JetBrainsApi().get_licenses(assigned=True))
 
 
 @router.get('/onboarding/jetbrains/unlinked', include_in_schema=False)
