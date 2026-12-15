@@ -578,7 +578,7 @@ def github_team_move(ctx: ExtendedContext, old_team: str, new_team: str):
     """Rename a GitHub enterprise team and update the accounts and GitHub provisions that hold it.
 
     Both names are enterprise team slugs, without "ent:". Child teams (corp-red-alpha-xyz) are not renamed.
-    Other resources' teams (JetBrains, Crowd) are untouched; update config/team_mapping.yml if it names the old team.
+    Other resources' teams (JetBrains, Crowd) are untouched; update the team mapping if it names the old team.
     If the team was already renamed on GitHub but the database update failed, running it again finishes the job.
 
     USAGE: bot onboard github team-move <old_team> <new_team>

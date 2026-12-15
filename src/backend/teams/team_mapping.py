@@ -1,6 +1,7 @@
 """Mapping of the canonical team (the GitHub enterprise team slug) to each resource's own team.
 
-``config/team_mapping.yml`` holds one section per resource, each mapping canonical teams to that resource's team::
+``config/team_mapping.yml`` (the old, hand-edited form) held one section per resource, each mapping canonical
+teams to that resource's team::
 
     jetbrains:
       payments: payments-licenses       # applies to payments and everything below it (payments-backend, ...)

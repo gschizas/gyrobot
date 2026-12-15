@@ -2,7 +2,7 @@
 to the requested Crowd groups and emailed a welcome message with the generated password.
 
 The password is only ever held in memory: it is never logged, returned in a result or stored in ``provision_data``.
-The groups are the ones the canonical team maps to (``config/team_mapping.yml``, ``crowd:`` section), or the Crowd
+The groups are the ones the canonical team maps to (the team mapping, ``crowd:`` resource), or the Crowd
 group of the same name when there is no mapping, plus ``account.provision_data['extra_groups']``.
 """
 import dataclasses

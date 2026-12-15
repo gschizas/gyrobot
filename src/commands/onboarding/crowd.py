@@ -50,7 +50,7 @@ def _crowd_validate(params: dict, ctx: ExtendedContext) -> str | None:
     if not groups and params['team'] in available:
         groups = [params['team']]  # a Crowd group picked directly (the web UI's group tree)
     if not groups:
-        return f"No Crowd group mapping for canonical team '{params['team']}' (config/team_mapping.yml), " \
+        return f"No Crowd group mapping for canonical team '{params['team']}' (team mapping), " \
                f"and no Crowd group of that name."
     unknown = [g for g in [*groups, *params['group']] if g not in available]
     if unknown:
@@ -84,7 +84,7 @@ def onboard_crowd(ctx: ExtendedContext, user: str, team: str, group: tuple, give
                   surname: str | None = None):
     """Onboard a colleague for Crowd (Atlassian): creates the user, adds the groups and emails the password.
 
-    USER is the login or email address in the directory; TEAM is a canonical team (config/team_mapping.yml).
+    USER is the login or email address in the directory; TEAM is a canonical team (see the team mapping).
 
     USAGE: bot onboard crowd [add] <user> <team> [--group <crowd group>]... [--given-name <name>] [--surname <name>]
 

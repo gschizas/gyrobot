@@ -38,7 +38,7 @@ def _jetbrains_validate(params: dict, ctx: ExtendedContext) -> str | None:
     if existing and existing.status in LIVE_STATUSES:
         return f"{email} already has a JetBrains license (team: {existing.data.get('team_name', 'unknown')})."
 
-    # The argument is a canonical team (via config/team_mapping.yml) or else a JetBrains team name/slug/id
+    # The argument is a canonical team (via the team mapping) or else a JetBrains team name/slug/id
     requested = params['team_name']
     api = JetBrainsApi()
     mapped = resolve_team('jetbrains', requested)
@@ -97,7 +97,7 @@ def onboard_jetbrains(ctx: ExtendedContext, email: str, team_name: str, given_na
                       surname: str | None = None):
     """Onboard a colleague for JetBrains IntelliJ IDEA.
 
-    TEAM_NAME is a canonical team (mapped through config/team_mapping.yml) or a JetBrains team name, slug or id.
+    TEAM_NAME is a canonical team (mapped through the team mapping) or a JetBrains team name, slug or id.
     The name for the license comes from the directory; the options override it.
 
     USAGE: bot onboard jetbrains <email> <team_name> [--given-name <name>] [--surname <name>]
