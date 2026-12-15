@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from backend.accounts import Account, Provision
 from backend.people import crowd_accounts
-from commands.onboarding import crowd
+from commands.onboarding import crowd, linking
 from webapp import main
 from webapp.routers import web
 
@@ -60,10 +60,10 @@ class LinkValidateTest(unittest.TestCase):
     def validate(self, params, crowd_user, held=(), acc=None, existing=None):
         api = mock.Mock(get_user=mock.Mock(return_value=crowd_user))
         with mock.patch.object(crowd, 'CrowdApi', return_value=api), mock.patch.object(crowd, 'load_settings'), \
-                mock.patch.object(crowd, 'extract_email', side_effect=lambda ctx, text: text), \
+                mock.patch.object(linking, 'extract_email', side_effect=lambda ctx, text: text), \
                 mock.patch.object(crowd, 'find_provisions_by_username', return_value=list(held)), \
-                mock.patch.object(crowd, 'find_account_by_any_email', return_value=acc), \
-                mock.patch.object(crowd, 'get_provision', return_value=existing):
+                mock.patch.object(linking, 'find_account_by_any_email', return_value=acc), \
+                mock.patch.object(linking, 'get_provision', return_value=existing):
             return crowd._link_validate(params, mock.Mock())
 
     def test_username_defaults_to_the_email_login(self):

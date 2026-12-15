@@ -3,12 +3,11 @@ import os
 
 import click
 
-from backend.accounts.storage import LIVE_STATUSES, find_account_by_any_email, get_account_by_email, \
+from backend.accounts.storage import LIVE_STATUSES, get_account_by_email, \
     get_or_create_account, get_provision, get_provisions, set_provision_status
 from backend.approval import requires_approval
 from backend.team_admin import person_teams, teams_of
 from backend.messaging.outcome_mail import note_onboarding
-from backend.messaging.outcomes import DONE, Outcome
 from backend.arguments import extract_email
 from backend.integrations.crowd_config import load_settings
 from backend.integrations.jetbrains_api import JetBrainsApi
@@ -18,6 +17,7 @@ from backend.providers import ProvisionRequest, PROVIDERS, RESOURCE_LABELS
 from backend.teams.team_mapping import resolve_team
 from commands import DefaultCommandGroup
 from commands.extended_context import ExtendedContext
+from commands.onboarding.linking import already_has, check_email, report_linked
 
 if 'DATABASE_URL' not in os.environ:
     raise ImportError('DATABASE_URL not found in environment')
@@ -127,20 +127,16 @@ def _holder_of(holder: str) -> dict | None:
 
 
 def _link_validate(params: dict, ctx: ExtendedContext) -> str | None:
-    email = extract_email(ctx, params['email'])
-    if not email:
-        return f"'{params['email']}' is not a valid email address."
+    if error := check_email(ctx, params):
+        return error
+    email = params['email']
     holder = (params.get('holder') or '').strip().lower() or email
-    params['email'], params['holder'] = email, holder
+    params['holder'] = holder
     if _holder_of(holder) is None:
         return f"JetBrains has no license assigned to {holder}."
     if any((p.data.get('email') or '').lower() == holder for p in get_provisions('jetbrains')):
         return f"The license of {holder} is already linked to an account."
-    account = find_account_by_any_email(email)
-    existing = get_provision(account.id, 'jetbrains') if account else None
-    if existing and existing.status in LIVE_STATUSES:
-        return f"{email} already has a JetBrains license ({existing.data.get('email', 'unknown')})."
-    return None
+    return already_has(email, 'jetbrains', 'a JetBrains license', 'email')
 
 
 @jetbrains_group.command('link')
@@ -165,9 +161,5 @@ def jetbrains_link(ctx: ExtendedContext, email: str, holder: str | None = None):
         return f"Error: {message}"
     account = jetbrains_accounts.link(email, license_holder, by=ctx.chat.user_id)
     message = f"linked the license of {holder} (team {license_holder['team_name']}) to {account.primary_email}"
-    note_onboarding(ctx, 'jetbrains', RESOURCE_LABELS['jetbrains'], Outcome(message, DONE, 'linked'),
-                    account.primary_email, account.name)
-    ctx.chat.send_table(title=f'JetBrains license of {account.primary_email}',
-                        table=[{'Resource': RESOURCE_LABELS['jetbrains'], 'Result': message}])
-    return f"{RESOURCE_LABELS['jetbrains']}: {message}"
+    return report_linked(ctx, 'jetbrains', f'JetBrains license of {account.primary_email}', message, account)
 

@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from backend.accounts import Account, Provision
 from backend.people import jetbrains_accounts
-from commands.onboarding import jetbrains
+from commands.onboarding import jetbrains, linking
 from webapp import main
 from webapp.routers import web
 
@@ -83,10 +83,10 @@ class LinkValidateTest(unittest.TestCase):
     def validate(self, params, licences, recorded=(), acc=None, existing=None):
         api = mock.Mock(get_assigned_licenses=mock.Mock(return_value=licences))
         with mock.patch.object(jetbrains, 'JetBrainsApi', return_value=api), \
-                mock.patch.object(jetbrains, 'extract_email', side_effect=lambda ctx, text: text), \
+                mock.patch.object(linking, 'extract_email', side_effect=lambda ctx, text: text), \
                 mock.patch.object(jetbrains, 'get_provisions', return_value=list(recorded)), \
-                mock.patch.object(jetbrains, 'find_account_by_any_email', return_value=acc), \
-                mock.patch.object(jetbrains, 'get_provision', return_value=existing):
+                mock.patch.object(linking, 'find_account_by_any_email', return_value=acc), \
+                mock.patch.object(linking, 'get_provision', return_value=existing):
             return jetbrains._link_validate(params, mock.Mock())
 
     def test_holder_defaults_to_the_email(self):
