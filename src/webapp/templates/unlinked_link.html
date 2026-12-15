@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ page.heading }} - {{ bot_name() }} Onboarding{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<p><a href="{{ request.url_for('dashboard') }}">&larr; Back to onboarding</a> | <a href="{{ request.url_for('users_page') }}">All users</a></p>
+<h1>{{ page.heading }}</h1>
+<p>{{ page.intro|safe }}</p>
+{% if error %}
+<div class="error">{{ error }}</div>
+{% elif rows %}
+<p>
+    <input type="search" id="filter" placeholder="{{ page.filter_placeholder }}" size="40">
+    <label>Suggestion
+        <select id="suggestion">
+            <option value="">all</option>
+            <option value="yes">with a suggested account</option>
+            <option value="no">without</option>
+        </select>
+    </label>
+    {% if page.show_inactive %}<label><input type="checkbox" id="inactive"> Show inactive</label>{% endif %}
+    <a href="{{ request.url_for(page.form_route) }}?refresh=true">Refresh from {{ page.source }}</a>
+    <span id="count"></span>
+    <span id="selected"></span>
+</p>
+<datalist id="accounts"></datalist>
+<form method="post" data-stream id="unlinked-form" action="{{ request.url_for(page.submit_route) }}">
+<table id="{{ page.table_id }}" data-accounts-url="{{ request.url_for('slack_find_accounts') }}">
+    <thead>
+        <tr><th></th>{% for c in page.columns %}<th>{{ c }}</th>{% endfor %}<th>Link to account (email, or search by name)</th></tr>
+    </thead>
+    <tbody>
+        {% for r in rows %}
+        <tr data-inactive="{{ 1 if r.inactive else 0 }}" data-suggested="{{ 'yes' if r.suggestion else 'no' }}">
+            <td><input type="checkbox" name="{{ page.field }}" value="{{ r.key }}"></td>
+            {% for text, note in r.cells %}
+            <td>{{ text }}{% if note %} <small>({{ note }})</small>{% endif %}</td>
+            {% endfor %}
+            <td><input type="text" name="account_{{ r.key }}" list="accounts" size="40" autocomplete="off"
+                       value="{{ r.suggestion }}" placeholder="required"
+                       {% if r.matched_by %}title="Matched by {{ r.matched_by }}"{% endif %}></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<p>
+    <button type="button" id="prev">&larr; Previous</button>
+    <span id="pageinfo"></span>
+    <button type="button" id="next">Next &rarr;</button>
+    <button type="button" id="tick-shown">Tick the shown {{ page.items_label }} that have an account</button>
+</p>
+<p><button type="submit">Link the selected {{ page.items_label }}</button></p>
+</form>
+<script src="{{ request.url_for('static', path='unlinked_link.js') }}"></script>
+{% else %}
+<p>{{ page.empty_message }}</p>
+{% endif %}
+{% endblock %}

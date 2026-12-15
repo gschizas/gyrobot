@@ -41,6 +41,7 @@ from webapp.auth_ldap import ldap_authenticate, login_placeholder
 from webapp.cache import cached
 from webapp.command_runner import CommandRunResult, run_bot_command  # noqa: F401 - the tests build results with it
 from webapp.favicons import get_favicon
+from webapp.link_pages import LinkPage, link_row, page_context, submit_rows
 from webapp.streaming import bulk_response, row_view
 from webapp.templating import templates
 
@@ -692,35 +693,42 @@ def _load_crowd_users() -> list[dict]:
     return sorted(CrowdApi().list_users(), key=lambda u: (not u.get('active', True), u.get('name', '').lower()))
 
 
+CROWD_LINK_PAGE = LinkPage(
+    source='Crowd', heading='Crowd users without an account',
+    intro="""These Crowd users are not linked to any gyrobot account. The account is suggested when it has the user's
+email, or an email whose part before the <code>@</code> is the username. Tick the ones to link and check the account of
+each (an email, or search by name); an unknown email creates a new account. Nothing is created in Crowd. Each is queued
+for approval like <code>onboard crowd link</code> in chat.""",
+    filter_placeholder='Filter by username, name or email', columns=('Username', 'Name', 'Email'),
+    field='crowd_user', table_id='crowd-users', form_route='crowd_unlinked_form',
+    submit_route='crowd_unlinked_submit', command=('onboard', 'crowd', 'link'),
+    items_label='users', empty_message='Every Crowd user is already linked to an account.',
+    pick_error='Pick the account to link this Crowd user to.', show_inactive=True)
+
+
+def _crowd_link_rows(users: list[dict]) -> list[dict]:
+    return [link_row(
+        u['name'],
+        [(u['name'], '' if u.get('active', True) else 'inactive'),
+         u.get('display-name') or f"{u.get('first-name') or ''} {u.get('last-name') or ''}".strip(),
+         u.get('email') or ''],
+        u.get('suggestion'), u.get('matched_by'), inactive=not u.get('active', True)) for u in users]
+
+
 @router.get('/onboarding/crowd/unlinked', include_in_schema=False)
 def crowd_unlinked_form(request: Request, refresh: bool = False):
-    users, error = [], None
-    try:
-        users = unlinked_crowd_users(_load_crowd_users(refresh))
-    except Exception as ex:
-        logger.warning(f"Failed to list the Crowd users: {ex!r}")
-        error = f'Could not load the Crowd users ({ex}).'
-    return templates.TemplateResponse(request, 'crowd_unlinked.html', {
-        'user': _current_user(request), 'users': users, 'error': error})
+    context = page_context(CROWD_LINK_PAGE, _current_user(request),
+                           lambda: unlinked_crowd_users(_load_crowd_users(refresh)), _crowd_link_rows, logger)
+    return templates.TemplateResponse(request, 'unlinked_link.html', context)
 
 
 @router.post('/onboarding/crowd/unlinked', include_in_schema=False)
 async def crowd_unlinked_submit(request: Request):
     form_data = await request.form()
     user = _current_user(request)
-
-    def rows():
-        for username in dict.fromkeys(form_data.getlist('crowd_user')):
-            target = (form_data.get(f'account_{username}') or '').strip()
-            if not target:
-                yield row_view(username, error='Pick the account to link this Crowd user to.')
-            else:
-                yield row_view(username, f"\u2192 {target}", run_bot_command(
-                    ['onboard', 'crowd', 'link', target, username], user_id=user,
-                    channel_name=config.web_channel_name(), team_name=config.web_team_name()))
-    return await bulk_response(request, user, rows, title='Crowd users without an account',
-                               count_label='request(s) submitted', back=request.url_for('crowd_unlinked_form'),
-                               back_label='Back to the list')
+    return await bulk_response(request, user, lambda: submit_rows(CROWD_LINK_PAGE, form_data, user, run_bot_command),
+                               title=CROWD_LINK_PAGE.heading, count_label='request(s) submitted',
+                               back=request.url_for('crowd_unlinked_form'), back_label='Back to the list')
 
 
 @cached('jetbrains_holders')
@@ -729,35 +737,43 @@ def _load_jetbrains_holders() -> list[dict]:
     return jetbrains_holders(JetBrainsApi().get_licenses(assigned=True))
 
 
+JETBRAINS_LINK_PAGE = LinkPage(
+    source='JetBrains', heading='JetBrains licenses without an account',
+    intro="""These people hold a JetBrains license that no gyrobot account records. The account is suggested when it has
+the holder's email, the same name, or an email whose part before the <code>@</code> is the holder's. Tick the ones to
+link and check the account of each (an email, or search by name); the holder's email becomes another address of the
+account, and an unknown email creates a new account. Nothing is assigned or changed in JetBrains. Each is queued for
+approval like <code>onboard jetbrains link</code> in chat.""",
+    filter_placeholder='Filter by email, name or team', columns=('Holder email', 'Name', 'JetBrains team'),
+    field='holder', table_id='jetbrains-holders', form_route='jetbrains_unlinked_form',
+    submit_route='jetbrains_unlinked_submit', command=('onboard', 'jetbrains', 'link'),
+    items_label='licenses', empty_message='Every JetBrains license holder is already linked to an account.',
+    pick_error='Pick the account to link this license to.')
+
+
+def _jetbrains_link_rows(holders: list[dict]) -> list[dict]:
+    return [link_row(
+        h['email'],
+        [(h['email'], f"{h['licenses']} licenses" if h['licenses'] > 1 else ''), h['name'], h['team_name']],
+        h.get('suggestion'), h.get('matched_by')) for h in holders]
+
+
 @router.get('/onboarding/jetbrains/unlinked', include_in_schema=False)
 def jetbrains_unlinked_form(request: Request, refresh: bool = False):
-    holders, error = [], None
-    try:
-        holders = unlinked_jetbrains_holders(_load_jetbrains_holders(refresh))
-    except Exception as ex:
-        logger.warning(f"Failed to list the JetBrains licenses: {ex!r}")
-        error = f'Could not load the JetBrains licenses ({ex}).'
-    return templates.TemplateResponse(request, 'jetbrains_unlinked.html', {
-        'user': _current_user(request), 'holders': holders, 'error': error})
+    context = page_context(JETBRAINS_LINK_PAGE, _current_user(request),
+                           lambda: unlinked_jetbrains_holders(_load_jetbrains_holders(refresh)),
+                           _jetbrains_link_rows, logger)
+    return templates.TemplateResponse(request, 'unlinked_link.html', context)
 
 
 @router.post('/onboarding/jetbrains/unlinked', include_in_schema=False)
 async def jetbrains_unlinked_submit(request: Request):
     form_data = await request.form()
     user = _current_user(request)
-
-    def rows():
-        for holder in dict.fromkeys(form_data.getlist('holder')):
-            target = (form_data.get(f'account_{holder}') or '').strip()
-            if not target:
-                yield row_view(holder, error='Pick the account to link this license to.')
-            else:
-                yield row_view(holder, f"\u2192 {target}", run_bot_command(
-                    ['onboard', 'jetbrains', 'link', target, holder], user_id=user,
-                    channel_name=config.web_channel_name(), team_name=config.web_team_name()))
-    return await bulk_response(request, user, rows, title='JetBrains licenses without an account',
-                               count_label='request(s) submitted', back=request.url_for('jetbrains_unlinked_form'),
-                               back_label='Back to the list')
+    return await bulk_response(request, user,
+                               lambda: submit_rows(JETBRAINS_LINK_PAGE, form_data, user, run_bot_command),
+                               title=JETBRAINS_LINK_PAGE.heading, count_label='request(s) submitted',
+                               back=request.url_for('jetbrains_unlinked_form'), back_label='Back to the list')
 
 
 @router.get('/onboarding/crowd/bulk', include_in_schema=False)
