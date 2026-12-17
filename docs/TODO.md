@@ -66,15 +66,12 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
    `github_cancel` command lack it; `github_cancel` copes by matching on login/email, but the id could be filled in
    from the pending invitations for `invited` rows.
 5. **`ProvisionRequest` cleanup** (`backend/providers/base.py`, formerly `Account`):
-   - `userid` and `team` are required, but `onboard slack`, `onboard crowd`, `onboard jetbrains` and `offboard`
-     build it with only `name` and `email`, which raises `TypeError`. Give both a default of `''`.
+   - (Done: every caller now passes `userid` and `team`, so the `TypeError` no longer occurs.)
    - Rename the `provision_data` field to `result_data`, and the `account` parameter of the provider functions to
      `request`.
    - Tidy the old `Account as ProviderAccount` import aliases.
-6. **Permissions web page**: a page to manage permissions. Gather all functions that need permissions
-   (reflection over the registered commands / `check_security` and `requires_approval` decorators?). Open question:
-   how to handle roles. It should present a list of people to choose from, either from Slack or from the
-   active directory.
+6. **DONE** Permissions web page: `/admin/permissions` (see `WEB-AND-API.md`). Originally: a page to manage
+   permissions, listing the functions that need rules and offering people to choose from.
 7. **Store active directory users with their domain**: store e.g. `jdoe@example.com` instead of just `jdoe`.
 8. **Move all database access to SQLAlchemy + Alembic**. Everything the bot owns is one PostgreSQL database, so use
    a single migration history, and move the queries from psycopg to SQLAlchemy as well (not only the schema).
@@ -101,7 +98,8 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
      permission rules (`permission_rules`) naming the three commands.
    - Optionally drop the `"machineState"`, `"jobQueue"`, `"Votes"`, `"Answers"` and `"Receipts"` tables and
      `public.submissions`; they stay out of the Alembic baseline.
-10. **Permission groups**: many commands need near-identical rules (one rule per function, e.g. the `onboard`
+10. **DONE** (wildcard rules and `/admin/permissions/groups`, see "Simplifying the permission flow" items 1 and 2).
+    Original description: many commands need near-identical rules (one rule per function, e.g. the `onboard`
     commands, `permissions reload`/`show`, `webapp.routers.permissions:manage`). Group functions so that one rule
     covers a set, for example a named group of function names or a prefix match in `permission_rules`, and use it for
     the web UI's Administration section too (the dashboard currently checks `manage` and `permissions reload` separately).
@@ -110,9 +108,11 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
     per team; role edits go through the approval queue.
     **DONE (slice 1, pending `alembic upgrade head` on the real database):** `roles` (seeded from the former enum) and
     `team_memberships` (migration `0006`), optional `--role` on `onboard github` (chat, web form, bulk web page, API).
-    **Remaining:** the members page (list/edit a team's roles), role on the other
-    onboard commands and `onboard move`, retire the unused `Role` enum, a roles admin page.
-    - `Role` (`backend/providers/base.py`) and `ProvisionRequest.role` exist but nothing sets or stores a role yet.
+    **DONE since:** the roles page (`/onboarding/roles`), the roles admin page and the `onboard role` and
+    `onboard role-save` commands.
+    **Remaining:** role on the other onboard commands and `onboard move`, retire the unused `Role` enum.
+    - `ProvisionRequest.role` is stored in `team_memberships` by `onboard github`; the `Role` enum in
+      `backend/providers/base.py` is unused.
     - Add an optional role to the onboarding commands/forms and store it. Options: a nullable `accounts.role`
       (one role per person; simplest), or a `role` on the team membership (one role per person per team, needed if
       someone can be in several teams). Prefer a separate membership table (`account_id`, `team`, `role`,
@@ -128,7 +128,9 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
       from the UI.
     - Prefer A. It also gives item 13 a place to hang team admins on. Show the display name everywhere (tree,
       tables, `whois`) and keep the slug as the key in commands and storage.
-13. **Team administrators** (people who may edit the members of their own team). Options, from simplest:
+13. **Team administrators** (people who may edit the members of their own team). Option 2 is built (`is_team_admin`
+    on the role, commands scoped with `team_scope=person_teams()`); the rest is tracked in "Team admins may request
+    onboarding". Options, from simplest:
     1. A `team_admin` flag on the membership (item 11). Authorisation is "caller is a team admin of the team, or of
        an ancestor team", and is checked by the page and the API, not through `permission_rules`. Needs the
        caller's identity mapped to an account (by email from the LDAP login).
@@ -146,7 +148,8 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
       that the current team's admin (or a global approver) approves. Everything stays in the approval queue and the
       history, so a pull is traceable. Whichever is chosen, a team admin never gets rights outside their subtree,
       and may not promote themselves or others to team admin (only a global approver does).
-14. **Roles in the database instead of an enum**: needed if different team hierarchies use different roles.
+14. **DONE** (option B: `roles` table, edited at `/onboarding/roles/definitions` and with `onboard role-save`).
+    Original description: needed if different team hierarchies use different roles.
     - Option A: keep the enum; simplest and type-checked, but a new role is a code change and one list serves every
       team.
     - Option B: a `roles` table (`key`, `display_name`, `is_team_admin`) plus an optional `team_prefix` (or a join
