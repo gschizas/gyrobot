@@ -19,7 +19,8 @@ Core concepts:
   `uv run python scripts/import_team_mapping.py <env-name>` (after `alembic upgrade head`, migrations 0011 and 0012). The
   names a mapping points to are one row each in `team_mapping_targets` (history in `team_mappings_history_targets`). Other
   processes pick up edits within 30 seconds.
-- **Allowed email domains** (`allowed_email_domains` in `config/github.yml`): the domains accepted for onboarding.
+- **Allowed email domains** (`allowed_email_domains` in `config/organization.yml`; `config/github.yml` is still read
+  when the new file has no such key): the domains accepted for onboarding and offboarding.
   Comparison ignores case. Empty means no restriction.
 
 ## `onboard`

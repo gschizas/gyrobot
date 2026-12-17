@@ -2,7 +2,7 @@
 
 The approval rules carry ``{slack id: {name, team}}`` taken from the hand-written comments of
 ``approvals.permissions.yml`` (see ``migrate_permissions.py``). The comment has no email, so each one is matched to an account: a name without spaces is the email local part
-(``<name>@<domain>`` for each of ``allowed_email_domains`` in ``config/github.yml``); any other name is compared with the display names
+(``<name>@<domain>`` for each of ``allowed_email_domains`` in ``config/organization.yml``); any other name is compared with the display names
 of the accounts (case, accent and spacing insensitive, a Greek name romanized first). Only unique matches are
 linked; ambiguous or unknown ones are listed for you to handle with ``bot onboard slack <email> <id>``. Ids already linked are left alone. With --resolve each id is also looked up in
 Slack (needs SLACK_BOT_TOKEN) to record its sign-in email.
@@ -60,7 +60,7 @@ def main(apply, resolve):
     directory = SlackDirectory() if resolve else _NoLookup()
     domains = allowed_email_domains()
     if not domains:
-        raise click.ClickException('allowed_email_domains in config/github.yml is empty: no mail domain to use')
+        raise click.ClickException('allowed_email_domains in config/organization.yml is empty: no mail domain to use')
     accounts = [a for a in storage.get_all_accounts() if a.name]
     counts = Counter()
     lines = []
