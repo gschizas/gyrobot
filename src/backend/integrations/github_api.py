@@ -190,8 +190,8 @@ class GitHubApi():
         self.organization = config['organization']
         self.signing_key = config['signing_key']
         self.personal_access_token = config['personal_access_token']
-        # Email domains allowed to onboard for GitHub Copilot; empty/absent means no restriction.
-        self.allowed_email_domains = email_domains.allowed_email_domains(config)
+        # Email domains allowed to onboard (config/organization.yml); empty/absent means no restriction.
+        self.allowed_email_domains = email_domains.allowed_email_domains()
         # Subset of allowed_email_domains that require an Active Directory lookup before onboarding.
         self.ad_check_email_domains = config.get('ad_check_email_domains', [])
         # Days after which an invited user who never appears in the enterprise is marked 'expired'.

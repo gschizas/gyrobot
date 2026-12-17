@@ -177,10 +177,10 @@ def _jetbrains_options(user: str, teams: list) -> list[dict] | None:
 
 def _github_email_placeholder() -> str:
     """Example email address for the bulk onboarding form, derived from the
-    ``allowed_email_domains`` configured in ``config/github.yml`` (falls back
+    ``allowed_email_domains`` configured in ``config/organization.yml`` (falls back
     to a generic example if unset/unavailable)."""
     try:
-        domains = GitHubApi().allowed_email_domains
+        domains = allowed_email_domains()
     except Exception:
         domains = None
     domain = domains[0] if domains else 'example.com'
