@@ -33,6 +33,7 @@ from backend.accounts.manager import refresh_manager
 from backend.messaging.outcome_mail import note_onboarding, send_outcome_notice
 from backend.providers import PROVIDERS, RESOURCE_LABELS
 from backend.providers import slack_provision
+from backend.people.email_domains import email_domain, is_allowed_email
 from backend.people.slack_accounts import parse_member_id
 from backend.people import slack_accounts
 from commands import DefaultCommandGroup, gyrobot
@@ -58,6 +59,16 @@ def _offboard_summary(params: dict) -> str:
 
 
 OFFBOARD_RESOURCES = ('github', 'crowd', 'jetbrains', 'slack')
+
+
+def _offboard_validate(params: dict, ctx: ExtendedContext | None = None) -> str | None:
+    email = (extract_email(ctx, params['email']) if ctx else None) or params['email'].strip()
+    params['email'] = email
+    if '@' not in email:
+        return f"{email} is not an email address."
+    if not is_allowed_email(email):
+        return f"Invalid Email Domain {email_domain(email)}."
+    return None
 
 
 def _offboard_resources(params: dict) -> list[str]:
@@ -166,7 +177,7 @@ def slack_pending(ctx: ExtendedContext, as_excel: bool):
 @click.option('--only-jetbrains', is_flag=True, help='Offboard only JetBrains')
 @click.option('--only-slack', is_flag=True, help='Offboard only Slack')
 @click.pass_context
-@requires_approval(summarize=_offboard_summary, team_scope=person_teams())
+@requires_approval(summarize=_offboard_summary, validate=_offboard_validate, team_scope=person_teams())
 def offboard(ctx: ExtendedContext, email: str, only_github: bool = False, only_crowd: bool = False,
              only_jetbrains: bool = False, only_slack: bool = False):
     """Offboard a colleague: remove all licenses/entries and deactivate Slack.
