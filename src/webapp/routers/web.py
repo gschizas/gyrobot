@@ -645,8 +645,10 @@ async def slack_pending_page(request: Request):
     except Exception as ex:
         logger.warning(f"Failed to list the pending Slack deactivations: {ex!r}")
         error = f'Could not load the list ({ex}).'
+    workspace_url = await run_in_threadpool(_slack_workspace_url)
     return templates.TemplateResponse(request, 'slack_pending.html', {
-        'user': _current_user(request), 'rows': rows, 'error': error})
+        'user': _current_user(request), 'rows': rows, 'error': error,
+        'slack_admin_url': workspace_url + '/admin' if workspace_url else None})
 
 
 @router.get('/onboarding/slack/unlinked', include_in_schema=False)

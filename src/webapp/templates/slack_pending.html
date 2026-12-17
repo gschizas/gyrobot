@@ -3,6 +3,9 @@
 {% block main_class %}wide{% endblock %}
 {% block content %}
 <h1>Slack accounts to deactivate</h1>
+{% if slack_admin_url %}
+<p><a href="{{ slack_admin_url }}" target="_blank" rel="noopener">Open the Slack admin interface &rarr;</a></p>
+{% endif %}
 <p>These people were offboarded, but a Slack administrator still has to deactivate their Slack accounts by hand.
 Slack is asked again each time the page is loaded; people whose accounts are all deactivated drop off the list.</p>
 {% if error %}
