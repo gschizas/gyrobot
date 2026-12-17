@@ -220,6 +220,29 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
 24. **Deep link to a JetBrains license (low priority)**: the users page shows the license ids as text, because the
     JetBrains Licensing Console (`https://console.jetbrains.cloud/`) has no known deep link to one license or user.
     Revisit if the console gets stable URLs (a license or a team page), and link from the id then.
+25. **Scheduled offboarding** (decided, not built): `offboard <email> --on <date>` (also on the web form and the REST
+    API) queues the request for approval as usual; the approver sees and approves it at once, and the date only
+    controls when it runs.
+    - **Storage**: `approval_requests` gets a `run_at` column and a `scheduled` status (`pending` → `scheduled` →
+      `executed`/`failed`/`cancelled`). `approvals list`/`show` and the Slack notice show the date. A migration adds them.
+    - **Which commands**: only `offboard` for now, but built generically (a date option an approval-gated command opts
+      into), so `onboard move` can follow. `onboard` itself does not need it.
+    - **Date limits**: not in the past, at most 3 months ahead; the maximum is set in config. Only one scheduled
+      offboarding per person: a second one is rejected. `--only-*` subsets are allowed and stored with the request.
+    - **Approval**: approving a dated request marks it `scheduled`. Approving after the date has passed runs it
+      right away. A dated request nobody approves stays `pending` as today.
+    - **Runner**: a background thread in the bot process (like the GitHub check, in `background_tasks.py`) that
+      looks for due items every few minutes; they run from 06:00 server local time on the date. After downtime it
+      catches up on the next start. Only the bot process runs it, never the web process.
+    - **When it fires**: it runs as the approver who approved it. It first re-checks: skip and report if the person
+      is already offboarded or the account is gone, and re-check that the person is still in a team the approver may
+      approve for.
+    - **Reminders**: to the requester and the person's manager, 3 days and 1 day before (existing outcome mail).
+      A failed run is reported to the requester; "run again" works as today.
+    - **Cancel/reschedule**: commands (`offboard scheduled`, `offboard cancel`, `offboard reschedule`) usable by the
+      requester, approvers and anyone with `run` access; they also work on approved, still-waiting items.
+    - **Also**: a "Scheduled" list in the web UI and the REST API, history rows for create, approve, cancel and run,
+      permission rule seeds for the new commands.
 
 ## Per-instance configuration and data
 
