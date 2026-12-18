@@ -110,9 +110,8 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
     `team_memberships` (migration `0006`), optional `--role` on `onboard github` (chat, web form, bulk web page, API).
     **DONE since:** the roles page (`/onboarding/roles`), the roles admin page and the `onboard role` and
     `onboard role-save` commands.
-    **Remaining:** role on the other onboard commands and `onboard move`, retire the unused `Role` enum.
-    - `ProvisionRequest.role` is stored in `team_memberships` by `onboard github`; the `Role` enum in
-      `backend/providers/base.py` is unused.
+    **Remaining:** role on the other onboard commands and `onboard move`.
+    - `ProvisionRequest.role` is stored in `team_memberships` by `onboard github`. The `Role` enum is gone.
     - Add an optional role to the onboarding commands/forms and store it. Options: a nullable `accounts.role`
       (one role per person; simplest), or a `role` on the team membership (one role per person per team, needed if
       someone can be in several teams). Prefer a separate membership table (`account_id`, `team`, `role`,
@@ -134,7 +133,7 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
     1. A `team_admin` flag on the membership (item 11). Authorisation is "caller is a team admin of the team, or of
        an ancestor team", and is checked by the page and the API, not through `permission_rules`. Needs the
        caller's identity mapped to an account (by email from the LDAP login).
-    2. A role attribute: `Role` gets an `is_admin` property (e.g. facilitator, scrum master, product owner), so
+    2. A role attribute: roles get an `is_admin` property (e.g. facilitator, scrum master, product owner), so
        whoever holds such a role in a team administers it. No extra flag, but it ties authority to job titles. If
        roles move into the database (item 14), it becomes an `is_team_admin` column on the role.
     3. Per-team rules in `permission_rules`, one row per team. Reuses the existing UI, but a team change means an
