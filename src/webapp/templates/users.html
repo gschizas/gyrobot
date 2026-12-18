@@ -19,6 +19,7 @@
             {% for s in people|map(attribute='provisions')|sum(start=[])|map(attribute='status')|unique|sort %}<option>{{ s }}</option>{% endfor %}
         </select>
     </label>
+    <a id="export" href="{{ request.url_for('users_export') }}" data-base="{{ request.url_for('users_export') }}">Export Excel</a>
     <span id="count"></span>
 </p>
 <table id="people">
@@ -70,6 +71,9 @@
             if (ok) shown++;
         });
         document.getElementById('count').textContent = shown + ' of ' + rows.length + ' shown';
+        const exportQuery = new URLSearchParams({q: filter.value.trim(), resource: resource.value, status: status.value});
+        const exportLink = document.getElementById('export');
+        exportLink.href = exportLink.dataset.base + '?' + exportQuery.toString();
     }
     [filter, resource, status].forEach(e => e.addEventListener('input', render));
     render();

@@ -248,6 +248,42 @@ def reload_permissions(request: Request):
 
 @router.get('/onboarding/users', include_in_schema=False)
 def users_page(request: Request):
+    people = _people()
+    return templates.TemplateResponse(request, 'users.html', {
+        'user': _current_user(request), 'people': people, 'slack_url': _slack_workspace_url(),
+        'crowd_url': _crowd_url()})
+
+
+@router.get('/onboarding/users/export', include_in_schema=False)
+def users_export(q: str = '', resource: str = '', status: str = ''):
+    """The accounts as an Excel file, with the filters the page had (the same for the search text, resource and
+    status; the page's per-column filters are not applied)."""
+    rows = []
+    for p in _people():
+        account = p['account']
+        provisions = [pr for pr in p['provisions']
+                      if (not resource or pr.resource == resource) and (not status or pr.status == status)]
+        if (resource or status) and not provisions:
+            continue
+        row = {'Name': account.name or '', 'Email': account.primary_email,
+               'Additional emails': ', '.join(account.metadata.get('additional_emails', [])),
+               'Team': account.team or '',
+               'Roles': ', '.join(f'{team}: {role}' for team, role in p['roles']),
+               'Provisions': '; '.join(
+                   f"{pr.resource}: {pr.status}" + (f" ({pr.data['username']})" if pr.data.get('username') else '')
+                   for pr in p['provisions'])}
+        if q.strip().lower() in ' '.join(str(v) for v in row.values()).lower():
+            rows.append(row)
+    return _xlsx_response(rows, 'Users', 'Users', 'users.xlsx')
+
+
+def _xlsx_response(rows: list[dict], sheet: str, table: str, filename: str) -> Response:
+    return Response(rows_to_xlsx(rows, sheet, table),
+                    media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    headers={'Content-Disposition': f'attachment; filename="{filename}"'})
+
+
+def _people() -> list[dict]:
     role_names = {r.key: r.display_name for r in list_roles(active_only=False)}
     roles: dict = {}
     for member in list_team_members():
@@ -269,9 +305,7 @@ def users_page(request: Request):
                         and pr.data.get('license_id')]
         people.append({'account': account, 'provisions': provisions, 'roles': roles.get(account.id, []),
                        'jetbrains_licenses': licenses})
-    return templates.TemplateResponse(request, 'users.html', {
-        'user': _current_user(request), 'people': people, 'slack_url': _slack_workspace_url(),
-        'crowd_url': _crowd_url()})
+    return people
 
 
 def _crowd_url() -> str | None:
