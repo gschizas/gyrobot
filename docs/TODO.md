@@ -40,8 +40,8 @@ Ideas to make permissions less laborious. 2 and 4 are done first, one commit eac
    (`commands/approvals.py`) should also notify the approvals channel.
 4. **Inconsistent validation errors** in `_github_validate`: user-not-found returns a message, but
    bad team / email domain raise `RuntimeError`. Return strings for all.
-5. **No tests**: add pytest coverage for `_parse_id_spec`, `convert_slack_emoji`,
-   `flatten_team_tree` and the invitation expiry decision.
+5. **DONE** Tests for `_parse_id_spec`, `convert_slack_emoji`, `flatten_team_tree` and the invitation expiry decision
+   (`tests/test_approval_ids.py`, `test_emoji_and_team_tree.py`, `test_invitation_expiry.py`).
 6. **Single notification sender**: `backend.messaging.notifications.set_sender` supports only one sender
    and the web process has none (see the notifications section above).
 
