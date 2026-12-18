@@ -22,6 +22,7 @@ class LinkPage:
     empty_message: str
     pick_error: str
     show_inactive: bool = False
+    export_route: str = ''  # an Excel export of the (filtered) rows, when set
 
 
 def link_row(key: str, cells: list, suggestion: str | None, matched_by: str | None, inactive: bool = False) -> dict:
@@ -40,6 +41,24 @@ def page_context(page: LinkPage, user: str, load: Callable[[], list[dict]], to_r
         logger.warning(f"Failed to list the {page.items_label} of {page.source}: {ex!r}")
         error = f'Could not load the {page.source} {page.items_label} ({ex}).'
     return {'user': user, 'page': page, 'rows': rows, 'error': error}
+
+
+def export_rows(page: LinkPage, rows: list[dict], q: str = '', suggestion: str = '',
+                inactive: bool = True) -> list[dict]:
+    """The rows the page shows with these filters (as its script applies them), as dicts for an Excel sheet."""
+    q = q.strip().lower()
+    result = []
+    for row in rows:
+        text = ' '.join(f'{cell} {note}' for cell, note in row['cells']).lower()
+        if (row['inactive'] and not inactive) or (q and q not in text):
+            continue
+        if suggestion and bool(row['suggestion']) != (suggestion == 'yes'):
+            continue
+        item = {column: cell for column, (cell, _) in zip(page.columns, row['cells'])}
+        item['Suggested account'] = row['suggestion']
+        item['Matched by'] = row['matched_by']
+        result.append(item)
+    return result
 
 
 def submit_rows(page: LinkPage, form_data, user: str, run: Callable[[list[str], str], object]):

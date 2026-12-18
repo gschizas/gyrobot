@@ -42,7 +42,7 @@ from webapp.auth_ldap import ldap_authenticate, login_placeholder
 from webapp.cache import cached
 from webapp.command_runner import CommandRunResult, run_bot_command  # noqa: F401 - the tests build results with it
 from webapp.favicons import get_favicon
-from webapp.link_pages import LinkPage, link_row, page_context, submit_rows
+from webapp.link_pages import LinkPage, export_rows, link_row, page_context, submit_rows
 from webapp.streaming import bulk_response, row_view
 from webapp.templating import templates
 
@@ -731,9 +731,7 @@ def slack_unlinked_export(q: str = '', domain: str = '', deleted: bool = False):
     rows = [{'Name': m['name'], 'Slack id': m['id'], 'Email': m['email'], 'Email domain': m['domain'],
              'Company email': 'yes' if m['own_domain'] else 'no', 'Deactivated': 'yes' if m['deleted'] else 'no'}
             for m in filter_unlinked(members, q, domain, deleted)]
-    return Response(rows_to_xlsx(rows, 'Slack members', 'SlackMembers'),
-                    media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                    headers={'Content-Disposition': 'attachment; filename="slack-members-without-account.xlsx"'})
+    return _xlsx_response(rows, 'Slack members', 'SlackMembers', 'slack-members-without-account.xlsx')
 
 
 @router.post('/onboarding/slack/unlinked', include_in_schema=False)
@@ -775,7 +773,8 @@ for approval like <code>onboard crowd link</code> in chat.""",
     field='crowd_user', table_id='crowd-users', form_route='crowd_unlinked_form',
     submit_route='crowd_unlinked_submit', command=('onboard', 'crowd', 'link'),
     items_label='users', empty_message='Every Crowd user is already linked to an account.',
-    pick_error='Pick the account to link this Crowd user to.', show_inactive=True)
+    pick_error='Pick the account to link this Crowd user to.', show_inactive=True,
+    export_route='crowd_unlinked_export')
 
 
 def _crowd_link_rows(users: list[dict]) -> list[dict]:
@@ -819,7 +818,7 @@ approval like <code>onboard jetbrains link</code> in chat.""",
     field='holder', table_id='jetbrains-holders', form_route='jetbrains_unlinked_form',
     submit_route='jetbrains_unlinked_submit', command=('onboard', 'jetbrains', 'link'),
     items_label='licenses', empty_message='Every JetBrains license holder is already linked to an account.',
-    pick_error='Pick the account to link this license to.')
+    pick_error='Pick the account to link this license to.', export_route='jetbrains_unlinked_export')
 
 
 def _jetbrains_link_rows(holders: list[dict]) -> list[dict]:
@@ -835,6 +834,32 @@ def jetbrains_unlinked_form(request: Request, refresh: bool = False):
                            lambda: unlinked_jetbrains_holders(_load_jetbrains_holders(refresh)),
                            _jetbrains_link_rows, logger)
     return templates.TemplateResponse(request, 'unlinked_link.html', context)
+
+
+@router.get('/onboarding/jetbrains/unlinked/export', include_in_schema=False)
+async def jetbrains_unlinked_export(q: str = '', suggestion: str = '', inactive: bool = False):
+    try:
+        holders = await run_in_threadpool(lambda: unlinked_jetbrains_holders(_load_jetbrains_holders(False)))
+    except Exception as ex:
+        logger.warning(f"Failed to list the JetBrains licenses: {ex!r}")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f'Could not load the JetBrains licenses ({ex}).')
+    rows = export_rows(JETBRAINS_LINK_PAGE, _jetbrains_link_rows(holders), q, suggestion, inactive)
+    return _xlsx_response(rows, 'JetBrains licenses', 'JetBrainsLicenses', 'jetbrains-licenses-without-account.xlsx')
+
+
+def _crowd_users_or_502() -> list[dict]:
+    try:
+        return unlinked_crowd_users(_load_crowd_users(False))
+    except Exception as ex:
+        logger.warning(f"Failed to list the Crowd users: {ex!r}")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f'Could not load the Crowd users ({ex}).')
+
+
+@router.get('/onboarding/crowd/unlinked/export', include_in_schema=False)
+async def crowd_unlinked_export(q: str = '', suggestion: str = '', inactive: bool = False):
+    users = await run_in_threadpool(_crowd_users_or_502)
+    rows = export_rows(CROWD_LINK_PAGE, _crowd_link_rows(users), q, suggestion, inactive)
+    return _xlsx_response(rows, 'Crowd users', 'CrowdUsers', 'crowd-users-without-account.xlsx')
 
 
 @router.post('/onboarding/jetbrains/unlinked', include_in_schema=False)

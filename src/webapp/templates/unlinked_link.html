@@ -19,6 +19,8 @@
     </label>
     {% if page.show_inactive %}<label><input type="checkbox" id="inactive"> Show inactive</label>{% endif %}
     <a href="{{ request.url_for(page.form_route) }}?refresh=true">Refresh from {{ page.source }}</a>
+    {% if page.export_route %}<a id="export" href="{{ request.url_for(page.export_route) }}"
+       data-base="{{ request.url_for(page.export_route) }}">Export Excel</a>{% endif %}
     <span id="count"></span>
     <span id="selected"></span>
 </p>

@@ -31,6 +31,13 @@
         p.delete('refresh');
         const query = p.toString();
         history.replaceState(null, '', location.pathname + (query ? '?' + query : ''));
+        const exportLink = document.getElementById('export');
+        if (exportLink) {
+            // The export uses the same filters (not the page)
+            p.delete('page');
+            const exportQuery = p.toString();
+            exportLink.href = exportLink.dataset.base + (exportQuery ? '?' + exportQuery : '');
+        }
     }
 
     function shownRows() {
