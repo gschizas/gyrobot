@@ -129,6 +129,33 @@ class SlackFormTest(unittest.TestCase):
         self.assertIn('U3CCCCC', cells)
         self.assertNotIn('U1AAAAA', cells)
 
+    def test_users_export_applies_resource_and_status_filters(self):
+        def person(name, *provisions):
+            return {'account': Account(name=name, primary_email=f'{name}@x.test', team='t'), 'roles': [('t', 'Lead')],
+                    'provisions': [Provision(account_id=uuid4(), resource=r, status=s, data={}) for r, s in provisions],
+                    'jetbrains_licenses': []}
+        people = [person('alice', ('github', 'active'), ('slack', 'active')), person('bob', ('github', 'removed')),
+                  person('carol')]
+        with mock.patch.object(web, '_people', return_value=people):
+            def get(**params):
+                return self._cells(self.client.get('/onboarding/users/export', params=params).content)
+            everyone, active, searched = get(), get(resource='github', status='active'), get(q='BOB')
+        for name in ('alice', 'bob', 'carol'):
+            self.assertIn(f'{name}@x.test', everyone)
+        self.assertIn('alice@x.test', active)
+        self.assertNotIn('bob@x.test', active)
+        self.assertNotIn('carol@x.test', active)
+        self.assertIn('bob@x.test', searched)
+        self.assertNotIn('alice@x.test', searched)
+
+    def test_pending_export(self):
+        pending = [{'email': 'a@x.test', 'name': 'A', 'requested_at': '2026-01-02T03:04:05', 'requested_by': 'bob',
+                    'accounts': 2, 'checked': True}]
+        with mock.patch.object(web, 'pending_deactivations', return_value=pending):
+            cells = self._cells(self.client.get('/onboarding/slack/pending/export').content)
+        self.assertIn('a@x.test', cells)
+        self.assertIn('2026-01-02 03:04', cells)
+
     @staticmethod
     def _cells(content):
         with zipfile.ZipFile(io.BytesIO(content)) as book:

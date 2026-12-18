@@ -1,6 +1,8 @@
 """Linking existing JetBrains license holders to accounts: holders, suggestions, the link, the checks, the page."""
+import io
 import os
 import unittest
+import zipfile
 from unittest import mock
 from uuid import uuid4
 
@@ -121,6 +123,31 @@ class WebTest(unittest.TestCase):
             text = self.client.get('/onboarding/jetbrains/unlinked').text
         self.assertIn('name="account_a@out.test"', text)
         self.assertIn('value="a@x.test"', text)
+        self.assertIn('Export Excel', text)
+
+    def test_export_applies_the_filters(self):
+        holders = [{'email': 'a@out.test', 'name': 'A', 'team_name': 'Dev', 'licenses': 1,
+                    'suggestion': 'a@x.test', 'matched_by': 'name'},
+                   {'email': 'b@out.test', 'name': 'B', 'team_name': 'Ops', 'licenses': 2,
+                    'suggestion': None, 'matched_by': None}]
+
+        def export(**params):
+            with mock.patch.object(web, '_load_jetbrains_holders', return_value=[]), \
+                    mock.patch.object(web, 'unlinked_jetbrains_holders', return_value=holders):
+                response = self.client.get('/onboarding/jetbrains/unlinked/export', params=params)
+            with zipfile.ZipFile(io.BytesIO(response.content)) as book:
+                return response, ''.join(book.read(n).decode() for n in book.namelist() if n.startswith('xl/'))
+
+        response, cells = export()
+        self.assertIn('spreadsheetml', response.headers['content-type'])
+        self.assertIn('a@out.test', cells)
+        self.assertIn('b@out.test', cells)
+        _, cells = export(suggestion='no')
+        self.assertNotIn('a@out.test', cells)
+        self.assertIn('b@out.test', cells)
+        _, cells = export(q='dev')
+        self.assertIn('a@out.test', cells)
+        self.assertNotIn('b@out.test', cells)
 
     def test_submit_queues_a_link_per_ticked_holder(self):
         calls = []
