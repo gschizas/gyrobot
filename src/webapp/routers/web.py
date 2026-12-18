@@ -24,6 +24,7 @@ from backend.accounts.storage import LIVE_STATUSES, find_account_by_any_email, f
     list_team_members, role_offered, search_accounts
 from backend.integrations.crowd_api import CrowdApi
 from backend.integrations.crowd_config import load_settings as load_crowd_settings
+from backend.excel import rows_to_xlsx
 from backend.people.crowd_accounts import unlinked_users as unlinked_crowd_users
 from backend.people.jetbrains_accounts import account_license_ids
 from backend.people.jetbrains_accounts import holders as jetbrains_holders
@@ -651,8 +652,8 @@ async def slack_pending_page(request: Request):
         'slack_admin_url': workspace_url + '/admin' if workspace_url else None})
 
 
-@router.get('/onboarding/slack/unlinked', include_in_schema=False)
-def slack_unlinked_form(request: Request, refresh: bool = False):
+def _unlinked_members_view(refresh: bool = False) -> tuple[list[dict], str | None]:
+    """The unlinked Slack members with their domain flags, and an error text when Slack could not be read."""
     members, error = [], None
     try:
         members = [dict(m) for m in unlinked_members(_load_slack_members(refresh))]
@@ -663,8 +664,42 @@ def slack_unlinked_form(request: Request, refresh: bool = False):
     for m in members:
         m['own_domain'] = bool(m['email']) and is_allowed_email(m['email'], domains)
         m['domain'] = email_domain(m['email']) if '@' in m['email'] else ''
+    return members, error
+
+
+def filter_unlinked(members: list[dict], q: str = '', domain: str = '', deleted: bool = False) -> list[dict]:
+    """The same filters as the page: text in the name, id or email; part of the email domain (or ``(no email)``);
+    deactivated members only when asked for."""
+    q, domain = q.strip().lower(), domain.strip().lower()
+
+    def keep(m: dict) -> bool:
+        if m['deleted'] and not deleted:
+            return False
+        if domain and not (m['domain'] == '' if domain == '(no email)' else domain in m['domain']):
+            return False
+        return not q or q in f"{m['name']} {m['id']} {m['email']}".lower()
+    return [m for m in members if keep(m)]
+
+
+@router.get('/onboarding/slack/unlinked', include_in_schema=False)
+def slack_unlinked_form(request: Request, refresh: bool = False):
+    members, error = _unlinked_members_view(refresh)
     return templates.TemplateResponse(request, 'slack_unlinked.html', {
-        'user': _current_user(request), 'members': members, 'error': error, 'domains': domains})
+        'user': _current_user(request), 'members': members, 'error': error, 'domains': allowed_email_domains()})
+
+
+@router.get('/onboarding/slack/unlinked/export', include_in_schema=False)
+def slack_unlinked_export(q: str = '', domain: str = '', deleted: bool = False):
+    """The unlinked members as an Excel file, with the filters the page had."""
+    members, error = _unlinked_members_view()
+    if error:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=error)
+    rows = [{'Name': m['name'], 'Slack id': m['id'], 'Email': m['email'], 'Email domain': m['domain'],
+             'Company email': 'yes' if m['own_domain'] else 'no', 'Deactivated': 'yes' if m['deleted'] else 'no'}
+            for m in filter_unlinked(members, q, domain, deleted)]
+    return Response(rows_to_xlsx(rows, 'Slack members', 'SlackMembers'),
+                    media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    headers={'Content-Disposition': 'attachment; filename="slack-members-without-account.xlsx"'})
 
 
 @router.post('/onboarding/slack/unlinked', include_in_schema=False)

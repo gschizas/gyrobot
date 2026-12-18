@@ -19,6 +19,8 @@ like <code>onboard slack add</code> in chat.</p>
     </label>
     <label><input type="checkbox" id="deleted"> Show deactivated</label>
     <a href="{{ request.url_for('slack_unlinked_form') }}?refresh=true">Refresh from Slack</a>
+    <a id="export" href="{{ request.url_for('slack_unlinked_export') }}"
+       data-base="{{ request.url_for('slack_unlinked_export') }}">Export Excel</a>
     <span id="count"></span>
     <span id="selected"></span>
 </p>
@@ -79,6 +81,11 @@ like <code>onboard slack add</code> in chat.</p>
         p.delete('refresh');
         const query = p.toString();
         history.replaceState(null, '', location.pathname + (query ? '?' + query : ''));
+        // The export uses the same filters (not the page)
+        p.delete('page');
+        const exportQuery = p.toString();
+        const exportLink = document.getElementById('export');
+        exportLink.href = exportLink.dataset.base + (exportQuery ? '?' + exportQuery : '');
     }
 
     const tick = r => r.querySelector('input[name=member]');
