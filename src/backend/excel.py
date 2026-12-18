@@ -1,3 +1,4 @@
+import io
 import re
 from collections.abc import Callable
 
@@ -54,3 +55,12 @@ def write_excel_table(writer: pd.ExcelWriter, df: pd.DataFrame, sheet_name: str,
         column_values = [str(v) for v in df.iloc[:, col_index].tolist()] if not df.empty else []
         max_len = max([len(column), *[len(v) for v in column_values]])
         worksheet.set_column(col_index, col_index, min(max_len + 2, 80))
+
+
+def rows_to_xlsx(rows: list[dict], sheet_name: str = 'Sheet1', table_name: str | None = None) -> bytes:
+    """An .xlsx file holding ``rows`` (a list of dicts) as one formatted Excel Table."""
+    buffer = io.BytesIO()
+    # noinspection PyTypeChecker
+    with pd.ExcelWriter(buffer, engine='xlsxwriter') as writer:
+        write_excel_table(writer, pd.DataFrame(rows), sheet_name, table_name)
+    return buffer.getvalue()
