@@ -1,8 +1,10 @@
 """Slack onboarding web page: account details, member list and the form arguments."""
+import io
 import os
 import pathlib
 import tempfile
 import unittest
+import zipfile
 from datetime import datetime, timezone
 from unittest import mock
 from uuid import uuid4
@@ -106,6 +108,31 @@ class SlackFormTest(unittest.TestCase):
         self.assertIn('/onboarding/favicon/out.test', text)
         self.assertIn('data-domain="out.test"', text)
         self.assertNotIn('&#34;', text)
+        self.assertIn('Export Excel', text)
+
+    def test_unlinked_export_is_an_excel_file_with_the_filters_applied(self):
+        members = [{'id': 'U1AAAAA', 'name': 'Alice', 'email': 'alice@x.test', 'deleted': False},
+                   {'id': 'U2BBBBB', 'name': 'Contractor', 'email': 'c@out.test', 'deleted': False},
+                   {'id': 'U3CCCCC', 'name': 'Old', 'email': 'old@out.test', 'deleted': True}]
+        with mock.patch.object(web, '_load_slack_members', return_value=members), \
+                mock.patch.object(web, 'unlinked_members', return_value=members), \
+                mock.patch.object(web, 'allowed_email_domains', return_value=['x.test']):
+            response = self.client.get('/onboarding/slack/unlinked/export', params={'domain': 'out.test'})
+            with_deleted = self.client.get('/onboarding/slack/unlinked/export',
+                                           params={'domain': 'out.test', 'deleted': '1'})
+        self.assertIn('spreadsheetml', response.headers['content-type'])
+        self.assertIn('attachment', response.headers['content-disposition'])
+        self.assertEqual(self._cells(response.content).count('U2BBBBB'), 1)
+        self.assertNotIn('U3CCCCC', self._cells(response.content))
+        cells = self._cells(with_deleted.content)
+        self.assertIn('U2BBBBB', cells)
+        self.assertIn('U3CCCCC', cells)
+        self.assertNotIn('U1AAAAA', cells)
+
+    @staticmethod
+    def _cells(content):
+        with zipfile.ZipFile(io.BytesIO(content)) as book:
+            return ''.join(book.read(name).decode() for name in book.namelist() if name.startswith('xl/'))
 
     def test_unlinked_submit_targets(self):
         members = [{'id': 'U1AAAAA', 'name': 'Alice', 'email': 'alice@x.test', 'deleted': False},
