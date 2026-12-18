@@ -686,6 +686,19 @@ async def slack_pending_page(request: Request):
         'slack_admin_url': workspace_url + '/admin' if workspace_url else None})
 
 
+@router.get('/onboarding/slack/pending/export', include_in_schema=False)
+async def slack_pending_export():
+    try:
+        pending = await run_in_threadpool(pending_deactivations)
+    except Exception as ex:
+        logger.warning(f"Failed to list the pending Slack deactivations: {ex!r}")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f'Could not load the list ({ex}).')
+    rows = [{'Email': r['email'], 'Name': r['name'], 'Requested': r['requested_at'][:16].replace('T', ' '),
+             'By': r['requested_by'], 'Accounts to deactivate': r['accounts'],
+             'Checked against Slack': 'yes' if r['checked'] else 'no'} for r in pending]
+    return _xlsx_response(rows, 'Slack to deactivate', 'SlackToDeactivate', 'slack-accounts-to-deactivate.xlsx')
+
+
 def _unlinked_members_view(refresh: bool = False) -> tuple[list[dict], str | None]:
     """The unlinked Slack members with their domain flags, and an error text when Slack could not be read."""
     members, error = [], None
